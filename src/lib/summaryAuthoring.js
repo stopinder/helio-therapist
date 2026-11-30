@@ -1,7 +1,7 @@
 import { MODALITY_SECTION_GROUPS, summaryLensSectionGroups } from './summaryLenses.js';
 // Shared by every client-facing summary surface and both server generation routes.
 // This module contains no client records, practitioner defaults or network requests.
-export const SUMMARY_POLICY_VERSION = 'helios-summary-authoring/1.4.0';
+export const SUMMARY_POLICY_VERSION = 'helios-summary-authoring/1.5.0';
 export const SUMMARY_AUDIENCES = Object.freeze(['auto', 'individual', 'shared']);
 export const SUMMARY_ADDITIONS = Object.freeze(['none', 'exercise', 'resource', 'exercise_and_resource']);
 export const SUMMARY_SECTION_GROUPS = Object.freeze([
@@ -65,7 +65,11 @@ export function normalizeSummaryOptions(value = {}) {
   }
   return { audience, addition, resource };
 }
-// Therapist-authored instructions are requests for output, never evidence of what occurred.
+export function summaryTherapistDirections(guidance = '', refinement = '') {
+  return { guidance: guidance.trim(), revision: refinement.trim() };
+}
+
+// Exercise requests describe deliverables, not interventions already performed.
 // Detection is deliberately limited to explicit imperatives / requests, not incidental
 // source mentions of sensing, homework or a completed exercise.
 export function summaryInstructionRequirements(guidance = '', refinement = '', options = {}) {
