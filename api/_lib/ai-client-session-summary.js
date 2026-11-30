@@ -176,7 +176,11 @@ export function buildClinicalIntelligenceSessionCandidates({ captures = [], summ
       : null;
     const recordedVersion = transcriptSource.sourceVersion || transcriptSource.source_version;
     const staleSummary = Boolean(linkedTranscript && recordedVersion && String(recordedVersion) !== String(linkedTranscript.source_version));
-    if (staleSummary) {
+    // Use primary encounter material when a prior draft incorporated correspondence.
+    // Otherwise deselecting a message could still feed it back through a derivative.
+    const includesWriting = manifest.some(item => item?.kind === 'client_message');
+    if (includesWriting && !linkedTranscript) continue;
+    if (staleSummary || includesWriting) {
       // A changed transcript invalidates its derivative summary. Once the
       // therapist has confirmed the current source, use that source directly
       // for the longitudinal record instead of requiring a separate summary
@@ -272,7 +276,7 @@ export function buildClinicalIntelligenceEvidenceMap({ captures = [], careItems 
   };
 }
 
-export function buildClientSessionSummaryInput({ lens = 'integrative', window = 'last_three', therapistName = '', captures = [], careItems = [], therapistGuidance = '', refinementRequest = '', previousDraft = '', summaryOptions = {}, originalGuidance = therapistGuidance }) {
+export function buildClientSessionSummaryInput({ lens = 'integrative', window = 'last_three', therapistName = '', captures = [], careItems = [], therapistGuidance = '', refinementRequest = '', previousDraft = '', summaryOptions = {}, originalGuidance = therapistGuidance, clientMessages = [] }) {
   const evidenceMap = buildClinicalIntelligenceEvidenceMap({ captures, careItems, therapistGuidance });
   return JSON.stringify({
     task: window === 'current' ? 'Prepare structured Clinical Intelligence for a therapist-reviewable client summary.' : 'Prepare an across-session review of how therapy is developing across the selected encounters.',
@@ -283,6 +287,7 @@ export function buildClientSessionSummaryInput({ lens = 'integrative', window = 
     lens,
     window,
     evidenceMap,
+    clientMessages,
     therapistDirections: summaryTherapistDirections(originalGuidance, refinementRequest),
     editorialRefinement: refinementRequest.trim() ? {
       therapistApprovedRequest: String(refinementRequest).trim().slice(0, 1800),

@@ -64,6 +64,8 @@
               </div>
             </div>
 
+            <ClientWriting :key="client.id" :client-id="client.id" :sessions="sessions" />
+
             <CurrentCareFocus
               :key="`${route.params.clientId}:${careRefreshKey}`"
               :client="client"
@@ -294,6 +296,7 @@ import ClientWorkspaceHeader from '../components/workspace/ClientWorkspaceHeader
 import ClientDocumentsPanel from '../components/workspace/ClientDocumentsPanel.vue'
 import ClientTranscriptsPanel from '../components/workspace/ClientTranscriptsPanel.vue'
 import ClientDocumentComposer from '../components/workspace/ClientDocumentComposer.vue'
+import ClientWriting from '../components/workspace/ClientWriting.vue'
 import ClientCarePanel from '../components/workspace/ClientCarePanel.vue'
 import ClientMeasuresPanel from '../components/workspace/ClientMeasuresPanel.vue'
 import ClientResourcesPanel from '../components/workspace/ClientResourcesPanel.vue'
