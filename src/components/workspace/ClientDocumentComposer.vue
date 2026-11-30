@@ -314,8 +314,8 @@ async function requestSummaryRefinement(payload){
   await generateSummary(payload)
 }
 async function generateSummary(payload=null){
-  if(messagesBusy.value || (messageError.value && messageIds.value.length)){summaryGenerationError.value=true;summaryGenerationMessage.value=messageError.value || 'Loading client messages…';return}
   if(generatingSummary.value || saving.value || sourceSafetyChecking.value || finalised.value || loadingEvidence.value || !anchorSessionId.value || evidenceError.value || guidanceDictation.busy.value)return
+  if(messagesBusy.value || (messageError.value && messageIds.value.length)){summaryGenerationError.value=true;summaryGenerationMessage.value=messageError.value || 'Loading client messages…';return}
   const refinement=payload&&typeof payload.instruction==='string'?payload:null
   const baseBody=form.body,contextKey=refinementContext.value
   generatingSummary.value=true;summaryGenerationError.value=false;summaryGenerationMessage.value='Preparing an editable summary...';pendingSummary.value=null

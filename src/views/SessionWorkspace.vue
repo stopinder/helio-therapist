@@ -492,8 +492,8 @@ async function requestSummaryRefinement(payload) {
   await generateSummary(payload);
 }
 async function generateSummary(payload = null) {
-  if(messagesBusy.value || (messageError.value && messageIds.value.length)){generationError.value=messageError.value || 'Loading client messages…';return}
   if(!session.value || !transcript.value || transcriptLoading.value || transcriptError.value || isGenerating.value || reviewSaveBusy.value || summaryDocument.value?.status==='completed')return;
+  if(messagesBusy.value || (messageError.value && messageIds.value.length)){generationError.value=messageError.value || 'Loading client messages…';return}
   const refinement=payload && typeof payload.instruction==='string'?payload:null;
   const baseBody=summaryDocument.value?.content?.body||'';
   const contextKey=refinementContext.value;
