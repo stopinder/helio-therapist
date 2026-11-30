@@ -137,6 +137,7 @@
                     <p class="mt-2 text-body-sm text-ink-secondary">{{ summaryKind === 'across' ? 'Current encounter and up to two earlier sessions' : 'This encounter only' }}</p>
                   </label>
                 </div>
+              <MessageSelector v-model="messageIds" :rows="messageRows" :loading="messagesBusy" :error="messageError" @retry="retryMessages" />
                 <label v-if="summaryWindow === 'recent'" class="mt-3 flex items-start gap-2 text-body-sm text-ink-secondary" data-testid="exclude-earlier-zoom-notes">
                   <input v-model="excludeEarlierZoomNotes" type="checkbox" class="mt-1" />
                   <span>Exclude earlier Zoom notes. Use earlier transcripts when available; excluded notes remain saved.</span>
@@ -215,6 +216,7 @@
                     <p class="text-state-danger text-body-sm">Generation failed — previous summary unchanged. {{ generationError }}</p>
                     <button @click="generateSummary" class="button-primary mt-3 py-stack-xs px-inline-md text-body-sm">Retry</button>
                   </div>
+            <MessageEvidence :client-id="session.clientId" :claims="summaryDocument.content?.clinicalIntelligence?.claims" :sources="summaryDocument.sourceManifest" />
                   <SessionSummaryDocument v-if="!isEditingSummary" :body="summaryDocument.content.body" :title="summaryKind === 'across' ? 'Across-session review' : 'Session Summary'" :clientName="client?.name" :date="summaryKind === 'across' ? [summaryDocument.periodStart, summaryDocument.periodEnd].filter(Boolean).join(' – ') : workspaceSession.date" />
                   <div v-else class="bg-surface rounded-panel border border-border p-6 shadow-sm animate-expandIn">
                     <textarea v-model="summaryDocument.content.body" class="w-full min-h-[30rem] p-6 border border-border rounded-control bg-surface-subtle type-body-long focus:border-accent focus:ring-1 focus:ring-accent outline-none transition-all resize-y" placeholder="No session summary yet." @input="handleSummaryInput"></textarea>
@@ -297,6 +299,10 @@
 </template>
 
 <script setup>
+import {listSummaryMessagePeriod} from '../lib/clientDocuments.js'
+import MessageSelector from '../components/workspace/MessageSelector.vue'
+import MessageEvidence from '../components/workspace/MessageEvidence.vue'
+import { useMessageSelection } from '../composables/useMessageSelection.js'
 import { normalizeSummaryLens } from '../lib/summaryLenses.js';
 import TranscriptConversation from '../components/TranscriptConversation.vue';
 
@@ -432,7 +438,25 @@ const summaryLens = ref('integrative');
 const summaryWindow = ref('current');
 const therapistGuidance = ref('');
 const pendingSummary=ref(null);
-const refinementContext=computed(()=>summaryContextKey([session.value?.clientId,session.value?.id,transcript.value?.id,transcript.value?.sourceVersion,summaryLens.value,summaryWindow.value,excludeEarlierZoomNotes.value,therapistGuidance.value]));
+const messagePeriod=ref([])
+watch([()=>session.value?.id,()=>transcript.value?.id,summaryWindow,excludeEarlierZoomNotes], async (_,__,onCleanup)=>{
+  let active=true
+  onCleanup(()=>{active=false})
+  messagePeriod.value=[]
+  if(summaryWindow.value!=='recent' || !transcript.value?.id || !session.value)return
+  try {
+    const period=await listSummaryMessagePeriod({clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,excludeEarlierZoomNotes:excludeEarlierZoomNotes.value})
+    if(active)messagePeriod.value=period
+  } catch { /* The anchor is still available if the earlier sources cannot be read. */ }
+})
+const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError,retry:retryMessages}=useMessageSelection(
+  ()=>session.value?.clientId,()=>[session.value?.id,summaryWindow.value].join('/'),
+  ()=>summaryDocument.value?.sourceManifest,
+  ()=>({sessions:[session.value?.id,...messagePeriod.value.map(s=>s.sessionId)].filter(Boolean),
+    start:summaryWindow.value==='recent'?(messagePeriod.value.at(-1)?.occurredAt||session.value?.startedAt||'').slice(0,10):'',
+    end:session.value?.startedAt?.slice(0,10)})
+)
+const refinementContext=computed(()=>summaryContextKey([session.value?.clientId,session.value?.id,transcript.value?.id,transcript.value?.sourceVersion,summaryLens.value,summaryWindow.value,excludeEarlierZoomNotes.value,therapistGuidance.value,messageIds.value.join(',')]));
 watch(refinementContext,()=>{pendingSummary.value=null;});
 const showSummaryOptions = ref(true);
 const showSummaryGuidance = ref(false);
@@ -469,13 +493,14 @@ async function requestSummaryRefinement(payload) {
 }
 async function generateSummary(payload = null) {
   if(!session.value || !transcript.value || transcriptLoading.value || transcriptError.value || isGenerating.value || reviewSaveBusy.value || summaryDocument.value?.status==='completed')return;
+  if(messagesBusy.value || (messageError.value && messageIds.value.length)){generationError.value=messageError.value || 'Loading client messages…';return}
   const refinement=payload && typeof payload.instruction==='string'?payload:null;
   const baseBody=summaryDocument.value?.content?.body||'';
   const contextKey=refinementContext.value;
   isGenerating.value=true;generationError.value='';pendingSummary.value=null;
   await scrollToSummaryTarget(summaryGenerationProgress);
   try{
-    const result=await generateSessionSummary({clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,sourceVersion:transcript.value.sourceVersion,
+    const result=await generateSessionSummary({messageIds:messageIds.value,clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,sourceVersion:transcript.value.sourceVersion,
       lens:summaryLens.value,window:summaryWindow.value,excludeEarlierZoomNotes:excludeEarlierZoomNotes.value,therapistGuidance:therapistGuidance.value,
       refinementRequest:refinement?.instruction||'',previousDraft:refinement?baseBody.slice(0,10000):'',summaryOptions:refinement?.summaryOptions||{}});
     if(disposed)return;

@@ -80,6 +80,7 @@
                 </label>
               </div>
 
+              <MessageSelector v-model="messageIds" :rows="messageRows" :loading="messagesBusy" :error="messageError" @retry="retryMessages" />
               <p v-if="evidenceError" class="text-caption text-state-danger mt-3">{{ evidenceError }}</p>
               <p v-else-if="!loadingEvidence && !availableSummarySessions.length" class="mt-3 rounded-control border border-border-muted bg-surface px-3 py-2 text-body-sm text-ink-secondary">No completed sessions with usable clinical material are available yet. Complete and save a session’s Clinical Record, or review a Session Capture, then reopen this record.</p>
               <div v-else-if="evidenceWindow.length" class="mt-3 flex flex-wrap items-center gap-2 rounded-control border border-border-muted bg-surface px-3 py-2">
@@ -119,6 +120,7 @@
               :candidate="pendingSummary" :error="summaryGenerationError ? summaryGenerationMessage : ''"
               @generate="requestSummaryRefinement" @accept="acceptSummaryRevision" @discard="pendingSummary=null" />
 
+            <MessageEvidence :client-id="client.id" :claims="summaryClaims" :sources="summarySources" />
             <div v-if="summarySources.length" class="mt-4 rounded-control border border-border-muted bg-surface-subtle p-3"><div class="flex flex-wrap items-center justify-between gap-2"><p class="text-caption font-semibold text-ink">Evidence used</p><button v-if="previousSummaryVersions.length" type="button" class="text-caption font-semibold text-action-link" @click="restorePreviousSummary">Restore previous version</button></div><ul class="mt-2 space-y-1 text-caption text-ink-secondary"><li v-for="source in summarySources" :key="source.id">{{ sourceLabel(source) }}</li></ul><p class="mt-2 text-caption text-ink-muted">Provenance is stored with this draft. Review the wording against these sources before finalising.</p></div>
           </section>
           <section class="rounded-panel border border-border bg-surface-elevated p-4 sm:p-5" aria-labelledby="document-details-heading"><div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h3 id="document-details-heading" class="text-body font-semibold text-ink">Document details</h3><p class="text-caption text-ink-muted mt-1">{{ isLongitudinalClinicalRecord ? 'This private, therapist-facing record is saved separately from individual session records.' : isSessionSummary ? 'Write this for the client. Internal clinical notes are not included automatically.' : 'Keep the document generic or add clinical context when it is useful.' }}</p></div><span v-if="!isSessionSummary && selectedSourceIds.length" class="text-caption text-ink-muted">{{ selectedSourceIds.length }} clinical source{{ selectedSourceIds.length === 1 ? '' : 's' }} linked</span></div><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"><label class="block xl:col-span-2"><span class="text-caption font-semibold">Title</span><input v-model="form.title" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Document title" /></label><label class="block"><span class="text-caption font-semibold">Document type</span><select v-model="form.documentType" :disabled="isSessionSummary" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface"><option value="other">General document</option><option value="session_summary">Session summary</option><option value="across_session_review">Longitudinal clinical record</option><option value="clinical_summary">Clinical summary</option><option value="progress_report">Progress report</option><option value="care_letter">Therapy letter</option></select></label><label class="block"><span class="text-caption font-semibold">Recipient</span><input v-model="form.recipient" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label><label class="block md:col-span-2"><span class="text-caption font-semibold">Purpose</span><input v-model="form.purpose" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label><div class="grid grid-cols-2 gap-2 md:col-span-2"><label><span class="text-caption font-semibold">From <span class="font-normal text-ink-muted">(optional)</span></span><input v-model="form.periodStart" type="date" class="mt-1 w-full p-2 border border-border rounded-control bg-surface" /></label><label><span class="text-caption font-semibold">To <span class="font-normal text-ink-muted">(optional)</span></span><input v-model="form.periodEnd" type="date" class="mt-1 w-full p-2 border border-border rounded-control bg-surface" /></label><p v-if="isSessionSummary && evidenceWindow.length" class="col-span-2 text-caption text-ink-muted">Auto-filled from the selected evidence window. You can edit or clear either date.</p></div></div><div v-if="error" class="mt-4 p-3 rounded-control bg-state-danger/10 text-state-danger text-body-sm">{{ error }}</div></section>
@@ -146,6 +148,9 @@
   </teleport>
 </template>
 <script setup>
+import MessageSelector from './MessageSelector.vue'
+import MessageEvidence from './MessageEvidence.vue'
+import { useMessageSelection } from '../../composables/useMessageSelection.js'
 import { normalizeSummaryLens } from '../../lib/summaryLenses.js';
 import SummaryRefinementPanel from './SummaryRefinementPanel.vue'
 import { candidateMatches, summaryContextKey, summaryBodyToRichContent, SUMMARY_SECTION_GROUPS } from '../../lib/summaryAuthoring.js'
@@ -183,13 +188,21 @@ async function scrollToComposerTarget(target){
   element.scrollIntoView?.({behavior:composerReducedMotion()?'auto':'smooth',block:'center'})
   element.focus?.({preventScroll:true})
 }
-const refinementContext=computed(()=>summaryContextKey([props.client.id,currentDocument.value?.id,summaryLens.value,summaryWindow.value,customSessionCount.value,anchorSessionId.value,therapistGuidance.value]))
-watch(summaryWindow,(next,previous)=>{if(!currentDocument.value && isSessionSummary.value)form.documentType=next==='current'?'session_summary':'across_session_review';else if(currentDocument.value && isSessionSummary.value && (next==='current')!==(previous==='current'))summaryWindow.value=previous})
-watch(refinementContext,()=>{pendingSummary.value=null})
-const guidanceDictation=useWhisperDictation({onText:text=>{therapistGuidance.value=appendDictation(therapistGuidance.value,text,'\n')}})
 const initialBody = props.document?.content?.body || (['session_summary','across_session_review'].includes(initialType) ? SESSION_SUMMARY_TEMPLATE : '')
 const initialRichContent = props.document?.content?.richContent || (['session_summary','across_session_review'].includes(initialType) && initialBody.trim() && initialBody.trim() !== SESSION_SUMMARY_TEMPLATE.trim() ? summaryBodyToRichContent(initialBody) : null)
 const form = reactive({ title: props.document?.title || (initialType === 'across_session_review' ? 'Longitudinal clinical record' : initialType === 'session_summary' ? 'Session summary' : ''), documentType: initialType, recipient: props.document?.recipient || '', purpose: props.document?.purpose || (initialType === 'across_session_review' ? 'Therapist-facing review across selected sessions' : initialType === 'session_summary' ? 'A client-facing summary of the session' : ''), periodStart: props.document?.periodStart || '', periodEnd: props.document?.periodEnd || '', body: initialBody, richContent: initialRichContent })
+const evidenceWindow=computed(()=>{const index=availableSummarySessions.value.findIndex(session=>session.sessionId===anchorSessionId.value);if(index<0)return[];const count=summaryWindow.value==='current'?1:summaryWindow.value==='last_three'?3:summaryWindow.value==='last_five'?5:summaryWindow.value==='last_n'?customSessionCount.value:null;return count===null?availableSummarySessions.value.slice(index):availableSummarySessions.value.slice(index,count===1?index+1:index+count)})
+const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError,retry:retryMessages}=useMessageSelection(
+  ()=>isSessionSummary.value?props.client.id:null,()=>[anchorSessionId.value,summaryWindow.value,customSessionCount.value].join('/'),
+  ()=>summaryGeneration.value ? summarySources.value : null,
+  ()=>({sessions:evidenceWindow.value.map(s=>s.sessionId),
+    start:summaryWindow.value==='current'?'':form.periodStart||dateInputValue(evidenceWindow.value.at(-1)?.occurredAt),
+    end:form.periodEnd||dateInputValue(evidenceWindow.value[0]?.occurredAt)})
+)
+const refinementContext=computed(()=>summaryContextKey([props.client.id,currentDocument.value?.id,summaryLens.value,summaryWindow.value,customSessionCount.value,anchorSessionId.value,therapistGuidance.value,messageIds.value.join(',')]))
+watch(summaryWindow,(next,previous)=>{if(!currentDocument.value && isSessionSummary.value)form.documentType=next==='current'?'session_summary':'across_session_review';else if(currentDocument.value && isSessionSummary.value && (next==='current')!==(previous==='current'))summaryWindow.value=previous})
+watch(refinementContext,()=>{pendingSummary.value=null})
+const guidanceDictation=useWhisperDictation({onText:text=>{therapistGuidance.value=appendDictation(therapistGuidance.value,text,'\n')}})
 const sourceReview=ref(null),reviewTranscriptId=ref(''),confirmedSource=ref(null)
 const sourceSafetyChecking=ref(Boolean(props.document?.id && ['session_summary','across_session_review'].includes(initialType)))
 const summaryUnsafe=computed(()=>isUnusableSummary({body:form.body,summaryGeneration:summaryGeneration.value}))
@@ -234,7 +247,6 @@ const selectedSources = computed(() => isSessionSummary.value ? [] : sources.val
 const addableSelectedSources = computed(() => selectedSources.value.filter(s => !addedSourceIds.value.includes(s.id)))
 const filteredSources = computed(() => { const q = sourceQuery.value.trim().toLowerCase(); return q ? sources.value.filter(s => `${formatDate(s.occurredAt)} ${s.notes || ''}`.toLowerCase().includes(q)) : sources.value })
 const visibleSources = computed(() => filteredSources.value.slice(0, visibleSourceCount.value)), hasMoreSources = computed(() => visibleSources.value.length < filteredSources.value.length), nextSourceCount = computed(() => Math.min(SOURCE_PAGE_SIZE, filteredSources.value.length - visibleSources.value.length)), periodLabel = computed(() => [form.periodStart && formatDate(form.periodStart), form.periodEnd && formatDate(form.periodEnd)].filter(Boolean).join(' – '))
-const evidenceWindow=computed(()=>{const index=availableSummarySessions.value.findIndex(session=>session.sessionId===anchorSessionId.value);if(index<0)return[];const count=summaryWindow.value==='current'?1:summaryWindow.value==='last_three'?3:summaryWindow.value==='last_five'?5:summaryWindow.value==='last_n'?customSessionCount.value:null;return count===null?availableSummarySessions.value.slice(index):availableSummarySessions.value.slice(index,count===1?index+1:index+count)})
 function sourceTypesLabel(types=[]){const labels={clinical_record:'Clinical Record',session_capture:'Session Capture',session_summary:'Session summary',zoom_transcript:'Reviewed transcript'};return [...new Set(types)].map(type=>labels[type]||type).join(', ')||'Clinical Record'}
 function dateInputValue(value) {
   if (!value) return ''
@@ -303,12 +315,13 @@ async function requestSummaryRefinement(payload){
 }
 async function generateSummary(payload=null){
   if(generatingSummary.value || saving.value || sourceSafetyChecking.value || finalised.value || loadingEvidence.value || !anchorSessionId.value || evidenceError.value || guidanceDictation.busy.value)return
+  if(messagesBusy.value || (messageError.value && messageIds.value.length)){summaryGenerationError.value=true;summaryGenerationMessage.value=messageError.value || 'Loading client messages…';return}
   const refinement=payload&&typeof payload.instruction==='string'?payload:null
   const baseBody=form.body,contextKey=refinementContext.value
   generatingSummary.value=true;summaryGenerationError.value=false;summaryGenerationMessage.value='Preparing an editable summary...';pendingSummary.value=null
   await scrollToComposerTarget(composerGenerationProgress)
   try{
-    const result=await generateClientSessionSummary({clientId:props.client.id,lens:summaryLens.value,window:summaryWindow.value,sessionCount:summaryWindow.value==='last_n'?customSessionCount.value:undefined,therapistGuidance:therapistGuidance.value,
+    const result=await generateClientSessionSummary({messageIds:messageIds.value,clientId:props.client.id,lens:summaryLens.value,window:summaryWindow.value,sessionCount:summaryWindow.value==='last_n'?customSessionCount.value:undefined,therapistGuidance:therapistGuidance.value,
       refinementRequest:refinement?.instruction||'',previousDraft:refinement?baseBody.slice(0,10000):'',summaryOptions:refinement?.summaryOptions||{},anchorSessionId:anchorSessionId.value})
     if(contextKey!==refinementContext.value || baseBody!==form.body)throw new Error('The draft or evidence selection changed. Prepare a new preview; nothing has been replaced.')
     sourceReview.value=null
@@ -366,7 +379,7 @@ async function copySummary(){
   copySummaryResetTimer=window.setTimeout(()=>{copySummaryState.value='idle'},2200)
 }
 function restorePreviousSummary(){const previous=previousSummaryVersions.value.at(-1);if(!previous)return;const current={body:form.body,richContent:form.richContent,savedAt:new Date().toISOString(),generation:summaryGeneration.value,sources:summarySources.value,claims:summaryClaims.value,lastGeneratedBody:lastGeneratedBody.value};form.body=previous.body;form.richContent=previous.richContent||null;summaryGeneration.value=previous.generation||null;summarySources.value=previous.sources||[];summaryClaims.value=previous.claims||[];lastGeneratedBody.value=previous.lastGeneratedBody||previous.body;previousSummaryVersions.value=[...previousSummaryVersions.value.slice(0,-1),current].slice(-5);summaryGenerationMessage.value='Previous version restored. Review it before saving.'}
-function sourceLabel(source){if(source.kind==='session_clinical_record')return `Saved Clinical Record · ${formatDate(source.occurredAt)}`;if(source.kind==='session_capture')return `Reviewed Session Capture · ${formatDate(source.occurredAt)}`;if(source.kind==='session_summary')return `${source.status==='completed'?'Finalised':'Existing'} session summary · ${formatDate(source.occurredAt)}`;if(source.kind==='zoom_transcript')return `Reviewed transcript · ${formatDate(source.occurredAt)}`;if(source.kind==='accepted_care')return `Accepted Therapy Focus · ${String(source.careKind||'context').replaceAll('_',' ')}`;return 'Therapist-authored guidance'}
+function sourceLabel(source){if(source.kind==='client_message')return 'Client message · '+source.receivedOn;if(source.kind==='session_clinical_record')return `Saved Clinical Record · ${formatDate(source.occurredAt)}`;if(source.kind==='session_capture')return `Reviewed Session Capture · ${formatDate(source.occurredAt)}`;if(source.kind==='session_summary')return `${source.status==='completed'?'Finalised':'Existing'} session summary · ${formatDate(source.occurredAt)}`;if(source.kind==='zoom_transcript')return `Reviewed transcript · ${formatDate(source.occurredAt)}`;if(source.kind==='accepted_care')return `Accepted Therapy Focus · ${String(source.careKind||'context').replaceAll('_',' ')}`;return 'Therapist-authored guidance'}
 function appendSources() { if (isSessionSummary.value) return; const pending = addableSelectedSources.value; const text = pending.map(s => `Session ${formatDate(s.occurredAt)}\n${s.notes || ''}`.trim()).join('\n\n'); if (text) { form.body = [form.body.trim(), text].filter(Boolean).join('\n\n'); form.richContent = null; } addedSourceIds.value = [...new Set([...addedSourceIds.value, ...pending.map(s => s.id)])] }
 function toggleSourcePreview(id) { expandedSourceId.value = expandedSourceId.value === id ? null : id } function loadMoreSources() { visibleSourceCount.value += SOURCE_PAGE_SIZE } function resetSourceWindow() { visibleSourceCount.value = SOURCE_PAGE_SIZE; expandedSourceId.value = null }
 async function persistDraft() { currentDocument.value = currentDocument.value ? await saveClientDocumentDraft(currentDocument.value, changes()) : await createClientDocumentDraft({ client: props.client, ...changes() }); baseline.value = snapshot(); saveMessage.value = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute:'2-digit' })} to Client Documents`; emit('saved', currentDocument.value); return currentDocument.value }
