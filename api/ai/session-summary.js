@@ -1,6 +1,6 @@
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
 import { buildAcrossSessionComparison, ACROSS_SESSION_REVIEW_VERSION } from '../_lib/across-session-review.js';
-import { effectiveSummaryOptions, resourceAppendix, wantsSummaryExercise, summaryInstructionRequirements } from '../../src/lib/summaryAuthoring.js';
+import { effectiveSummaryOptions, resourceAppendix, summaryTherapistDirections, wantsSummaryExercise, summaryInstructionRequirements } from '../../src/lib/summaryAuthoring.js';
 import { SUMMARY_POLICY_VERSION } from '../_lib/summary-authoring-policy.js';
 import { reviewSummaryDraft } from '../_lib/summary-quality-review.js';
 import { verifySummaryResource } from '../_lib/summary-resource-check.js';
@@ -211,9 +211,10 @@ export default async function handler(req, res) {
     const outcomeCode=value=>!value?'invalid_output':value.outcome==='needs_review'
       ? hardBoundary(value.review)?'primary_or_insufficient_review':'unverified_or_secondary_review':value.outcome;
     const diagnose=code=>{console.info('[Session Summary diagnostic]',{code,...diagnostics});return {diagnosticCode:code};};
+    const therapistDirections = summaryTherapistDirections(therapistGuidance, refinementRequest);
     const userInput=JSON.stringify({task:window==='recent'?'Prepare an across-session review of how therapy is developing across the selected encounters.':'Prepare this encounter only.',
       ...(window === 'recent' ? { comparisonFrame: buildAcrossSessionComparison(selectedSources) } : {}),
-      assignedClient:{id:clientId,name:session.clients?.display_name||''},sessionId,sourceBlocks,therapistGuidance:guidance,editorialPreferences:{audience:summaryOptions.audience,addition:summaryOptions.addition},
+      assignedClient:{id:clientId,name:session.clients?.display_name||''},sessionId,sourceBlocks,therapistDirections,therapistGuidance:guidance,editorialPreferences:{audience:summaryOptions.audience,addition:summaryOptions.addition},
       editorialRefinement:refinementRequest.trim() ? {approvedInstruction:refinementRequest.trim(),previousDraftForComparisonOnly:previousDraft.slice(0,10000),boundary:'Neither the previous draft nor an exercise instruction is evidence of events, completed interventions or agreed homework.'} : null});
 
     const request = {
@@ -288,7 +289,7 @@ export default async function handler(req, res) {
           diagnostics.retryZoomNoteExcluded=!!retryBlocks[0].transcript&&!retryBlocks[0].zoom_note;
           const retryRequest={...request,promptVersion:request.promptVersion+'/source-retry',responseFormat:summaryOutcomeResponseFormat(ids),messages:[
             {role:'system',content:systemPrompt+'\n'+retryInstructions},
-            {role:'user',content:JSON.stringify({task:'Prepare a cautious editable draft from this client’s remaining evidence only.',...(window === 'recent' ? {comparisonFrame:buildAcrossSessionComparison(remaining)} : {}),assignedClient:{id:clientId,name:session.clients?.display_name||''},sessionId,sourceBlocks:retryBlocks,therapistGuidance:guidance})}
+            {role:'user',content:JSON.stringify({task:'Prepare a cautious editable draft from this client’s remaining evidence only.',...(window === 'recent' ? {comparisonFrame:buildAcrossSessionComparison(remaining)} : {}),assignedClient:{id:clientId,name:session.clients?.display_name||''},sessionId,therapistDirections,sourceBlocks:retryBlocks,therapistGuidance:guidance})}
           ]};
           let attempt=await runTextAI(retryRequest);
           const evidence=remaining.map(source=>({id:source.id,transcriptId:source.transcriptId,transcript:source.original_transcript||'',zoom_note:source.original_transcript?.trim()?'':(source.zoom_generated_summary||'')}));

@@ -17,6 +17,18 @@ test('a refinement remains an editorial request, not an extra encounter or sourc
  assert.equal(input.evidenceMap.reviewedSessions[0].content.whatHappened,context.captures[0].content.whatHappened);
  assert.equal(input.editorialPreferences.addition,'exercise');
 });
+test('therapist directions survive initial drafting and compound revisions separately from source text',()=>{
+ const guidance='Keep the opening brief.';
+ const revision='Include the client’s feedback and the decision to end.';
+ for (const refinementRequest of ['',revision]) {
+   const input=JSON.parse(buildClientSessionSummaryInput({...context,originalGuidance:guidance,refinementRequest}));
+   assert.deepEqual(input.therapistDirections,{guidance,revision:refinementRequest});
+   assert.equal(input.evidenceMap.reviewedSessions.length,1);
+ }
+ const prompt=clientSessionSummarySystemPrompt('internal_family_systems');
+ assert.match(prompt,/check the visible sections against each direction individually/);
+ assert.match(prompt,/cite therapist:guidance/);
+});
 test('only explicit approval can replace a draft with a refined regeneration, with source safety checks intact',()=>{
  assert.match(composer,/<SummaryRefinementPanel/);assert.match(composer,/@accept="acceptSummaryRevision"/);assert.match(composer,/candidateMatches/);
  assert.equal(candidateMatches({baseBody:'old',contextKey:'one'},'edited','one'),false);

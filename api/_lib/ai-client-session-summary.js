@@ -1,3 +1,4 @@
+import { summaryTherapistDirections } from '../../src/lib/summaryAuthoring.js';
 import { SUMMARY_LENS_IDS, normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
 import { ACROSS_SESSION_REVIEW_VERSION, acrossSessionLensRule, buildAcrossSessionComparison } from './across-session-review.js';
 import { summaryAuthoringPrompt, SUMMARY_POLICY_VERSION } from './summary-authoring-policy.js';
@@ -271,7 +272,7 @@ export function buildClinicalIntelligenceEvidenceMap({ captures = [], careItems 
   };
 }
 
-export function buildClientSessionSummaryInput({ lens = 'integrative', window = 'last_three', therapistName = '', captures = [], careItems = [], therapistGuidance = '', refinementRequest = '', previousDraft = '', summaryOptions = {} }) {
+export function buildClientSessionSummaryInput({ lens = 'integrative', window = 'last_three', therapistName = '', captures = [], careItems = [], therapistGuidance = '', refinementRequest = '', previousDraft = '', summaryOptions = {}, originalGuidance = therapistGuidance }) {
   const evidenceMap = buildClinicalIntelligenceEvidenceMap({ captures, careItems, therapistGuidance });
   return JSON.stringify({
     task: window === 'current' ? 'Prepare structured Clinical Intelligence for a therapist-reviewable client summary.' : 'Prepare an across-session review of how therapy is developing across the selected encounters.',
@@ -282,10 +283,11 @@ export function buildClientSessionSummaryInput({ lens = 'integrative', window = 
     lens,
     window,
     evidenceMap,
+    therapistDirections: summaryTherapistDirections(originalGuidance, refinementRequest),
     editorialRefinement: refinementRequest.trim() ? {
       therapistApprovedRequest: String(refinementRequest).trim().slice(0, 1800),
       previousDraftForComparisonOnly: String(previousDraft).slice(0, 10000),
-      boundary: 'This is an editorial request and prior draft, not clinical evidence. Ground clinical statements in selected sources. Label optional future exercises as proposed and unagreed.'
+      boundary: 'The prior draft and requests for new interventions are not clinical evidence. Explicit therapist-reported facts can be attributed to therapist:guidance. Ground clinical statements in selected sources. Label optional future exercises as proposed and unagreed.'
     } : null,
     editorialPreferences: { audience: summaryOptions.audience || 'auto', addition: summaryOptions.addition || 'none' },
     reasoningInstructions: {
