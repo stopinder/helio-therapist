@@ -206,15 +206,15 @@ test('existing sample workspaces receive the visible clinical story without over
 })
 
 
-test('sample practice guide is compactable, dismissible and persistent', () => {
-  assert.match(clientsView, /helios\.samplePracticeGuide\.v1/)
+test('sample practice guide starts hidden and opens directly on request', () => {
+  assert.match(clientsView, /sampleGuideState=ref\('hidden'\)/)
   assert.match(clientsView, /sampleGuideState==='expanded'/)
   assert.match(clientsView, /sampleGuideState!=='hidden'/)
   assert.match(clientsView, /Hide sample guide/)
   assert.match(clientsView, />Collapse</)
   assert.match(clientsView, />Open guide</)
   assert.match(clientsView, /Show sample guide/)
-  assert.match(clientsView, /localStorage\.setItem\(SAMPLE_GUIDE_STORAGE_KEY,state\)/)
+  assert.match(clientsView, /setSampleGuideState\('expanded'\)">Show sample guide/)
 })
 
 test('sample guide teaches Daniel inspection and Alex triage without stale copy', () => {
