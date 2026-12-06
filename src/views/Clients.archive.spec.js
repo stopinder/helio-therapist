@@ -53,7 +53,7 @@ it('keeps an active client visible when the archive is blocked by an open sessio
   await flushPromises()
   await clickButton(page, 'Archive Fictional client')
   expect(page.get('[role="alert"]').text()).toContain('This client has an open session')
-  expect(page.find('button[aria-label="Archive Fictional client"]').exists()).toBe(true)
+  expect(page.find('button[aria-label="Archive anyway"]').exists()).toBe(true)
 })
 
 it('distinguishes same-name clients by row and shows the blocked archive on the affected row', async () => {
@@ -71,4 +71,20 @@ it('distinguishes same-name clients by row and shows the blocked archive on the 
     [{ clientId: 'client-two', archived: true }]
   ])
   expect(page.findAll('tr[role="link"]')[1].get('[role="alert"]').text()).toContain('open session')
+})
+
+it('opens the linked session or explicitly archives while preserving the session', async () => {
+  mocks.archive.mockRejectedValueOnce(Object.assign(new Error('Open session'), {
+    code: 'CLIENT_HAS_OPEN_SESSION', sessionId: 'session-one'
+  }))
+  const page = mount(Clients)
+  await flushPromises()
+  await clickButton(page, 'Archive Fictional client')
+  await page.findAll('button').find(button => button.text() === 'Open session').trigger('click')
+  expect(mocks.push).toHaveBeenCalledWith({
+    name: 'SessionWorkspace', params: { clientId: client.id, sessionId: 'session-one' }
+  })
+  await clickButton(page, 'Archive anyway')
+  expect(mocks.archive).toHaveBeenLastCalledWith({ clientId: client.id, archived: true, allowOpenSession: true })
+  expect(page.get('[role="status"]').text()).toContain('archived')
 })
