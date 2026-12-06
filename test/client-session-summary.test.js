@@ -71,6 +71,9 @@ test('source selection follows clinical chronology and never reaches beyond the 
     {id:'draft-future',session_id:'s4',reviewed_at:'2026-08-31',sessions:{occurred_at:'2026-08-31'}}
   ];
   assert.deepEqual(selectClinicalIntelligenceSources(captures,{anchorSessionId:'s3',limit:3}).map(item=>item.session_id),['s3','s2','s1']);
+  const sameTime = {session_id:'s5',reviewed_at:'2026-09-02',sessions:{occurred_at:'2026-08-30'}};
+  assert.deepEqual(selectClinicalIntelligenceSources([...captures,sameTime],{limit:null}).map(item=>item.session_id),['s4','s5','s3','s2','s1']);
+  assert.deepEqual(selectClinicalIntelligenceSources([...captures,sameTime],{anchorSessionId:'s3',limit:null}).map(item=>item.session_id),['s3','s2','s1']);
 });
 
 test('evidence map excludes private or safety-sensitive Care kinds before model input',()=>{
@@ -106,9 +109,9 @@ test('therapist can inspect and choose the clinical anchor before generation',as
   const composer=await read('../src/components/workspace/ClientDocumentComposer.vue');
   const service=await read('../src/lib/clientDocuments.js');
   const endpoint=await read('../api/ai/client-session-summary.js');
-  assert.match(composer,/Anchor session/);
+  assert.match(composer,/Include sessions through/);
   assert.match(composer,/anchorSessionId/);
-  assert.match(composer,/Evidence selected/);
+  assert.match(composer,/clinical-evidence-range/);
   assert.match(service,/listClientSummaryEvidence/);
   assert.match(endpoint,/preview/);
 });
