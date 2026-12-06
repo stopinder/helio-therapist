@@ -39,11 +39,11 @@ test('client directory exposes active archived and all views without database UU
   assert.match(view, /v-if="client\.reference"/)
 })
 
-test('sample clients can be archived and restored without deletion', async () => {
+test('client rows offer reversible archive and restore actions', async () => {
   const view = await readFile(new URL('../src/views/Clients.vue', import.meta.url), 'utf8')
   assert.match(view, /isSampleClient\(client\)/)
-  assert.match(view, /Archive sample/)
-  assert.match(view, /Restore sample/)
+  assert.match(view, /changeArchiveStatus\(client, !client\.archived, \$event\)/)
+  assert.match(view, />Undo<\/button>/)
   assert.match(view, /setClientArchived/)
   assert.doesNotMatch(view, /deleteSampleClient/)
 })
@@ -51,7 +51,7 @@ test('sample clients can be archived and restored without deletion', async () =>
 test('client rows remain directly and keyboard navigable', async () => {
   const view = await readFile(new URL('../src/views/Clients.vue', import.meta.url), 'utf8')
   assert.match(view, /tabindex="0" role="link"/)
-  assert.match(view, /openClient\(client\.id\)/)
+  assert.match(view, /openClient\(client\)/)
 })
 
 test('directory loads real upcoming appointments and listClients keeps active-only default', async () => {
