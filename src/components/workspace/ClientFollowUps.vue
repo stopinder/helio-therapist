@@ -7,7 +7,7 @@
         type="button" 
         class="text-caption font-medium text-action-link hover:underline"
       >
-        Quick capture
+        Add follow-up
       </button>
     </div>
 
@@ -16,17 +16,8 @@
         <p class="text-body-sm text-ink-muted">Loading follow-ups...</p>
       </div>
       
-      <div v-else-if="!openFollowUps.length" class="flex items-center justify-between gap-inline-md border-y border-border-muted py-stack-sm">
-        <p class="text-body-sm text-ink-muted">No follow-ups waiting.</p>
-        <button
-          @click="showCapture = true"
-          type="button"
-          class="shrink-0 text-body-sm font-medium text-action-link hover:underline"
-        >
-          Add follow-up
-        </button>
-      </div>
-      
+      <p v-else-if="!openFollowUps.length" class="text-body-sm text-ink-muted">No follow-ups waiting.</p>
+
       <div v-else class="space-y-stack-sm">
         <div 
           v-for="item in openFollowUps" 

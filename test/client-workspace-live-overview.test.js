@@ -13,7 +13,7 @@ test('Client Workspace overview uses live sources and honest empty states', asyn
   assert.match(view, /listClientAppointments\(\{\s*clientId:\s*route\.params\.clientId\s*\}\)/)
   assert.match(view, /No sessions recorded for this client yet\./)
   assert.match(view, /<ClientFollowUps :client-id="String\(route\.params\.clientId\)" \/>/)
-  assert.match(view, /latestSessions/)
+  assert.match(view, /section-history/)
   assert.match(view, /getCurrentTherapistLabel/)
 
   assert.match(appointments, /\.from\('appointments'\)/)

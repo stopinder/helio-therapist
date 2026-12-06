@@ -51,6 +51,14 @@ describe('Therapy Focus history API',()=>{
   tables.zoom_transcripts=tables.sessions.map((session,index)=>({id:'transcript-'+index,client_id:clientId,therapist_user_id:userId,session_ref:session.id,deleted_at:null}));
   const r=await invoke();expect(r.code).toBe(200);expect(r.payload.reviewGoal).toBe('fill_empty');expect(r.payload.sources).toHaveLength(9);expect(r.payload.sources.every(s=>s.reviewStatus==='draft')).toBe(true);expect(r.payload.suggestions).toHaveLength(1);
  });
+ it('identifies a transcript-only session outside the review and does not send it to model',async()=>{
+  tables.session_capture_drafts.pop();
+  tables.zoom_transcripts=[{id:'transcript-only',client_id:clientId,therapist_user_id:userId,session_ref:sessionId(9),deleted_at:null}];
+  const r=await invoke();
+  expect(r.payload.coverage).toMatchObject({selectedSessions:8,totalSessions:9});
+  expect(r.payload.uncoveredSessions).toEqual([{sessionId:sessionId(9),occurredAt:'2026-10-09',reason:'transcript_only'}]);
+  expect(runTextAI.mock.calls[0][0].messages[1].content).not.toContain(sessionId(9));
+ });
  it('reports invalid source references as a failed review rather than a successful empty result',async()=>{
   output.suggestions[0].sourceIds=['session:invented'];const r=await invoke();expect(r.code).toBe(502);expect(r.payload.success).toBe(false);expect(r.payload.suggestions).toBeUndefined();
  });

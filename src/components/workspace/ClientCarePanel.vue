@@ -3,7 +3,6 @@
   <header class="border-b border-border pb-stack-md flex justify-between items-start flex-wrap gap-inline-md">
     <div>
       <h2 id="therapy-focus-heading" class="text-h2 font-semibold text-ink">Therapy Focus</h2>
-      <p class="text-body-sm text-ink-secondary mt-1">The working view of what matters in therapy: aims, shared understanding, what you are trying, change noticed and learning. Nothing AI-assisted is saved without your review.</p>
     </div>
     <div class="flex items-center gap-inline-sm flex-wrap justify-end">
       <HelpLink topic="care-suggestions" label="How Therapy Focus works" />
@@ -11,8 +10,8 @@
       <select id="lens-selector" v-model="selectedLensId" :disabled="generating" class="border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary">
         <option v-for="option in availableLenses" :key="option.id" :value="option.id">{{ option.label }}</option>
       </select>
-      <button type="button" class="button-secondary" :aria-expanded="showReview && reviewMode==='history'" aria-controls="therapy-focus-review" @click="openHistoryReview">{{ hasCurrentFocus ? 'Review with Helios' : 'Build from session history' }}</button>
-      <button type="button" class="button-secondary" :aria-expanded="showReview && reviewMode==='reflection'" aria-controls="therapy-focus-review" @click="openReflection">+ Add reflection</button>
+      <button type="button" class="button-secondary" :disabled="generating || saving || loading" :aria-expanded="showReview && reviewMode==='history'" aria-controls="therapy-focus-review" @click="openHistoryReview">{{ hasCurrentFocus ? 'Review with Helios' : 'Build from session history' }}</button>
+      <button type="button" class="button-secondary" :disabled="generating || saving || loading" :aria-expanded="showReview && reviewMode==='reflection'" aria-controls="therapy-focus-review" @click="openReflection">+ Add reflection</button>
     </div>
   </header>
 
@@ -25,21 +24,21 @@
     <div v-else-if="reviewMode==='history'" class="border border-border rounded-panel bg-surface-elevated p-inline-lg py-stack-lg space-y-stack-md">
       <div class="flex flex-wrap items-start justify-between gap-inline-md">
         <div>
-          <p class="type-overline text-action-link">Helios Clinical Intelligence</p>
           <h3 class="text-h3 font-semibold text-ink mt-1">{{ hasCurrentFocus ? 'Review Therapy Focus with Helios' : 'Build an initial Therapy Focus' }}</h3>
-          <p class="text-body-sm text-ink-muted mt-1 max-w-3xl">Helios compares the available session evidence and the current Therapy Focus, then proposes additions or meaningful updates for you to accept, edit or decline.</p>
         </div>
-        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" @click="closeReview">Close</button>
+        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" :disabled="generating || saving" @click="closeReview">Close</button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-inline-md">
+      <details>
+        <summary class="cursor-pointer text-body-sm text-action-link">Review settings</summary>
+        <div class="mt-stack-sm grid grid-cols-1 gap-inline-md md:grid-cols-3">
         <label>
           <span class="text-caption font-semibold text-ink">Evidence</span>
           <select v-model="historyWindow" :disabled="generating" class="mt-1 w-full border border-border rounded-control bg-surface px-inline-sm py-stack-sm text-body-sm text-ink-secondary">
-            <option value="current">Latest session</option>
-            <option value="last_three">Last 3 sessions</option>
-            <option value="last_five">Last 5 sessions</option>
-            <option value="history">Entire available history</option>
+            <option value="current">Latest eligible session</option>
+            <option value="last_three">Last 3 eligible sessions</option>
+            <option value="last_five">Last 5 eligible sessions</option>
+            <option value="history">All eligible sessions</option>
           </select>
         </label>
         <label>
@@ -59,11 +58,12 @@
             <option value="make the language less interpretive and more tentative">Less interpretive</option>
           </select>
         </label>
-      </div>
+        </div>
+      </details>
 
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-inline-md pt-stack-sm border-t border-border-muted">
-        <p class="text-caption text-ink-muted">Perspective: <strong class="text-ink-secondary">{{ lens.label }}</strong>. Reviewed Session Captures are preferred; transcript-backed session summaries are used when a reviewed capture is unavailable.</p>
-        <button type="button" :disabled="generating" class="button-primary shrink-0 justify-center" @click="generateHistory">{{ generating ? 'Reviewing…' : suggestions.length && suggestionSource==='clinical_history' ? 'Review again' : hasCurrentFocus ? 'Review Therapy Focus' : 'Build Therapy Focus' }}</button>
+        <p class="text-caption text-ink-muted">{{ reviewScope }} · {{ lens.label }}</p>
+        <button type="button" :disabled="generating || saving" class="button-primary shrink-0 justify-center" @click="generateHistory">{{ generating ? 'Reviewing…' : suggestions.length && suggestionSource==='clinical_history' ? 'Review again' : hasCurrentFocus ? 'Review Therapy Focus' : 'Build Therapy Focus' }}</button>
       </div>
       <p v-if="captureError" class="text-body-sm text-state-danger">{{ captureError }}</p>
     </div>
@@ -74,10 +74,10 @@
           <h3 class="text-h3 font-semibold text-ink">Add a therapist reflection</h3>
           <p class="text-body-sm text-ink-muted mt-1">Capture an observation, uncertainty, pattern or possible next step, then ask Helios for suggestions. This draft is not part of the clinical record.</p>
         </div>
-        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" @click="closeReview">Close</button>
+        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" :disabled="generating || saving" @click="closeReview">Close</button>
       </div>
       <div class="relative">
-        <textarea v-model="capture" rows="5" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm pr-20 text-body text-ink" placeholder="Type or speak your reflection…" :disabled="generating"></textarea>
+        <textarea v-model="capture" rows="5" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm pr-20 text-body text-ink" placeholder="Type here, or use the microphone to dictate" :disabled="generating"></textarea>
         <div class="absolute bottom-2 right-2 flex items-center gap-1">
           <WhisperMicButton :recording="dictation.recording.value" :transcribing="dictation.transcribing.value" :disabled="generating" label="Dictate therapist reflection" @toggle="dictation.toggle()" />
           <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-action-primary text-on-action shadow-sm hover:bg-action-primary-hover disabled:opacity-40" :disabled="generating || !capture.trim() || dictation.busy.value" aria-label="Generate suggestions" title="Generate suggestions" @click="generateReflection">
@@ -98,15 +98,19 @@
       <p v-if="dictation.error.value || captureError" class="text-body-sm text-state-danger">{{ dictation.error.value || captureError }}</p>
     </div>
 
-    <div v-if="suggestionSource==='clinical_history' && historySources.length" class="rounded-control border border-border-muted bg-surface-subtle px-inline-md py-stack-sm">
-      <p class="text-caption font-semibold text-ink">Evidence reviewed</p>
-      <p v-if="historyCoverage" class="mt-1 text-caption text-ink-muted">{{ historyCoverage.selectedSessions }} of {{ historyCoverage.totalSessions }} recorded sessions included. Sessions without eligible reviewed material, and sessions outside the selected window, are not evidence for this review.</p>
-      <p v-if="historySources.length===1" class="mt-1 text-caption text-ink-muted">One session supports a snapshot, not an established pattern across sessions.</p>
-      <p v-if="!suggestions.length" class="mt-1 text-body-sm text-ink-secondary">{{ hasCurrentFocus ? 'No supported changes were proposed. Your current Therapy Focus is unchanged.' : 'Helios did not return a supported starting point from this selection. Therapy Focus is still empty. Try the last three sessions or add your own reflection. Nothing has been saved.' }}</p>
-      <details class="mt-2">
-      <summary class="cursor-pointer text-caption text-action-link">{{ historySources.length }} session source{{ historySources.length===1?'':'s' }}</summary>
-      <p v-for="source in historySources" :key="source.id" class="mt-1 text-caption text-ink-muted">{{ formatDate(source.occurredAt) || 'Date unavailable' }} · {{ source.sourceType==='reviewed_session_capture' ? 'Reviewed Session Capture' : 'Transcript-backed summary' }} · {{ source.reviewStatus || 'Review status unavailable' }}</p>
+    <div v-if="historyCoverage" class="rounded-control border border-border-muted bg-surface-subtle px-inline-md py-stack-sm">
+      <p class="text-body-sm font-semibold text-ink">Evidence reviewed · {{ historyCoverage.selectedSessions }} of {{ historyCoverage.totalSessions }} recorded sessions</p>
+      <p v-if="uncoveredSessions.length" class="mt-1 text-caption text-ink-secondary" data-testid="uncovered-therapy-focus-session">
+        {{ formatDate(uncoveredSessions[0].occurredAt) || 'Undated session' }} outside review · {{ uncoveredReason(uncoveredSessions[0]) }}
+        <RouterLink :to="{name:'SessionWorkspace',params:{clientId,sessionId:uncoveredSessions[0].sessionId}}" class="ml-1 text-action-link hover:underline">Open session</RouterLink>
+      </p>
+      <details v-if="historySources.length || uncoveredSessions.length > 1" class="mt-2">
+        <summary class="cursor-pointer text-caption text-action-link">View session evidence</summary>
+        <p v-for="source in historySources" :key="source.id" class="mt-1 text-caption text-ink-muted">{{ formatDate(source.occurredAt) || 'Date unavailable' }} · {{ source.sourceType==='reviewed_session_capture' ? 'Reviewed Session Capture' : 'Transcript-backed summary' }}<span v-if="source.reviewStatus==='draft'"> · Draft</span></p>
+        <p v-for="session in uncoveredSessions.slice(1)" :key="session.sessionId" class="mt-1 text-caption text-ink-muted">{{ formatDate(session.occurredAt) || 'Date unavailable' }} · {{ uncoveredReason(session) }}</p>
+        <p v-if="historyCoverage.eligibleSessions > historyCoverage.selectedSessions" class="mt-1 text-caption text-ink-muted">{{ historyCoverage.eligibleSessions - historyCoverage.selectedSessions }} eligible sessions outside the selected window.</p>
       </details>
+      <p v-if="suggestionSource==='clinical_history' && !suggestions.length" class="mt-1 text-body-sm text-ink-secondary">{{ hasCurrentFocus ? 'No supported changes were proposed.' : 'No supported starting point was found in the selected sessions.' }}</p>
     </div>
 
     <section v-if="suggestions.length" class="space-y-stack-md">
@@ -115,48 +119,43 @@
         <p class="text-body-sm text-ink-muted mt-1">Suggestions remain provisional until you accept, edit and save them.</p>
       </div>
       <article v-for="suggestion in suggestions" :key="suggestion.id" :data-suggestion-id="suggestion.id" class="border rounded-panel p-inline-lg py-stack-md" :class="suggestion.decision==='accepted'?'border-action-link bg-surface-subtle':'border-border bg-surface-elevated'">
-        <div class="flex flex-wrap gap-inline-sm mb-stack-sm">
-          <span class="text-caption font-medium text-ink-secondary">{{ sectionTitle(suggestion.kind) }}</span>
-          <span class="text-caption text-ink-muted">{{ suggestion.action==='update'?'Possible update':'Possible addition' }}</span>
-          <span class="text-caption text-ink-muted">{{ epistemicLabel(suggestion.epistemic) }}</span>
-          <span class="text-caption text-ink-muted">{{ basisLabel(suggestion.basis) }}</span>
-          <span v-if="suggestion.evidenceStrength" class="text-caption text-ink-muted">{{ evidenceStrengthLabel(suggestion.evidenceStrength) }}</span>
-        </div>
-        <p v-if="suggestion.sourceIds?.length" class="mb-stack-sm text-caption text-ink-muted">Based on: {{ suggestionSourceLabel(suggestion) }}</p>
-        <div v-if="suggestion.action==='update' && targetItem(suggestion)" class="mb-stack-sm pl-inline-md border-l-2 border-border">
-          <p class="text-caption text-ink-muted">Current understanding</p>
-          <p class="text-body-sm text-ink-secondary mt-1">{{ targetItem(suggestion).body }}</p>
-        </div>
-        <textarea v-if="suggestion.decision==='accepted'" v-model="suggestion.body" rows="3" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm text-body text-ink"></textarea>
+        <p class="mb-stack-sm text-caption font-medium text-ink-secondary">
+          {{ suggestion.priority ? 'Priority for next session' : sectionTitle(suggestion.kind) }} · {{ suggestion.action==='update' ? 'Update' : 'Addition' }}
+        </p>
+        <textarea v-if="suggestion.decision==='accepted'" v-model="suggestion.body" :disabled="saving" aria-label="Edit proposed wording" rows="3" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm text-body text-ink"></textarea>
         <p v-else class="text-body text-ink leading-relaxed">{{ suggestion.body }}</p>
-        <p v-if="suggestion.reason" class="text-caption text-ink-muted mt-stack-xs">Why Helios raised this: {{ suggestion.reason }}</p>
+        <p class="mt-stack-xs text-caption text-ink-muted">{{ epistemicLabel(suggestion.epistemic) }} · {{ suggestion.sourceIds?.length ? suggestionSourceLabel(suggestion) : basisLabel(suggestion.basis) }}</p>
+        <p v-if="suggestion.reason" class="mt-stack-xs text-caption text-ink-secondary">{{ suggestion.reason }}</p>
+        <details v-if="suggestion.action==='update' && targetItem(suggestion)" class="mt-stack-sm">
+          <summary class="cursor-pointer text-caption text-action-link">Compare saved wording</summary>
+          <p class="mt-1 text-body-sm text-ink-secondary">{{ targetItem(suggestion).body }}</p>
+        </details>
         <div class="flex gap-inline-sm mt-stack-md">
-          <button type="button" class="px-inline-sm py-stack-xs rounded-control text-body-sm font-medium" :class="suggestion.decision==='accepted'?'bg-action-link text-on-action':'border border-border text-ink'" @click="reviewSuggestion(suggestion,'accepted')">Accept</button>
-          <button type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-ink-secondary" @click="reviewSuggestion(suggestion,'declined')">Decline</button>
+          <button type="button" class="px-inline-sm py-stack-xs rounded-control text-body-sm font-medium" :class="suggestion.decision==='accepted'?'bg-action-link text-on-action':'border border-border text-ink'" :disabled="saving" @click="reviewSuggestion(suggestion,'accepted')">Accept</button>
+          <button type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-ink-secondary" :disabled="saving" @click="reviewSuggestion(suggestion,'declined')">Decline</button>
         </div>
       </article>
-      <div v-if="acceptedCount" ref="saveAcceptedArea" class="flex justify-end border-t border-border pt-stack-md">
-        <button type="button" :disabled="saving" class="button-primary" @click="saveAccepted">{{ saving?'Saving…':`Save ${acceptedCount} accepted ${acceptedCount===1?'change':'changes'}` }}</button>
+      <div v-if="acceptedCount" ref="saveAcceptedArea" class="sticky bottom-0 flex flex-wrap items-center justify-between gap-inline-sm border-t border-border bg-surface px-inline-sm py-stack-sm">
+        <span class="text-caption text-ink-muted">{{ acceptedCount }} selected</span>
+        <button type="button" :disabled="saving || generating" class="button-primary" @click="saveAccepted">{{ saving ? 'Saving…' : 'Save selected changes' }}</button>
       </div>
       <p v-if="saveError" class="text-body-sm text-state-danger">{{ saveError }}</p>
     </section>
   </section>
 
-  <p v-if="loading" class="text-body-sm text-ink-muted py-stack-lg">Loading Therapy Focus…</p>
-  <div v-else class="space-y-stack-xl" data-testid="current-care-view">
-    <section v-for="section in sections" :key="section.kind">
+  <p v-if="loading && !showReview" class="text-body-sm text-ink-muted py-stack-lg">Loading Therapy Focus…</p>
+  <div v-else-if="!showReview" class="space-y-stack-lg" data-testid="current-care-view">
+    <p v-if="!populatedSections.length" class="text-body-sm text-ink-muted">No current Therapy Focus entries.</p>
+    <section v-for="section in populatedSections" :key="section.kind">
       <div class="mb-stack-sm">
         <h3 class="text-h3 font-semibold text-ink">{{ section.title }}</h3>
-        <div v-if="!itemsFor(section.kind).length" class="mt-1">
-          <p class="text-body-sm font-medium text-ink-muted">No entry yet.</p>
-          <p class="mt-1 text-caption text-ink-subtle">{{ section.empty }}</p>
-        </div>
       </div>
       <div v-if="itemsFor(section.kind).length" class="border-y border-border divide-y divide-border">
         <article v-for="item in itemsFor(section.kind)" :key="item.id" class="py-stack-md flex gap-inline-md justify-between items-start">
           <div>
+            <p v-if="item.evidence?.priority" class="text-caption font-semibold text-action-link">Priority for next session</p>
             <p class="text-body text-ink leading-relaxed">{{ item.body }}</p>
-            <p v-if="item.evidence" class="text-caption text-ink-muted mt-stack-xs">{{ epistemicLabel(item.evidence.epistemic) }} · {{ evidenceStrengthLabel(item.evidence.evidenceStrength) }} · Evidence: {{ (item.evidence.sources || []).map(source => formatDate(source.occurredAt) || 'Date unavailable').join(' · ') }}</p>
+            <p v-if="item.evidence?.sources?.length" class="text-caption text-ink-muted mt-stack-xs">{{ epistemicLabel(item.evidence.epistemic) }} · {{ evidenceStrengthLabel(item.evidence.evidenceStrength) }} · Evidence: {{ (item.evidence.sources || []).map(source => formatDate(source.occurredAt) || 'Date unavailable').join(' · ') }}</p>
             <p class="text-caption text-ink-muted mt-stack-xs">Updated {{ formatDate(item.updatedAt) }}<span v-if="item.origin==='ai_assisted'"> · AI-assisted, therapist accepted</span></p>
           </div>
           <select :value="item.status" class="shrink-0 border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary" @change="changeStatus(item,$event.target.value)">
@@ -169,7 +168,7 @@
       </div>
     </section>
   </div>
-  <details v-if="items.some(item=>item.status==='historical')" class="border-t border-border-muted pt-stack-md">
+  <details v-if="!showReview && items.some(item=>item.status==='historical')" class="border-t border-border-muted pt-stack-md">
     <summary class="cursor-pointer text-body-sm font-medium text-action-link">Earlier Therapy Focus</summary>
     <article v-for="item in items.filter(item=>item.status==='historical')" :key="item.id" class="mt-stack-md border-l-2 border-border-muted pl-inline-md">
       <p class="text-caption font-semibold text-ink-muted">{{ sectionTitle(item.kind) }} · Earlier working view</p>
@@ -182,6 +181,7 @@
 </template>
 
 <script setup>
+import { RouterLink } from 'vue-router'
 import HelpLink from '../help/HelpLink.vue'
 import { computed,nextTick,onMounted,ref,watch } from 'vue'
 import { LoaderCircle, Send } from '@lucide/vue'
@@ -192,15 +192,20 @@ import { CLINICAL_LENSES,DEFAULT_LENS_ID,getLens,canonicalFocusKind } from '../.
 
 const props=defineProps({clientId:{type:String,required:true},initialLensId:{type:String,default:DEFAULT_LENS_ID}})
 const emit=defineEmits(['changed','lens-change'])
-const items=ref([]),loading=ref(true),capture=ref(''),steering=ref(''),suggestions=ref([]),generating=ref(false),saving=ref(false),captureError=ref(''),saveError=ref(''),selectedLensId=ref(getLens(props.initialLensId).id),showReview=ref(false),reviewMode=ref('history'),historyWindow=ref('history'),reviewGoal=ref('review_updates'),suggestionSource=ref(''),historySources=ref([]),historyCoverage=ref(null),provenanceSessionId=ref(null),saveAcceptedArea=ref(null)
+const items=ref([]),loading=ref(true),capture=ref(''),steering=ref(''),suggestions=ref([]),generating=ref(false),saving=ref(false),captureError=ref(''),saveError=ref(''),selectedLensId=ref(getLens(props.initialLensId).id),showReview=ref(false),reviewMode=ref('history'),historyWindow=ref('history'),reviewGoal=ref('review_updates'),suggestionSource=ref(''),historySources=ref([]),historyCoverage=ref(null),uncoveredSessions=ref([]),provenanceSessionId=ref(null),saveAcceptedArea=ref(null)
 const dictation=useWhisperDictation({onText:text=>{capture.value=appendDictation(capture.value,text,'\n')}})
 
 const hasCurrentFocus=computed(()=>items.value.some(item=>item.status!=='historical' && item.body?.trim()))
-watch(selectedLensId,()=>{ resetSuggestionContext();emit('lens-change',selectedLensId.value) })
+watch(selectedLensId,()=>{ resetSuggestionContext();emit('lens-change',selectedLensId.value) },{flush:'sync'})
 const lens=computed(()=>getLens(selectedLensId.value))
 const availableLenses=computed(()=>Object.values(CLINICAL_LENSES))
 const sections=computed(()=>Object.entries(lens.value.sections).map(([kind,cfg])=>({kind,title:cfg.label,empty:cfg.emptyState})))
-const acceptedCount=computed(()=>suggestions.value.filter(s=>s.decision==='accepted').length)
+const populatedSections=computed(()=>sections.value.filter(section=>itemsFor(section.kind).length))
+const acceptedCount=computed(()=>suggestions.value.filter(s=>s.decision==='accepted' && s.body.trim()).length)
+const reviewScope=computed(()=>({history:'All eligible sessions',current:'Latest eligible session',last_three:'Last 3 eligible sessions',last_five:'Last 5 eligible sessions'})[historyWindow.value])
+function uncoveredReason(session){
+  return session.reason==='transcript_only' ? 'Transcript available, awaiting a summary or reviewed capture.' : 'No eligible session material.'
+}
 
 function itemsFor(kind){return items.value.filter(item=>canonicalFocusKind(item.kind)===kind&&item.status!=='historical')}
 function targetItem(suggestion){return items.value.find(item=>item.id===suggestion.targetItemId)}
@@ -212,7 +217,7 @@ function suggestionSourceLabel(suggestion){
   const dates=(suggestion.sourceIds||[]).map(id=>historySources.value.find(source=>source.id===id)?.occurredAt).filter(Boolean).map(formatDate)
   return dates.length?[...new Set(dates)].join(' · '):'selected clinical evidence'
 }
-function resetSuggestionContext(){suggestions.value=[];suggestionSource.value='';historySources.value=[];historyCoverage.value=null;captureError.value='';provenanceSessionId.value=null}
+function resetSuggestionContext(){suggestions.value=[];suggestionSource.value='';historySources.value=[];historyCoverage.value=null;uncoveredSessions.value=[];captureError.value='';provenanceSessionId.value=null}
 function openHistoryReview(){reviewGoal.value=hasCurrentFocus.value?'review_updates':'fill_empty';reviewMode.value='history';showReview.value=true;resetSuggestionContext()}
 function openReflection(){reviewMode.value='reflection';showReview.value=true;resetSuggestionContext()}
 function closeReview(){showReview.value=false}
@@ -289,6 +294,7 @@ async function generateHistory(){
   suggestions.value=[]
   historySources.value=[]
   historyCoverage.value=null
+  uncoveredSessions.value=[]
   generating.value=true
   captureError.value=''
   suggestionSource.value=''
@@ -306,14 +312,18 @@ async function generateHistory(){
     suggestions.value=result.suggestions.map(suggestion=>({...suggestion,decision:'pending'}))
     historySources.value=Array.isArray(result.sources)?result.sources:[]
     historyCoverage.value=result.coverage||null
+    uncoveredSessions.value=result.uncoveredSessions||[]
     suggestionSource.value='clinical_history'
   }catch(error){
+    historyCoverage.value=error.coverage||null
+    uncoveredSessions.value=error.uncoveredSessions||[]
     captureError.value=error.message||'Therapy Focus could not be reviewed just now.'
   }finally{
     generating.value=false
   }
 }
 async function saveAccepted(){
+  if(saving.value)return
   const accepted=suggestions.value.filter(suggestion=>suggestion.decision==='accepted'&&suggestion.body.trim())
   if(!accepted.length)return
   saving.value=true
@@ -330,7 +340,8 @@ async function saveAccepted(){
         evidence: suggestionSource.value==='clinical_history' ? {
           sources:historySources.value.filter(source=>(suggestion.sourceIds||[]).includes(source.id)),
           epistemic:suggestion.epistemic, evidenceStrength:suggestion.evidenceStrength,
-          coverage:historyCoverage.value
+          coverage:historyCoverage.value,
+          priority:suggestion.priority===true || targetItem(suggestion)?.evidence?.priority===true
         } : null
       }
       const old=suggestion.action==='update'?targetItem(suggestion):null
@@ -345,6 +356,7 @@ async function saveAccepted(){
       suggestionSource.value=''
       provenanceSessionId.value=null
       historySources.value=[]
+      showReview.value=false
     }
     emit('changed',items.value)
   }catch{

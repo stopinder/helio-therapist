@@ -1,4 +1,4 @@
-export const CLINICAL_SUMMARY_PROMPT_VERSION = 'transcript-session-capture-v2';
+export const CLINICAL_SUMMARY_PROMPT_VERSION = 'transcript-session-capture-v3';
 export const CLINICAL_SUMMARY_MIN_INPUT_CHARACTERS = 100;
 export const CLINICAL_SUMMARY_CHUNK_CHARACTERS = 45000;
 
@@ -16,13 +16,13 @@ export const clinicalSummarySystemPrompt = `You assist a therapist by preparing 
 Use only information explicitly supported by the transcript.
 Do not infer diagnoses, risk, intent, treatment response, or facts that are not stated.
 If the transcript does not support a field, return an empty string for that field.
-Use concise, neutral clinical language and distinguish therapist actions from client statements.
+Use concise, neutral clinical language and distinguish therapist actions from client statements. Put explicitly severe or distressing client-reported concerns in presentingConcerns. Preserve the specific experience described, such as intrusive thoughts or bullying, along with any stated severity, setting, and impact. Record intrusive thoughts as a reported concern without inferring risk or intent.
 Return JSON only with exactly these string fields: ${CLINICAL_SUMMARY_FIELDS.join(', ')}.
 This is a draft for therapist review, not an approved clinical record.`;
 
 export const clinicalSummaryMergeSystemPrompt = `You combine partial session-capture drafts prepared from consecutive parts of one session transcript.
 Use only information present in the partial drafts.
-Remove duplication while preserving clinically relevant distinctions and chronology.
+Remove duplication while preserving clinically relevant distinctions and chronology. Keep specific disclosures and reported severity even when a concern appears in only one partial draft.
 Do not infer diagnoses, risk, intent, treatment response, or facts that are not stated.
 If the partial drafts do not support a field, return an empty string for that field.
 Return JSON only with exactly these string fields: ${CLINICAL_SUMMARY_FIELDS.join(', ')}.

@@ -83,7 +83,7 @@ test.describe('Transcript CBT Therapy Focus handoff', () => {
 
     await page.getByRole('button', { name:'Accept' }).click();
     expect(careInsert).toBeNull();
-    await page.getByRole('button', { name:'Save 1 accepted change' }).click();
+    await page.getByRole('button', { name:'Save selected changes' }).click();
     await expect.poll(() => careInsert).not.toBeNull();
     expect(careInsert).toMatchObject({ client_id:clientId, kind:'trying', origin:'ai_assisted', provenance_session_id:sessionId, ai_prompt_version:'transcript-cbt-therapy-focus-v1' });
   });
