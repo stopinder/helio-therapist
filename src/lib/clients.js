@@ -79,6 +79,14 @@ export async function updateClientSummaryPreference({ clientId, lens }) {
 export async function setClientArchived({ clientId, archived }) {
   if (!supabase) throw new Error('Supabase is not configured')
   const user = await requireUser(archived ? 'archive a client' : 'restore a client')
+  if (archived) {
+    const { data: openSession, error: sessionError } = await withSessionRecovery(() => supabase
+      .from('sessions').select('id').eq('client_id', clientId).eq('user_id', user.id).eq('status', 'in_progress').limit(1).maybeSingle())
+    if (sessionError) throw sessionError
+    if (openSession) {
+      throw Object.assign(new Error('Finish the open session before archiving this client.'), { code: 'CLIENT_HAS_OPEN_SESSION' })
+    }
+  }
   const now = new Date().toISOString()
   const { data, error } = await withSessionRecovery(() => supabase.from('clients').update({
     archived,

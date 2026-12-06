@@ -137,7 +137,7 @@ async function requestArchiveChange() {
   archiveSaving.value = true
   archiveError.value = ''
   try { emit('client-updated', await setClientArchived({ clientId: props.client.id, archived: archiving })) }
-  catch { archiveError.value = archiving ? 'Could not archive this client.' : 'Could not restore this client.' }
+  catch (error) { archiveError.value = error.code === 'CLIENT_HAS_OPEN_SESSION' ? error.message : archiving ? 'Could not archive this client.' : 'Could not restore this client.' }
   finally { archiveSaving.value = false }
 }
 const archiveDate = computed(() => props.client.archived_at ? new Date(props.client.archived_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
