@@ -145,7 +145,7 @@
 
       <div v-else ref="scrollContainer" class="min-h-0 flex-1 overflow-y-auto space-y-4"
         :class="isAnswerFocused ? 'p-5 md:p-8' : 'p-4'" aria-live="polite">
-        <div v-if="messages.length === 0" class="flex h-full flex-col items-center justify-center text-center p-5">
+        <div v-if="messages.length === 0 && !showResearchHandoffDraft" class="flex h-full flex-col items-center justify-center text-center p-5">
           <div class="mb-4 rounded-full bg-accent/10 p-4"><Sparkles class="h-8 w-8 text-accent" /></div>
           <h3 class="type-body-large font-semibold text-ink">{{ welcomeHeading }}</h3>
           <p class="mt-2 text-sm text-ink-muted max-w-xs">{{ welcomeDescription }}</p>
@@ -389,6 +389,8 @@ const reflectionBridgeError = ref('')
 const scrollContainer = ref(null)
 const showHistory = ref(false)
 const modeNotice = ref('')
+const researchHandoffActive = ref(false)
+const showResearchHandoffDraft = computed(() => mode.value === 'research' && researchHandoffActive.value && Boolean(input.value.trim()))
 const showExpandedContextDetails = ref(false)
 const focusAnswerIndex = ref(-1)
 const isAnswerFocused = computed(() => focusAnswerIndex.value >= 0)
@@ -436,6 +438,7 @@ function changeMode(next) {
   exitAnswerFocus()
   showExpandedContextDetails.value = false
   setMode(next)
+  researchHandoffActive.value = false
   modeNotice.value = ''
   showHistory.value = false
   input.value = ''
@@ -455,6 +458,7 @@ function beginResearchHandoff(query) {
   showHistory.value = false
   modeNotice.value = 'Switched to Research. Only the de-identified question is carried across; client records stay in Workspace.'
   input.value = String(query || '').slice(0, 1200)
+  researchHandoffActive.value = true
 }
 function focusAnswer(index) {
   if (messages.value[index]?.role !== 'assistant') return
@@ -500,6 +504,7 @@ async function scrollToLatestAnswer() {
 // restoration and rendering finish, including a return from the history list.
 // Do not watch messages deeply: background metadata updates must not interrupt
 // someone deliberately scrolling up to read an earlier answer.
+watch(mode, next => { if (next !== 'research') researchHandoffActive.value = false })
 watch(activeConversationId, () => { editedCopies.value = {}; editingAnswerIndex.value = -1 })
 watch(isPanelOpen, open => {
   if (!open) {

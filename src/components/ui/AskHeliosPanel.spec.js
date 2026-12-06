@@ -393,6 +393,13 @@ describe('AskHeliosPanel', () => {
     expect(ask.clinicalContext.value).toBe(null)
     expect(w.find('textarea').element.value).toContain('published research')
     expect(w.text()).toContain('client records stay in Workspace')
+    const genericPrompt = 'What do systematic reviews say about ERP for OCD?'
+    expect(w.text()).not.toContain(genericPrompt)
+    await w.find('textarea').setValue('What research explores this pattern?')
+    expect(w.text()).not.toContain(genericPrompt)
+    await w.findAll('button').find(button => button.text() === 'Workspace').trigger('click')
+    await w.findAll('button').find(button => button.text() === 'Research').trigger('click')
+    expect(w.text()).toContain(genericPrompt)
   })
 
   it('compresses clinical context and composer when expanded so the answer gets the vertical space', async () => {
