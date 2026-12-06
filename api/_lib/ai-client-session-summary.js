@@ -102,10 +102,9 @@ export function selectClinicalIntelligenceSources(captures = [], { anchorSession
     if(dateOrder)return dateOrder;
     return String(b.reviewedAt||b.reviewed_at||'').localeCompare(String(a.reviewedAt||a.reviewed_at||''));
   });
-  const anchor = anchorSessionId ? ordered.find(item => (item.sessionId||item.session_id)===anchorSessionId) : ordered[0];
-  if(!anchor)return [];
-  const anchorDate=clinicalDate(anchor);
-  const eligible = ordered.filter(item => String(clinicalDate(item))<=String(anchorDate));
+  const anchorIndex = anchorSessionId ? ordered.findIndex(item => (item.sessionId || item.session_id) === anchorSessionId) : 0;
+  if (anchorIndex < 0) return [];
+  const eligible = ordered.slice(anchorIndex);
   if(limit === null || limit === 'all' || limit === Infinity) return eligible;
   const count = Number.isFinite(Number(limit)) ? Math.max(1, Math.floor(Number(limit))) : 3;
   return eligible.slice(0, count);

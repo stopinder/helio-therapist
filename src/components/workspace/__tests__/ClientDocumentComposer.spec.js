@@ -190,12 +190,37 @@ it('offers last five and entire history and auto-fills editable period dates fro
     expect(continuity.element.value).toBe('history')
     expect(dateValues()).toEqual(['2026-09-24', '2026-10-29'])
 
+    const range = () => wrapper.get('[data-testid="clinical-evidence-range"]').text()
+    expect(range()).toContain('6 sessions · 24 Sept 2026 to 29 Oct 2026')
+    const cutoffSelect = () => wrapper.findAll('select').find(select => select.text().includes('Latest eligible session'))
+    await cutoffSelect().setValue('s3')
+    await flushPromises()
+    expect(range()).toContain('4 sessions · 24 Sept 2026 to 15 Oct 2026')
+    expect(dateValues()).toEqual(['2026-09-24', '2026-10-15'])
+    await cutoffSelect().setValue('')
+    await flushPromises()
+    expect(range()).toContain('6 sessions · 24 Sept 2026 to 29 Oct 2026')
+
     const dates = wrapper.findAll('input[type="date"]')
     await dates[0].setValue('2026-10-03')
     expect(wrapper.findAll('input[type="date"]')[0].element.value).toBe('2026-10-03')
     expect(wrapper.text()).toContain('Auto-filled from the selected evidence window. You can edit or clear either date.')
   })
 
+
+it('opens the entire-history shortcut on all eligible sessions', async () => {
+  clientDocs.listClientSummaryEvidence.mockResolvedValueOnce([
+    {sessionId:'recent', occurredAt:'2026-10-29T10:00:00Z'},
+    {sessionId:'first', occurredAt:'2026-09-24T10:00:00Z'}
+  ])
+  const wrapper=mount(ClientDocumentComposer,{
+    props:{client:historyMockClient,initialDocumentType:'across_session_review',startWithEntireHistory:true},
+    global:{stubs:{teleport:true,RichDocumentEditor:RichDocumentEditorStub}}
+  })
+  await flushPromises()
+  expect(wrapper.findAll('select').find(select => select.text().includes('Last 5 sessions')).element.value).toBe('history')
+  expect(wrapper.get('[data-testid="clinical-evidence-range"]').text()).toContain('2 sessions')
+})
 
 it('starts a new session summary with only its anchor encounter', async () => {
   clientDocs.listClientSummaryEvidence.mockResolvedValueOnce([

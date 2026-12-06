@@ -64,18 +64,20 @@
                 </label>
                 <div class="block">
                   <span class="text-caption font-semibold">Sessions to include</span>
-                  <span class="block text-caption text-ink-muted mt-0.5">Choose a count or the entire history</span>
+                  <span class="block text-caption text-ink-muted mt-0.5">Choose a count or include all eligible sessions</span>
                   <select v-model="summaryWindow" class="mt-1.5 w-full p-2.5 border border-border rounded-control bg-surface"><option value="current" :disabled="!!currentDocument && isAcrossSessionReview">This session only</option><option value="last_three" :disabled="!!currentDocument && !isAcrossSessionReview">Last 3 sessions</option><option value="last_five" :disabled="!!currentDocument && !isAcrossSessionReview">Last 5 sessions</option><option value="last_n" :disabled="!!currentDocument && !isAcrossSessionReview">Choose number of sessions</option><option value="history" :disabled="!!currentDocument && !isAcrossSessionReview">Entire history</option></select>
                   <label v-if="summaryWindow === 'last_n'" class="block mt-2"><span class="text-caption font-semibold">Number of sessions</span><input v-model.number="customSessionCount" type="number" min="2" max="200" step="1" class="mt-1.5 w-full p-2.5 border border-border rounded-control bg-surface" aria-label="Number of sessions to include" /></label>
                 </div>
                 <label class="block">
-                  <span class="text-caption font-semibold">Anchor session</span>
-                  <span class="block text-caption text-ink-muted mt-0.5">Latest session to include</span>
-                  <select v-model="anchorSessionId" class="mt-1.5 w-full p-2.5 border border-border rounded-control bg-surface" :disabled="!availableSummarySessions.length || loadingEvidence">
+                  <span class="text-caption font-semibold">Include sessions through</span>
+                  <span class="block text-caption text-ink-muted mt-0.5">Use the latest eligible session or select a cutoff</span>
+                  <select v-model="selectedAnchorId" class="mt-1.5 w-full p-2.5 border border-border rounded-control bg-surface" :disabled="!availableSummarySessions.length || loadingEvidence">
                     <option v-if="loadingEvidence" value="">Loading available sessions…</option>
                     <option v-else-if="evidenceError" value="">Error loading sessions</option>
-                    <option v-else-if="!availableSummarySessions.length" value="">No completed session records found</option>
-                    <option v-for="session in availableSummarySessions" :key="session.sessionId" :value="session.sessionId">{{ formatDate(session.occurredAt) }}</option>
+                    <option v-else-if="!availableSummarySessions.length" value="">No eligible sessions found</option>
+                    <option v-else value="">Latest eligible session · {{ formatDate(availableSummarySessions[0].occurredAt) }}</option>
+                    <option v-if="selectedAnchorId && !availableSummarySessions.some(session => session.sessionId === selectedAnchorId) && availableSummarySessions.length" :value="selectedAnchorId">Saved cutoff no longer available</option>
+                    <option v-for="session in availableSummarySessions" :key="session.sessionId" :value="session.sessionId">Through {{ formatDate(session.occurredAt) }}</option>
                   </select>
                 </label>
               </div>
@@ -83,10 +85,14 @@
               <MessageSelector v-model="messageIds" :rows="messageRows" :loading="messagesBusy" :error="messageError" @retry="retryMessages" />
               <p v-if="evidenceError" class="text-caption text-state-danger mt-3">{{ evidenceError }}</p>
               <p v-else-if="!loadingEvidence && !availableSummarySessions.length" class="mt-3 rounded-control border border-border-muted bg-surface px-3 py-2 text-body-sm text-ink-secondary">No completed sessions with usable clinical material are available yet. Complete and save a session’s Clinical Record, or review a Session Capture, then reopen this record.</p>
-              <div v-else-if="evidenceWindow.length" class="mt-3 flex flex-wrap items-center gap-2 rounded-control border border-border-muted bg-surface px-3 py-2">
-                <span class="text-caption font-semibold text-ink-secondary">Evidence selected</span>
-                <span class="text-caption text-ink-muted">{{ evidenceWindow.map(session=>`${formatDate(session.occurredAt)} · ${sourceTypesLabel(session.sourceTypes)}`).join('  |  ') }}</span>
-              </div>
+              <details v-else-if="evidenceWindow.length" class="mt-3 rounded-control border border-border-muted bg-surface px-3 py-2">
+                <summary class="cursor-pointer text-caption font-semibold text-ink-secondary" data-testid="clinical-evidence-range">
+                  {{ evidenceWindow.length }} session{{ evidenceWindow.length === 1 ? '' : 's' }} · {{ evidenceDateRange }}
+                </summary>
+                <ul class="mt-2 space-y-1 text-caption text-ink-muted">
+                  <li v-for="session in evidenceWindow" :key="session.sessionId">{{ formatDate(session.occurredAt) }} · {{ sourceTypesLabel(session.sourceTypes) }}</li>
+                </ul>
+              </details>
 
               <label class="block mt-4">
                 <span class="text-caption font-semibold">Therapist additions <span class="font-normal text-ink-muted">(optional)</span></span>
@@ -104,19 +110,19 @@
               <div class="mt-4 pt-4 border-t border-border-muted flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="min-w-0">
                   <p class="text-caption font-semibold text-ink">{{ summaryLensLabel }} · {{ summaryWindowLabel }}</p>
-                  <p class="text-caption text-ink-muted mt-0.5">{{ evidenceWindow.length ? `${evidenceWindow.length} session${evidenceWindow.length===1?'':'s'} included` : 'Choose the latest session and record scope.' }}</p>
+                  <p class="text-caption text-ink-muted mt-0.5">{{ evidenceWindow.length ? `${evidenceWindow.length} session${evidenceWindow.length===1?'':'s'} included` : 'Choose a session and record scope.' }}</p>
                   <p v-if="summaryGenerationMessage" class="text-caption mt-1" :class="summaryGenerationError ? 'text-state-danger' : 'text-ink-muted'">{{ summaryGenerationMessage }}</p>
                 </div>
                 <div class="flex w-full sm:w-auto flex-col sm:flex-row gap-2">
                   <button v-if="isClientFacingSummary && form.body.trim() && form.body.trim() !== SESSION_SUMMARY_TEMPLATE.trim()" type="button" class="button-secondary w-full sm:w-auto justify-center" :disabled="generatingSummary || copySummaryState === 'copying' || !!sourceReview || summaryUnsafe || sourceSafetyChecking" @click="copySummary">{{ copySummaryLabel }}</button>
-                  <button type="button" class="button-primary w-full sm:w-auto sm:min-w-[15rem] justify-center shrink-0" :disabled="generatingSummary || loadingEvidence || !anchorSessionId || Boolean(evidenceError) || (summaryWindow === 'last_n' && (!Number.isInteger(customSessionCount) || customSessionCount < 2 || customSessionCount > 200)) || guidanceDictation.busy.value" @click="generateSummary">{{ generatingSummary ? (isLongitudinalClinicalRecord ? 'Preparing record…' : 'Generating…') : (isLongitudinalClinicalRecord ? hasExistingSummary ? 'Prepare revised record' : 'Prepare clinical record' : hasExistingSummary ? 'Regenerate client summary' : 'Generate client summary') }}</button>
+                  <button type="button" class="button-primary w-full sm:w-auto sm:min-w-[15rem] justify-center shrink-0" :disabled="generatingSummary || loadingEvidence || !evidenceWindow.length || Boolean(evidenceError) || (summaryWindow === 'last_n' && (!Number.isInteger(customSessionCount) || customSessionCount < 2 || customSessionCount > 200)) || guidanceDictation.busy.value" @click="generateSummary">{{ generatingSummary ? (isLongitudinalClinicalRecord ? 'Preparing record…' : 'Generating…') : (isLongitudinalClinicalRecord ? hasExistingSummary ? 'Prepare revised record' : 'Prepare clinical record' : hasExistingSummary ? 'Regenerate client summary' : 'Generate client summary') }}</button>
                 </div>
               </div>
             </div>
 
             <SummaryRefinementPanel v-if="hasExistingSummary && !finalised" :body="form.body" :context-key="refinementContext"
               :record-label="isLongitudinalClinicalRecord ? 'clinical record' : 'client summary'"
-              :busy="generatingSummary || saving" :disabled="!!sourceReview || summaryUnsafe || sourceSafetyChecking || loadingEvidence || !anchorSessionId || !!evidenceError || guidanceDictation.busy.value"
+              :busy="generatingSummary || saving" :disabled="!!sourceReview || summaryUnsafe || sourceSafetyChecking || loadingEvidence || !evidenceWindow.length || !!evidenceError || guidanceDictation.busy.value"
               :candidate="pendingSummary" :error="summaryGenerationError ? summaryGenerationMessage : ''"
               @generate="requestSummaryRefinement" @accept="acceptSummaryRevision" @discard="pendingSummary=null" />
 
@@ -165,7 +171,7 @@ import { createClientDocumentDraft, downloadClientDocument, finaliseClientDocume
 import { loadDocumentProfile, profileDisplay } from '../../lib/documentProfile.js'
 import { appendDictation, useWhisperDictation } from '../../composables/useWhisperDictation.js'
 const SESSION_SUMMARY_TEMPLATE = SUMMARY_SECTION_GROUPS.map(group=>group.heading).join('\n\n')
-const props = defineProps({ client: { type: Object, required: true }, clientEmail: { type: String, default: '' }, document: { type: Object, default: null }, initialDocumentType: { type: String, default: 'other' } })
+const props = defineProps({ client: { type: Object, required: true }, clientEmail: { type: String, default: '' }, document: { type: Object, default: null }, initialDocumentType: { type: String, default: 'other' }, startWithEntireHistory: Boolean })
 const emit = defineEmits(['close', 'saved', 'show-documents'])
 const SOURCE_PAGE_SIZE = 8
 const initialType = props.document?.documentType || props.initialDocumentType || 'other'
@@ -175,7 +181,7 @@ const isLongitudinalClinicalRecord = computed(() => isAcrossSessionReview.value)
 const isClientFacingSummary = computed(() => isSessionSummary.value && !isLongitudinalClinicalRecord.value)
 const loading = ref(true), saving = ref(false), action = ref(''), error = ref(''), saveMessage = ref(props.document ? 'Saved' : 'Not saved yet'), sources = ref([]), selectedSourceIds = ref([]), addedSourceIds = ref([]), expandedSourceId = ref(null), sourceQuery = ref(''), visibleSourceCount = ref(SOURCE_PAGE_SIZE), currentDocument = ref(props.document), baseline = ref(''), profile = ref({}), sourcePanelOpen = ref(false)
 const initialGeneration=props.document?.content?.summaryGeneration || props.document?.content?.clinicalIntelligence?.generation || null
-const generatingSummary = ref(false), loadingEvidence = ref(false), evidenceError = ref(''), copySummaryState = ref('idle'), summaryLens = ref(normalizeSummaryLens(initialGeneration?.lens || (initialType === 'across_session_review' ? 'clinical' : 'integrative'))), summaryWindow = ref(initialGeneration?.window === 'recent' ? 'last_three' : initialGeneration?.window || (initialType === 'across_session_review' ? 'last_three' : 'current')), customSessionCount = ref(Number(initialGeneration?.sessionCount) >= 2 ? Number(initialGeneration.sessionCount) : 4), therapistGuidance = ref(''), summaryGenerationMessage = ref(''), summaryGenerationError = ref(false), summarySources = ref(props.document?.content?.clinicalIntelligence?.sources || props.document?.sourceManifest || []), summaryClaims = ref(props.document?.content?.clinicalIntelligence?.claims || []), summaryGeneration = ref(initialGeneration), previousSummaryVersions = ref(props.document?.content?.clinicalIntelligence?.history || []), lastGeneratedBody = ref(props.document?.content?.clinicalIntelligence?.lastGeneratedBody || ''), availableSummarySessions = ref([]), anchorSessionId = ref(null), evidenceDateAutofillArmed = ref(false)
+const generatingSummary = ref(false), loadingEvidence = ref(false), evidenceError = ref(''), copySummaryState = ref('idle'), summaryLens = ref(normalizeSummaryLens(initialGeneration?.lens || (initialType === 'across_session_review' ? 'clinical' : 'integrative'))), summaryWindow = ref(initialGeneration?.window === 'recent' ? 'last_three' : initialGeneration?.window || (initialType === 'across_session_review' ? (!props.document && props.startWithEntireHistory ? 'history' : 'last_three') : 'current')), customSessionCount = ref(Number(initialGeneration?.sessionCount) >= 2 ? Number(initialGeneration.sessionCount) : 4), therapistGuidance = ref(''), summaryGenerationMessage = ref(''), summaryGenerationError = ref(false), summarySources = ref(props.document?.content?.clinicalIntelligence?.sources || props.document?.sourceManifest || []), summaryClaims = ref(props.document?.content?.clinicalIntelligence?.claims || []), summaryGeneration = ref(initialGeneration), previousSummaryVersions = ref(props.document?.content?.clinicalIntelligence?.history || []), lastGeneratedBody = ref(props.document?.content?.clinicalIntelligence?.lastGeneratedBody || ''), availableSummarySessions = ref([]), selectedAnchorId = ref(''), evidenceDateAutofillArmed = ref(false)
 const pendingSummary=ref(null)
 const composerScrollContainer=ref(null),composerGenerationProgress=ref(null),composerDocumentCanvas=ref(null),showComposerTop=ref(false)
 function handleComposerScroll(event){showComposerTop.value=(event?.target?.scrollTop||0)>280}
@@ -191,7 +197,13 @@ async function scrollToComposerTarget(target){
 const initialBody = props.document?.content?.body || (['session_summary','across_session_review'].includes(initialType) ? SESSION_SUMMARY_TEMPLATE : '')
 const initialRichContent = props.document?.content?.richContent || (['session_summary','across_session_review'].includes(initialType) && initialBody.trim() && initialBody.trim() !== SESSION_SUMMARY_TEMPLATE.trim() ? summaryBodyToRichContent(initialBody) : null)
 const form = reactive({ title: props.document?.title || (initialType === 'across_session_review' ? 'Longitudinal clinical record' : initialType === 'session_summary' ? 'Session summary' : ''), documentType: initialType, recipient: props.document?.recipient || '', purpose: props.document?.purpose || (initialType === 'across_session_review' ? 'Therapist-facing review across selected sessions' : initialType === 'session_summary' ? 'A client-facing summary of the session' : ''), periodStart: props.document?.periodStart || '', periodEnd: props.document?.periodEnd || '', body: initialBody, richContent: initialRichContent })
+const anchorSessionId = computed(() => selectedAnchorId.value || availableSummarySessions.value[0]?.sessionId || null)
 const evidenceWindow=computed(()=>{const index=availableSummarySessions.value.findIndex(session=>session.sessionId===anchorSessionId.value);if(index<0)return[];const count=summaryWindow.value==='current'?1:summaryWindow.value==='last_three'?3:summaryWindow.value==='last_five'?5:summaryWindow.value==='last_n'?customSessionCount.value:null;return count===null?availableSummarySessions.value.slice(index):availableSummarySessions.value.slice(index,count===1?index+1:index+count)})
+const evidenceDateRange = computed(() => {
+  const first = formatDate(evidenceWindow.value.at(-1)?.occurredAt)
+  const last = formatDate(evidenceWindow.value[0]?.occurredAt)
+  return first === last ? last : `${first} to ${last}`
+})
 const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError,retry:retryMessages}=useMessageSelection(
   ()=>isSessionSummary.value?props.client.id:null,()=>[anchorSessionId.value,summaryWindow.value,customSessionCount.value].join('/'),
   ()=>summaryGeneration.value ? summarySources.value : null,
@@ -236,7 +248,7 @@ const hasExistingSummary = computed(() => isSessionSummary.value && Boolean(form
 const summaryLensLabel = computed(() => ({ clinical:'Clinical', general:'Integrative', integrative:'Integrative', gentle_cbt:'CBT', internal_family_systems:'Internal Family Systems (IFS)', transactional_analysis:'Transactional Analysis' })[summaryLens.value] || 'Integrative')
 const copySummaryLabel = computed(() => copySummaryState.value === 'copied' ? 'Copied ✓' : copySummaryState.value === 'copying' ? 'Copying…' : copySummaryState.value === 'failed' ? 'Copy failed' : 'Copy summary')
 let copySummaryResetTimer = 0
-const summaryWindowLabel = computed(() => summaryWindow.value==='last_n' ? `Last ${customSessionCount.value} sessions` : ({ current:'This session', last_three:'Last 3 sessions', last_five:'Last 5 sessions', history:'Entire history' })[summaryWindow.value] || 'Selected sessions')
+const summaryWindowLabel = computed(() => summaryWindow.value==='last_n' ? `Last ${customSessionCount.value} sessions` : ({ current:'This session', last_three:'Last 3 sessions', last_five:'Last 5 sessions', history:selectedAnchorId.value ? 'History through selected session' : 'Entire available history' })[summaryWindow.value] || 'Selected sessions')
 const mailtoLink = computed(() => {
   if (!props.clientEmail) return ''
   const subject = encodeURIComponent('Session Summary')
@@ -289,7 +301,7 @@ async function loadWorkspace() {
       evidenceError.value = ''
       try {
         availableSummarySessions.value = await listClientSummaryEvidence(props.client.id)
-        anchorSessionId.value = summaryGeneration.value?.anchorSessionId || props.document?.sourceManifest?.find(item=>item.sessionId)?.sessionId || availableSummarySessions.value[0]?.sessionId || null
+        selectedAnchorId.value = summaryGeneration.value?.anchorSessionId || props.document?.sourceManifest?.find(item=>item.sessionId)?.sessionId || ''
         if (!props.document?.periodStart && !props.document?.periodEnd) syncPeriodFromEvidence()
       } catch (e) {
         if (e.code === 'NO_REVIEWED_SESSION_CAPTURE' || e.code === 'NO_CLIENT_SUMMARY_EVIDENCE') {
@@ -314,7 +326,7 @@ async function requestSummaryRefinement(payload){
   await generateSummary(payload)
 }
 async function generateSummary(payload=null){
-  if(generatingSummary.value || saving.value || sourceSafetyChecking.value || finalised.value || loadingEvidence.value || !anchorSessionId.value || evidenceError.value || guidanceDictation.busy.value)return
+  if(generatingSummary.value || saving.value || sourceSafetyChecking.value || finalised.value || loadingEvidence.value || !evidenceWindow.value.length || evidenceError.value || guidanceDictation.busy.value)return
   if(messagesBusy.value || (messageError.value && messageIds.value.length)){summaryGenerationError.value=true;summaryGenerationMessage.value=messageError.value || 'Loading client messages…';return}
   const refinement=payload&&typeof payload.instruction==='string'?payload:null
   const baseBody=form.body,contextKey=refinementContext.value

@@ -7,7 +7,7 @@ const composer = await readFile(new URL('../src/components/workspace/ClientDocum
 test('client summary configures evidence before offering generation', () => {
   const perspective = composer.indexOf('>Perspective<')
   const continuity = composer.indexOf('>Continuity<')
-  const anchor = composer.indexOf('>Anchor session<')
+  const anchor = composer.indexOf('>Include sessions through<')
   const additions = composer.indexOf('>Therapist additions ')
   const generate = composer.indexOf("hasExistingSummary ? 'Regenerate client summary' : 'Generate client summary'")
 
@@ -24,7 +24,7 @@ test('client summary setup explains scope and selected evidence compactly', () =
   assert.match(composer, /Clinical lens/)
   assert.match(composer, /How much recent history/)
   assert.match(composer, /Latest session to include/)
-  assert.match(composer, /Evidence selected/)
+  assert.match(composer, /clinical-evidence-range/)
   assert.match(composer, /session source/)
 })
 

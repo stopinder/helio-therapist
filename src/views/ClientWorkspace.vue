@@ -200,6 +200,7 @@
         :client-email="client?.email || ''"
         :document="editingDocument"
         :initial-document-type="newDocumentType"
+        :start-with-entire-history="startWithEntireHistory"
         @close="closeDocumentComposer"
         @saved="documentSaved"
         @show-documents="showDocuments"
@@ -234,7 +235,7 @@ const route=useRoute(),router=useRouter()
 const { registerWorkspaceContext } = useAskHelios()
 const client=ref(null),loading=ref(true),error=ref('')
 const timelineEvents=ref([]),timelineLoading=ref(false)
-const documents=ref([]),documentsLoading=ref(false),documentsError=ref(''),documentComposerOpen=ref(false),editingDocument=ref(null),newDocumentType=ref('other')
+const documents=ref([]),documentsLoading=ref(false),documentsError=ref(''),documentComposerOpen=ref(false),editingDocument=ref(null),newDocumentType=ref('other'),startWithEntireHistory=ref(false)
 const sessions=ref([]),sessionsLoading=ref(false),appointments=ref([]),appointmentsLoading=ref(false),therapistLabel=ref('Current therapist')
 const careRefreshKey=ref(0),selectedLensId=ref(DEFAULT_LENS_ID)
 const workspaceSections = [
@@ -281,8 +282,9 @@ async function loadClient(){
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})
     if(route.query.tab==='Therapy Focus')await openWorkspaceSection('therapy', false)
     await openRequestedDocument()
-    if(route.query.prepareClinicalRecord==='1'&&!client.value?.archived){
+    if(['1','history'].includes(route.query.prepareClinicalRecord)&&!client.value?.archived){
       newDocument('across_session_review')
+      startWithEntireHistory.value=route.query.prepareClinicalRecord==='history'
       const query={...route.query};delete query.prepareClinicalRecord
       await router.replace({name:'ClientWorkspace',params:{clientId:route.params.clientId},query})
     }
@@ -353,7 +355,7 @@ async function openRequestedDocument(){
   newDocumentType.value=requested.documentType||'other'
   documentComposerOpen.value=true
 }
-function newDocument(documentType='other'){if(client.value?.archived)return;editingDocument.value=null;newDocumentType.value=documentType||'other';documentComposerOpen.value=true}
+function newDocument(documentType='other'){if(client.value?.archived)return;editingDocument.value=null;startWithEntireHistory.value=false;newDocumentType.value=documentType||'other';documentComposerOpen.value=true}
 function editDocument(document){if(client.value?.archived)return;editingDocument.value=document;newDocumentType.value=document.documentType||'other';documentComposerOpen.value=true}
 async function downloadDocument(document){try{await downloadClientDocument(document)}catch{documentsError.value='Could not download this document.'}}
 function closeDocumentComposer(){documentComposerOpen.value=false;editingDocument.value=null;newDocumentType.value='other'}

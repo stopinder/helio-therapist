@@ -82,6 +82,9 @@
                     <button type="button" class="px-3 py-1.5 text-body-sm rounded-control" :class="summaryKind === 'session' ? 'bg-surface text-action-link font-semibold shadow-sm' : 'text-ink-secondary'" :disabled="isGenerating || reviewSaveBusy || isEditingSummary || summarySwitching" :aria-pressed="summaryKind === 'session'" @click="switchSummaryKind('session')">Session summary</button>
                     <button type="button" class="px-3 py-1.5 text-body-sm rounded-control" :class="summaryKind === 'across' ? 'bg-surface text-action-link font-semibold shadow-sm' : 'text-ink-secondary'" :disabled="isGenerating || reviewSaveBusy || isEditingSummary || summarySwitching" :aria-pressed="summaryKind === 'across'" @click="switchSummaryKind('across')">Across-session review</button>
                   </div>
+                  <div v-if="summaryKind === 'across' && session?.clientId">
+                    <RouterLink :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { prepareClinicalRecord: 'history' } }" class="mt-2 inline-block text-body-sm font-medium text-action-link hover:underline">Review entire history</RouterLink>
+                  </div>
                   <p v-if="summaryDocument?.id" class="mt-1 text-caption text-ink-muted">{{ summaryDocument.status === 'completed' ? 'Finalised in this client’s Documents.' : 'Saved in this client’s Documents.' }}</p>
                   <RouterLink v-if="summaryDocument?.id" :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { document: summaryDocument.id } }" class="mt-1 inline-block text-caption text-action-link hover:underline">Open in Client Documents</RouterLink>
                   <div v-if="summaryDocument?.content?.body && summaryDocument.status !== 'completed'" class="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
