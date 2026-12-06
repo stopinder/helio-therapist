@@ -1,23 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {focusOverviewItems,focusCoverage,focusEvidenceLabel} from '../src/lib/therapyFocusOverview.js'
+import {focusBriefingItems,focusEvidenceLabel} from '../src/lib/therapyFocusOverview.js'
 import {validateCareSuggestions,buildCareSuggestionsPrompt} from '../api/_lib/ai-care-suggestions.js'
 const sections={current_focus:{},shared_understanding:{},trying:{},change_noticed:{},learning:{}}
-test('overview preserves change and learning regardless of update order and represents missing evidence honestly',()=>{
- const items=['trying','trying','trying','current_focus','change_noticed','learning'].map((kind,i)=>({id:String(i),kind,status:'current',body:kind}))
- const overview=focusOverviewItems(items,sections)
- assert.equal(overview.length,5)
- assert.ok(overview.find(i=>i.kind==='change_noticed').body)
- assert.ok(overview.find(i=>i.kind==='learning').body)
- assert.equal(overview.find(i=>i.kind==='shared_understanding').empty,true)
- assert.equal(overview.filter(i=>i.kind==='trying').length,1)
- assert.equal(focusOverviewItems([...items,{id:'i',kind:'themes',body:'Context',status:'current'}],sections).at(-1).kind,'themes')
-})
-test('coverage never implies all recorded sessions were used or that legacy entries have citations',()=>{
+test('briefing puts saved priorities first and caps the number of entries',()=>{
+ const items=['trying','current_focus','change_noticed','shared_understanding','learning'].map((kind,i)=>({id:String(i),kind,status:'current',body:kind}))
+ items[3].evidence={priority:true}
+ assert.deepEqual(focusBriefingItems(items).map(item=>item.kind),['shared_understanding','current_focus','trying'])
+ assert.deepEqual(focusBriefingItems([]),[])
  assert.match(focusEvidenceLabel(null),/not recorded/)
- assert.match(focusCoverage([],[]),/No dated history review/)
- const items=[{status:'current',evidence:{coverage:{reviewedAt:'2026-11-14',selectedSessions:1,totalSessions:3,selectedSessionIds:['a']}}}]
- assert.match(focusCoverage(items,[{id:'a'},{id:'b'},{id:'c'},{id:'d'}]),/1 of 3.*3 currently recorded sessions are outside/)
+})
+test('history review keeps a new priority and removes repeated saved or proposed wording',()=>{
+ const common={kind:'trying',sourceIds:['session:a'],action:'add'}
+ const currentCare=[{body:'Existing observation',status:'current'}]
+ const suggestions=[
+  {...common,body:'Existing observation'},
+  {...common,body:'An agreed reminder'},
+  {...common,body:'A newly reported severe concern',priority:true},
+  {...common,body:'An agreed reminder'}
+ ]
+ const result=validateCareSuggestions({suggestions},{currentCare,allowedKinds:['trying'],validSourceIds:new Set(['session:a'])})
+ assert.deepEqual(result.map(item=>item.body),['A newly reported severe concern','An agreed reminder'])
 })
 test('history suggestions without sources or with fabricated sources are rejected, not relabelled as supported',()=>{
  const valid={kind:'trying',body:'A possibility',sourceIds:['session:a']}

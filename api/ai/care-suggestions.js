@@ -91,7 +91,14 @@ async function loadHistorySources(supabase, { clientId, userId, window }) {
     reviewStatus: row.evidence_source === 'session_summary' ? (row.document_status || 'draft') : 'reviewed',
     content: row.content || {}
   }));
-  return { sources, coverage: { totalSessions: sessions.length, eligibleSessions: candidates.length, selectedSessions: sources.length, selectedSessionIds: sources.map(source => source.sessionId), reviewedAt: new Date().toISOString() } };
+  const eligibleIds = new Set(candidates.map(row => row.session_id));
+  const transcriptSessionIds = new Set(transcriptRows.map(row => row.session_ref));
+  const uncoveredSessions = sessions.filter(row => !eligibleIds.has(row.id)).map(row => ({
+    sessionId: row.id,
+    occurredAt: row.occurred_at,
+    reason: transcriptSessionIds.has(row.id) ? 'transcript_only' : 'no_eligible_material'
+  }));
+  return { sources, uncoveredSessions, coverage: { totalSessions: sessions.length, eligibleSessions: candidates.length, selectedSessions: sources.length, selectedSessionIds: sources.map(source => source.sessionId), reviewedAt: new Date().toISOString() } };
 }
 
 export default async function handler(req, res) {
@@ -131,7 +138,7 @@ export default async function handler(req, res) {
 
     const { data: currentFocus, error: focusError } = await supabase
       .from('client_care_items')
-      .select('id,kind,body,status,origin,provenance_session_id')
+      .select('id,kind,body,status,origin,provenance_session_id,evidence')
       .eq('client_id', clientId)
       .eq('therapist_id', user.id)
       .neq('status', 'historical')
@@ -143,18 +150,21 @@ export default async function handler(req, res) {
     const lensConfig = resolveLensConfig(lensId);
     let approvedContext = '';
     let historySources = [];
+    let uncoveredSessions = [];
     let coverage = null;
     let contextVersion = 'therapy-focus-reflection-v1';
 
     if (sourceMode === 'history') {
-      ({ sources: historySources, coverage } = await loadHistorySources(supabase, { clientId, userId:user.id, window }));
+      ({ sources: historySources, coverage, uncoveredSessions } = await loadHistorySources(supabase, { clientId, userId:user.id, window }));
       if (!historySources.length) {
         return res.status(409).json({
           success:false,
           error:{
             code:'NO_THERAPY_FOCUS_EVIDENCE',
             message:'No reviewed Session Capture or transcript-backed session summary is available yet.'
-          }
+          },
+          coverage,
+          uncoveredSessions
         });
       }
       contextVersion = 'therapy-focus-history-v1';
@@ -200,6 +210,7 @@ export default async function handler(req, res) {
       allowedKinds:lensConfig.allowedKinds,
       validCareIds,
       validSourceIds,
+      currentCare: currentFocus || [],
       promptVersion:CARE_SUGGESTIONS_PROMPT_VERSION,
       defaultBasis:sourceMode === 'history' ? 'clinical_history' : 'therapist_input',
       onInvalid:code => { validationCode = code; }
@@ -215,6 +226,7 @@ export default async function handler(req, res) {
       window,
       reviewGoal,
       coverage,
+      uncoveredSessions,
       sources:historySources.map(({ id, sessionId, occurredAt, reviewedAt, sourceType, reviewStatus }) => ({ id, sessionId, occurredAt, reviewedAt, sourceType, reviewStatus }))
     });
   } catch (error) {

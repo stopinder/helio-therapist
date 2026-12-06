@@ -88,7 +88,7 @@ test('grouped Help, deep links and unknown article are usable', async ({ page })
 test('Therapy Focus draft survives contextual Help navigation, keyboard dismissal and focus restoration', async ({ page }) => {
   const writes = await mockWorkspace(page)
   await page.goto('/clients/' + clientId)
-  await page.getByRole('button', { name: /Full Therapy Focus/ }).click()
+  await page.getByRole('button', { name: 'Therapy Focus', exact: true }).click()
   await page.getByRole('button', { name: '+ Add reflection', exact: true }).click()
   const field = page.getByPlaceholder('Type here, or use the microphone to dictate')
   await field.fill('Fictional unsaved Therapy Focus thought')

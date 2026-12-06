@@ -21,6 +21,7 @@ test.describe('Client archive lifecycle', () => {
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await page.locator('tr').filter({ hasText: clientName }).getByTestId('open-client-button').click()
 
+    await page.getByText('More actions', { exact: true }).click()
     page.once('dialog', dialog => dialog.accept())
     await page.getByTestId('client-archive-action').click()
     await expect(page.getByText('Archived client.')).toBeVisible()
@@ -34,6 +35,7 @@ test.describe('Client archive lifecycle', () => {
     await expect(archivedRow).toBeVisible()
     await archivedRow.getByTestId('open-client-button').click()
 
+    await page.getByText('More actions', { exact: true }).click()
     page.once('dialog', dialog => dialog.accept())
     await page.getByTestId('client-archive-action').click()
     await expect(page.getByText('Archived client.')).toHaveCount(0)

@@ -21,13 +21,13 @@ test('Therapy Focus is the therapist-facing product language', () => {
 test('history review exposes perspective, evidence window and review goal', () => {
   assert.match(panel, /Review Therapy Focus with Helios/)
   assert.match(panel, /v-model="historyWindow"/)
-  assert.match(panel, /Latest session/)
-  assert.match(panel, /Last 3 sessions/)
-  assert.match(panel, /Last 5 sessions/)
-  assert.match(panel, /Entire available history/)
+  assert.match(panel, /Latest eligible session/)
+  assert.match(panel, /Last 3 eligible sessions/)
+  assert.match(panel, /Last 5 eligible sessions/)
+  assert.match(panel, /All eligible sessions/)
   assert.match(panel, /Fill empty sections/)
   assert.match(panel, /Review current Therapy Focus for updates/)
-  assert.match(panel, /Reviewed Session Captures are preferred/)
+  assert.match(panel, /View session evidence/)
 })
 
 test('history review uses reviewed captures and transcript-backed summaries rather than raw transcript text', () => {

@@ -52,24 +52,18 @@
             </div>
           </section>
 
-          <section id="section-now" aria-labelledby="now-heading" class="space-y-stack-lg">
-            <div class="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p class="type-overline text-action-link">Client workspace</p>
-                <h2 id="now-heading" class="mt-1 text-h1 font-semibold text-ink">Now</h2>
-                <p class="mt-1 text-body-sm text-ink-muted">What is most useful to hold in mind before the next session.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <HelpLink topic="client-workspace" label="How the Client Workspace works" />
-              </div>
-            </div>
+          <nav aria-label="Client workspace sections" class="flex flex-wrap gap-x-inline-md gap-y-stack-xs border-b border-border-muted">
+            <button v-for="section in workspaceSections" :key="section.id" type="button"
+              class="border-b-2 px-inline-sm py-stack-xs text-body-sm font-medium"
+              :class="activeWorkspaceSection === section.id ? 'border-action-link text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
+              :aria-current="activeWorkspaceSection === section.id ? 'page' : undefined"
+              @click="openWorkspaceSection(section.id, false)">{{ section.label }}</button>
+          </nav>
 
-            <ClientWriting :key="client.id" :client-id="client.id" :sessions="sessions" />
-
+          <section v-show="activeWorkspaceSection === 'now'" id="section-now" aria-label="Before next session" class="space-y-stack-lg">
             <CurrentCareFocus
               :key="`${route.params.clientId}:${careRefreshKey}`"
               :client="client"
-              :sessions="sessions"
               :refresh-key="careRefreshKey"
               :lens-id="selectedLensId"
               @open-focus="openWorkspaceSection('therapy')"
@@ -77,71 +71,16 @@
               @changed="careRefreshKey++"
             />
 
-            <div class="grid grid-cols-1 gap-stack-lg lg:grid-cols-2">
-              <section class="rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-lg" aria-labelledby="latest-work-heading">
-                <div class="flex items-start justify-between gap-inline-md">
-                  <div>
-                    <h3 id="latest-work-heading" class="text-h3 font-semibold text-ink">Recent sessions</h3>
-                    <p class="mt-1 text-caption text-ink-muted">Session availability and review status. The clinical working view is above.</p>
-                  </div>
-                  <button v-if="sessions.length" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="openWorkspaceSection('history')">View history</button>
-                </div>
-
-                <p v-if="sessionsLoading" class="mt-stack-md text-body-sm text-ink-muted">Loading sessions…</p>
-                <div v-else-if="latestSessions.length" class="mt-stack-md divide-y divide-border-muted border-y border-border-muted">
-                  <article v-for="session in latestSessions" :key="session.id" class="flex flex-col justify-between gap-inline-md py-stack-sm sm:flex-row sm:items-center">
-                    <div class="min-w-0">
-                      <p class="text-body-sm font-semibold text-ink">{{ formatSessionDate(session.startedAt) }} · {{ formatSessionTime(session.startedAt) }}</p>
-                      <p class="mt-1 text-caption text-ink-muted">{{ humanReadableState(session) }}</p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-inline-sm">
-                      <button type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="openSessionWorkspace(session)">{{ pendingSessionReview(session, documents) ? 'Open review' : 'Open session' }}</button>
-                      <button v-if="session.hasTranscript" type="button" class="text-body-sm text-ink-secondary hover:text-ink" @click="viewTranscript(session)">Transcript</button>
-                    </div>
-                  </article>
-                </div>
-                <p v-else class="mt-stack-md text-body-sm text-ink-muted">No sessions recorded yet.</p>
-              </section>
-
-              <ClientFollowUps :client-id="String(route.params.clientId)" />
-            </div>
+            <ClientWriting :key="client.id" :client-id="client.id" :sessions="sessions" />
+            <ClientFollowUps :client-id="String(route.params.clientId)" />
           </section>
 
-          <section id="section-therapy" class="border-t border-border-muted pt-stack-lg">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between gap-inline-md rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-md text-left hover:bg-surface-subtle"
-              :aria-expanded="therapyOpen"
-              @click="therapyOpen=!therapyOpen"
-            >
-              <div>
-                <p class="type-overline text-ink-muted">Therapy</p>
-                <h2 class="mt-1 text-h2 font-semibold text-ink">Full Therapy Focus</h2>
-                <p class="mt-1 text-body-sm text-ink-muted">Aims, shared understanding, what you are trying, change noticed, learning and Helios review.</p>
-              </div>
-              <span class="shrink-0 text-body-sm font-semibold text-action-link">{{ therapyOpen ? 'Hide' : 'Open' }}</span>
-            </button>
-            <div v-if="therapyOpen" class="mt-stack-lg">
-              <ClientCarePanel :key="String(route.params.clientId)" :client-id="String(route.params.clientId)" :initial-lens-id="client.preferred_summary_lens || DEFAULT_LENS_ID" @lens-change="selectedLensId=$event" @changed="careRefreshKey++" />
-            </div>
+          <section v-show="activeWorkspaceSection === 'therapy'" id="section-therapy" aria-label="Therapy Focus">
+            <ClientCarePanel v-if="therapyOpen" :key="String(route.params.clientId)" :client-id="String(route.params.clientId)" :initial-lens-id="client.preferred_summary_lens || DEFAULT_LENS_ID" @lens-change="selectedLensId=$event" @changed="careRefreshKey++" />
           </section>
 
-          <section id="section-history" class="border-t border-border-muted pt-stack-lg">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between gap-inline-md rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-md text-left hover:bg-surface-subtle"
-              :aria-expanded="historyOpen"
-              @click="historyOpen=!historyOpen"
-            >
-              <div>
-                <p class="type-overline text-ink-muted">History</p>
-                <h2 class="mt-1 text-h2 font-semibold text-ink">Sessions & chronology</h2>
-                <p class="mt-1 text-body-sm text-ink-muted">{{ sessions.length ? `${sessions.length} recorded session${sessions.length===1?'':'s'}` : 'No recorded sessions yet' }} · transcript sources and meaningful clinical events live here.</p>
-              </div>
-              <span class="shrink-0 text-body-sm font-semibold text-action-link">{{ historyOpen ? 'Hide' : 'Open' }}</span>
-            </button>
-
-            <div v-if="historyOpen" class="mt-stack-lg space-y-stack-lg">
+          <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
+            <div class="space-y-stack-lg">
               <section class="rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-lg" aria-labelledby="session-history-heading">
                 <div class="flex items-start justify-between gap-inline-md">
                   <div>
@@ -203,22 +142,8 @@
             </div>
           </section>
 
-          <section id="section-record" class="border-t border-border-muted pt-stack-lg">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between gap-inline-md rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-md text-left hover:bg-surface-subtle"
-              :aria-expanded="recordOpen"
-              @click="recordOpen=!recordOpen"
-            >
-              <div>
-                <p class="type-overline text-ink-muted">Record & administration</p>
-                <h2 class="mt-1 text-h2 font-semibold text-ink">Documents, measures, resources & details</h2>
-                <p class="mt-1 text-body-sm text-ink-muted">{{ documents.length ? `${documents.length} document${documents.length===1?'':'s'}` : 'No documents yet' }} · administrative material stays available without occupying the clinical reading path.</p>
-              </div>
-              <span class="shrink-0 text-body-sm font-semibold text-action-link">{{ recordOpen ? 'Hide' : 'Open' }}</span>
-            </button>
-
-            <div v-if="recordOpen" class="mt-stack-lg space-y-stack-lg">
+          <section v-if="activeWorkspaceSection === 'record'" id="section-record" aria-label="Documents and client record">
+            <div class="space-y-stack-lg">
               <div id="section-documents">
                 <ClientDocumentsPanel
                   :documents="documents"
@@ -284,7 +209,6 @@
 </template>
 
 <script setup>
-import HelpLink from '../components/help/HelpLink.vue'
 import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getClient, getCurrentTherapistLabel, getTimelineEvents } from '../lib/clients.js'
@@ -313,10 +237,16 @@ const timelineEvents=ref([]),timelineLoading=ref(false)
 const documents=ref([]),documentsLoading=ref(false),documentsError=ref(''),documentComposerOpen=ref(false),editingDocument=ref(null),newDocumentType=ref('other')
 const sessions=ref([]),sessionsLoading=ref(false),appointments=ref([]),appointmentsLoading=ref(false),therapistLabel=ref('Current therapist')
 const careRefreshKey=ref(0),selectedLensId=ref(DEFAULT_LENS_ID)
-const therapyOpen=ref(false),historyOpen=ref(false),recordOpen=ref(false),transcriptsOpen=ref(false),measuresOpen=ref(false),resourcesOpen=ref(false),detailsOpen=ref(false)
+const workspaceSections = [
+  { id:'now', label:'Before next session' },
+  { id:'therapy', label:'Therapy Focus' },
+  { id:'history', label:'Sessions' },
+  { id:'record', label:'Documents & record' }
+]
+const activeWorkspaceSection=ref('now')
+const therapyOpen=ref(false),transcriptsOpen=ref(false),measuresOpen=ref(false),resourcesOpen=ref(false),detailsOpen=ref(false)
 
 const recentSessions=computed(()=>sessions.value.slice(0,4))
-const latestSessions=computed(()=>sessions.value.slice(0,2))
 const meaningfulTimelineEvents=computed(()=>timelineEvents.value.filter(event=>{
   const summary=String(event?.summary||'').trim().toLowerCase()
   if(!summary)return false
@@ -349,6 +279,7 @@ async function loadClient(){
     selectedLensId.value=getLens(client.value.preferred_summary_lens || DEFAULT_LENS_ID).id
     const results=await Promise.allSettled([loadTimeline(),refreshDocuments(),loadSessions(),loadAppointments(),loadTherapist()])
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})
+    if(route.query.tab==='Therapy Focus')await openWorkspaceSection('therapy', false)
     await openRequestedDocument()
     if(route.query.prepareClinicalRecord==='1'&&!client.value?.archived){
       newDocument('across_session_review')
@@ -400,15 +331,15 @@ function humanReadableState(session) {
   return session.completedAt || session.status === 'completed' ? 'Completed.' : 'Recorded.'
 }
 
-async function openWorkspaceSection(section){
+async function openWorkspaceSection(section, scroll=true){
+  activeWorkspaceSection.value=section
   if(section==='therapy')therapyOpen.value=true
-  if(section==='history')historyOpen.value=true
-  if(section==='record')recordOpen.value=true
+  if(!scroll)return
   await nextTick()
   document.getElementById(`section-${section}`)?.scrollIntoView({behavior:'smooth',block:'start'})
 }
 async function scrollToRecordAnchor(id){
-  recordOpen.value=true
+  await openWorkspaceSection('record', false)
   await nextTick()
   document.getElementById(`section-${id}`)?.scrollIntoView({behavior:'smooth',block:'start'})
 }

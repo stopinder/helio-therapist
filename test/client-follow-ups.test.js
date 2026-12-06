@@ -26,7 +26,7 @@ test('Follow-ups UI components follow requirements', async () => {
   assert.ok(/import\s+\{.*transcribeAudio.*\}\s+from\s+'\.\.\/\.\.\/lib\/clientFollowUps\.js'/.test(modal))
   assert.ok(panel.includes("No follow-ups waiting."))
   assert.match(panel, /<input\s+type="checkbox"/)
-  assert.ok(panel.includes("Quick capture"))
+  assert.equal(panel.match(/Add follow-up/g)?.length, 1)
   assert.ok(panel.includes("Add follow-up"))
 })
 

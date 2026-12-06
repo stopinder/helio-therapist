@@ -7,15 +7,16 @@ vi.mock('../../lib/clientCare.js',()=>({listClientCareItems:mocks.list,createCli
 vi.mock('../../lib/clients.js',()=>({updateClientFocus:vi.fn()}))
 vi.mock('../../composables/useWhisperDictation.js',()=>({appendDictation:vi.fn(),useWhisperDictation:()=>({busy:ref(false),recording:ref(false),transcribing:ref(false),error:ref('')})}))
 describe('longitudinal Therapy Focus overview',()=>{
- it('renders change, learning, coverage and honest missing evidence without hiding older categories',async()=>{
-  mocks.list.mockResolvedValue(['trying','trying','current_focus','shared_understanding','change_noticed'].map((kind,i)=>({id:String(i),kind,status:'current',body:`Clinical ${kind}`})))
-  const w=mount(CurrentCareFocus,{props:{client:{id:'a'},sessions:[{id:'s'}]},global:{stubs:{WhisperMicButton:true}}})
+ it('leads with a saved priority and keeps the briefing short',async()=>{
+  const items=['trying','trying','current_focus','shared_understanding','change_noticed'].map((kind,i)=>({id:String(i),kind,status:'current',body:`Clinical ${kind}`}))
+  items[3].evidence={priority:true,sources:[]}
+  mocks.list.mockResolvedValue(items)
+  const w=mount(CurrentCareFocus,{props:{client:{id:'a'}},global:{stubs:{WhisperMicButton:true}}})
   await flushPromises()
-  expect(w.text()).toContain('Clinical change_noticed')
-  expect(w.text()).toContain('No learning from the work has been recorded yet.')
-  expect(w.text()).toContain('Evidence coverage not recorded')
-  expect(w.text()).toContain('+ 1 more')
-  expect(w.text()).toContain('No dated history review')
+  expect(w.findAll('article')).toHaveLength(3)
+  expect(w.get('article').text()).toContain('Priority for next session')
+  expect(w.get('article').text()).toContain('Clinical shared_understanding')
+  expect(w.text()).not.toContain('No dated history review')
  })
  it('does not present a loading failure as an empty clinical record',async()=>{
   mocks.list.mockRejectedValue(new Error('offline'))

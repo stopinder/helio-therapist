@@ -16,10 +16,10 @@ describe('empty Therapy Focus review',()=>{
   expect(w.findAll('select')[2].element.value).toBe('fill_empty')
   await click(w,'Build Therapy Focus')
   expect(m.generate).toHaveBeenCalledWith(expect.objectContaining({lensId:'clinical',reviewGoal:'fill_empty',sourceMode:'history'}))
-  expect(w.text()).toContain('Therapy Focus is still empty')
+  expect(w.text()).toContain('No supported starting point was found')
   expect(w.text()).not.toContain('No supported additions or meaningful changes were identified')
   expect(m.save).not.toHaveBeenCalled()
-  expect(w.find('details summary').text()).toContain('1 session source')
+  expect(w.findAll('details summary').map(detail=>detail.text())).toContain('View session evidence')
  })
  it('shows a failed review as an error rather than no supported changes',async()=>{
   m.generate.mockRejectedValue(new Error('Helios could not prepare Therapy Focus suggestions just now. Nothing has been saved.'))

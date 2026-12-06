@@ -9,14 +9,12 @@ test('ClientWorkspace does not render institutional tabs', async () => {
   assert.strictEqual(clientWorkspaceSource.includes("const tabs=['Overview'"), false, 'Tabs array should be removed')
 })
 
-test('ClientWorkspace presents attention-first progressive disclosure', async () => {
-  assert.match(clientWorkspaceSource, />Now</, 'Should lead with Now')
-  assert.match(clientWorkspaceSource, /Full Therapy Focus/, 'Should expose the full Therapy Focus behind disclosure')
-  assert.match(clientWorkspaceSource, /Sessions & chronology/, 'Should group history together')
-  assert.match(clientWorkspaceSource, /Record & administration/, 'Should group administrative material together')
-  assert.doesNotMatch(clientWorkspaceSource, />Before next session</)
-  assert.doesNotMatch(clientWorkspaceSource, />Supporting material</)
-  assert.doesNotMatch(clientWorkspaceSource, /ClinicalAttentionPanel/)
+test('ClientWorkspace opens on the next-session briefing with dedicated section navigation', () => {
+  assert.ok(clientWorkspaceSource.includes("activeWorkspaceSection=ref('now')"))
+  for (const label of ['Before next session', 'Therapy Focus', 'Sessions', 'Documents & record']) {
+    assert.ok(clientWorkspaceSource.includes(label))
+  }
+  assert.doesNotMatch(clientWorkspaceSource, /Recent sessions/)
 })
 
 test('ClientWorkspace uses human-readable session actions and states', async () => {
@@ -45,8 +43,8 @@ test('ClientWorkspace preserves access to underlying data', async () => {
 
 test('ClientWorkspace defers secondary systems until requested', () => {
   assert.match(clientWorkspaceSource, /v-if="therapyOpen"/)
-  assert.match(clientWorkspaceSource, /v-if="historyOpen"/)
-  assert.match(clientWorkspaceSource, /v-if="recordOpen"/)
+  assert.match(clientWorkspaceSource, /v-if="activeWorkspaceSection === 'history'"/)
+  assert.match(clientWorkspaceSource, /v-if="activeWorkspaceSection === 'record'"/)
   assert.match(clientWorkspaceSource, /v-if="transcriptsOpen"/)
   assert.match(clientWorkspaceSource, /v-if="measuresOpen"/)
   assert.match(clientWorkspaceSource, /v-if="resourcesOpen"/)
