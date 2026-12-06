@@ -42,7 +42,7 @@ test('client directory exposes active archived and all views without database UU
 test('client rows offer reversible archive and restore actions', async () => {
   const view = await readFile(new URL('../src/views/Clients.vue', import.meta.url), 'utf8')
   assert.match(view, /isSampleClient\(client\)/)
-  assert.match(view, /changeArchiveStatus\(client, !client\.archived, \$event\)/)
+  assert.match(view, /changeArchiveStatus\(client, !client\.archived, \$event, canArchiveAnyway\(client\)\)/)
   assert.match(view, />Undo<\/button>/)
   assert.match(view, /setClientArchived/)
   assert.doesNotMatch(view, /deleteSampleClient/)
