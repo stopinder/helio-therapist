@@ -8,7 +8,8 @@ const header = await readFile(new URL('../src/components/shell/AppHeader.vue', i
 
 test('global header shows compact appointment context', () => {
   assert.match(header, /data-testid="global-appointment-clock"/)
-  assert.doesNotMatch(header, /currentTimeLabel/)
+  assert.match(header, /data-testid="global-current-clock"/)
+  assert.match(header, /Current local time:.*currentTimeLabel/)
   assert.match(header, /nextAppointmentTimeLabel/)
   assert.match(header, /nextAppointmentCountdownLabel/)
   assert.match(header, /No session scheduled/)
