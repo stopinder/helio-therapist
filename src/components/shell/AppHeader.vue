@@ -1,5 +1,5 @@
 <template>
-  <header class="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-muted bg-surface px-inline-lg py-2 md:px-6">
+  <header class="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-muted bg-surface px-inline-lg py-2 sm:flex-nowrap md:px-6">
     <div class="flex min-w-0 items-center gap-inline-md">
       <button
         class="-ml-2 rounded-control p-2 text-ink-secondary hover:bg-surface-subtle md:hidden"
@@ -35,7 +35,7 @@
       </div>
     </div>
 
-    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+    <div class="ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
       <time
         class="type-ui shrink-0 tabular-nums text-ink-secondary"
         :datetime="now.toISOString()"
@@ -61,24 +61,22 @@
       <span class="mx-1 hidden h-6 w-px bg-border-muted md:block" aria-hidden="true"></span>
 
       <button
-          type="button"
-          class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control border border-action-primary bg-action-primary px-3 type-ui font-semibold text-on-action transition-colors hover:bg-action-primary-hover"
-          :aria-expanded="quickCaptureOpen"
-          aria-haspopup="dialog"
-          @click="$emit('toggle-quick-capture')"
+        type="button"
+        class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-action-primary bg-action-primary text-on-action transition-colors hover:bg-action-primary-hover"
+        :aria-label="outstandingReminderCount ? `Quick capture, pending reminders: ${outstandingReminderCount}` : 'Quick capture'"
+        title="Quick capture"
+        :aria-expanded="quickCaptureOpen"
+        aria-haspopup="dialog"
+        @click="$emit('toggle-quick-capture')"
       >
-        <Plus class="workspace-icon-sm" aria-hidden="true" />
-
-        <span class="hidden sm:inline">
-    Quick capture
-  </span>
-
+        <FilePenLine class="workspace-icon-sm" aria-hidden="true" />
         <span
-            v-if="outstandingReminderCount"
-            class="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-white/20 px-1.5 type-metadata font-semibold"
+          v-if="outstandingReminderCount"
+          class="absolute -right-1 -top-1 rounded-pill bg-action-primary px-1 type-metadata font-semibold text-on-action ring-1 ring-surface"
+          aria-hidden="true"
         >
-    {{ outstandingReminderCount }}
-  </span>
+          {{ outstandingReminderCount > 99 ? '99+' : outstandingReminderCount }}
+        </span>
       </button>
 
       <router-link
@@ -109,7 +107,7 @@
 </template>
 
 <script setup>
-import { CalendarDays, Menu, Plus, Sparkles } from '@lucide/vue'
+import { CalendarDays, FilePenLine, Menu, Sparkles } from '@lucide/vue'
 import { computed } from 'vue'
 import { useAskHelios } from '../../composables/useAskHelios.js'
 

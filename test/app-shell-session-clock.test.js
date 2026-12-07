@@ -73,9 +73,10 @@ test('clock and appointment data refresh while the shell is mounted', () => {
   assert.match(shell, /clearInterval/)
 })
 
-test('global controls use the same compact height', () => {
+test('the toolbar uses compact controls and an icon-only Quick Capture button', () => {
   const compactControls = header.match(/h-9/g) || []
-  assert.ok(compactControls.length >= 3, 'Quick capture, Schedule and Join should all use h-9')
+  assert.ok(compactControls.length >= 3, 'Ask Helios, Schedule and Join should all use h-9')
+  assert.match(header, /h-8 w-8[^>]+title="Quick capture"[^>]+>[\s\S]*?<FilePenLine/)
 })
 
 
