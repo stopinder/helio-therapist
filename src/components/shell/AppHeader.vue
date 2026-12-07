@@ -36,6 +36,15 @@
     </div>
 
     <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+      <time
+        class="type-ui shrink-0 tabular-nums text-ink-secondary"
+        :datetime="now.toISOString()"
+        :aria-label="`Current local time: ${currentTimeLabel}`"
+        data-testid="global-current-clock"
+      >
+        {{ currentTimeLabel }}
+      </time>
+
       <button
         type="button"
         class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control border border-border-muted bg-surface px-3 type-ui font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
@@ -109,6 +118,8 @@ const { isPanelOpen, togglePanel } = useAskHelios()
 const props = defineProps({
   pageName: { type: String, required: true },
   routePath: { type: String, required: true },
+  now: { type: Date, required: true },
+  currentTimeLabel: { type: String, required: true },
   nextAppointment: { type: Object, default: null },
   nextAppointmentTimeLabel: { type: String, default: '' },
   nextAppointmentCountdownLabel: { type: String, default: '' },

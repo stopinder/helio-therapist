@@ -32,6 +32,8 @@
       <AppHeader
         :page-name="currentPageName"
         :route-path="route.path"
+        :now="now"
+        :current-time-label="currentTimeLabel"
         :next-appointment="nextAppointment"
         :next-appointment-time-label="nextAppointmentTimeLabel"
         :next-appointment-countdown-label="nextAppointmentCountdownLabel"
@@ -141,6 +143,7 @@ const appointmentStatus = computed(() => {
   if (minutesUntilNextAppointment.value <= 30) return 'approaching'
   return 'neutral'
 })
+const currentTimeLabel = computed(() => now.value.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))
 const nextAppointmentTimeLabel = computed(() => nextAppointment.value
   ? nextAppointment.value.start.toLocaleString('en-GB', {
     weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
