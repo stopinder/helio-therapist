@@ -32,8 +32,6 @@
       <AppHeader
         :page-name="currentPageName"
         :route-path="route.path"
-        :now="now"
-        :current-time-label="currentTimeLabel"
         :next-appointment="nextAppointment"
         :next-appointment-time-label="nextAppointmentTimeLabel"
         :next-appointment-countdown-label="nextAppointmentCountdownLabel"
@@ -143,18 +141,17 @@ const appointmentStatus = computed(() => {
   if (minutesUntilNextAppointment.value <= 30) return 'approaching'
   return 'neutral'
 })
-const currentTimeLabel = computed(() => now.value.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))
 const nextAppointmentTimeLabel = computed(() => nextAppointment.value
-  ? nextAppointment.value.start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  ? nextAppointment.value.start.toLocaleString('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+  })
   : ''
 )
 const nextAppointmentCountdownLabel = computed(() => {
-  if (!nextAppointment.value) return ''
-  const minutes = Math.max(0, minutesUntilNextAppointment.value)
-  if (minutes < 60) return minutes === 1 ? 'in 1 min' : `in ${minutes} min`
-  const hours = Math.floor(minutes / 60)
-  const remaining = minutes % 60
-  return remaining ? `in ${hours}h ${remaining}m` : `in ${hours}h`
+  const minutes = minutesUntilNextAppointment.value
+  if (minutes === null || minutes > 30) return ''
+  if (minutes <= 0) return 'starting now'
+  return minutes === 1 ? 'in 1 min' : `in ${minutes} min`
 })
 
 const pageTitles = {

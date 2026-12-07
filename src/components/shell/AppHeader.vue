@@ -1,5 +1,5 @@
 <template>
-  <header class="flex h-16 shrink-0 items-center justify-between border-b border-border-muted bg-surface px-inline-lg md:px-6">
+  <header class="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-muted bg-surface px-inline-lg py-2 md:px-6">
     <div class="flex min-w-0 items-center gap-inline-md">
       <button
         class="-ml-2 rounded-control p-2 text-ink-secondary hover:bg-surface-subtle md:hidden"
@@ -9,36 +9,33 @@
         <Menu class="workspace-icon-lg" />
       </button>
 
-      <h2 v-if="showPageName" class="truncate type-body-medium text-ink">{{ pageName }}</h2>
+      <div class="min-w-0">
+        <h2 v-if="showPageName" class="truncate type-body-medium text-ink">{{ pageName }}</h2>
+        <div
+          class="type-metadata text-ink-muted"
+          data-testid="global-appointment-clock"
+          :data-appointment-status="appointmentStatus"
+          aria-live="polite"
+        >
+          <div
+            v-if="nextAppointment"
+            class="flex flex-wrap items-baseline gap-x-1.5"
+            :class="{
+              'text-ink-secondary': appointmentStatus === 'approaching',
+              'text-accent font-medium': appointmentStatus === 'warning',
+              'text-state-danger font-semibold': appointmentStatus === 'imminent'
+            }"
+          >
+            <span>{{ nextAppointment.source === 'google' ? 'Next calendar event' : 'Next session' }} ·</span>
+            <time class="tabular-nums" :datetime="nextAppointment.start.toISOString()">{{ nextAppointmentTimeLabel }}</time>
+            <span v-if="nextAppointmentCountdownLabel">({{ nextAppointmentCountdownLabel }})</span>
+          </div>
+          <span v-else class="text-ink-subtle">No session scheduled</span>
+        </div>
+      </div>
     </div>
 
-    <div class="flex shrink-0 items-center gap-2">
-      <div
-        class="hidden items-center gap-2.5 whitespace-nowrap text-ink-muted md:flex"
-        data-testid="global-appointment-clock"
-        :data-appointment-status="appointmentStatus"
-        aria-live="polite"
-      >
-        <time class="type-ui tabular-nums font-medium text-ink-secondary" :datetime="now.toISOString()">
-          {{ currentTimeLabel }}
-        </time>
-        <span class="h-4 w-px bg-border-muted" aria-hidden="true"></span>
-        <span
-          v-if="nextAppointment"
-          class="type-metadata flex items-center gap-1.5"
-          :class="{
-            'text-ink-muted': appointmentStatus === 'neutral',
-            'text-ink-secondary': appointmentStatus === 'approaching',
-            'text-accent font-medium': appointmentStatus === 'warning',
-            'text-state-danger font-semibold': appointmentStatus === 'imminent'
-          }"
-        >
-          <span>Next {{ nextAppointmentTimeLabel }}</span>
-          <span class="tabular-nums">{{ nextAppointmentCountdownLabel }}</span>
-        </span>
-        <span v-else class="type-metadata text-ink-subtle">No upcoming appointment</span>
-      </div>
-
+    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
       <button
         type="button"
         class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control border border-border-muted bg-surface px-3 type-ui font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
@@ -112,8 +109,6 @@ const { isPanelOpen, togglePanel } = useAskHelios()
 const props = defineProps({
   pageName: { type: String, required: true },
   routePath: { type: String, required: true },
-  now: { type: Date, required: true },
-  currentTimeLabel: { type: String, required: true },
   nextAppointment: { type: Object, default: null },
   nextAppointmentTimeLabel: { type: String, default: '' },
   nextAppointmentCountdownLabel: { type: String, default: '' },

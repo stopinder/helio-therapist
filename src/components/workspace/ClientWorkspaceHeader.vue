@@ -8,8 +8,13 @@
             <h1 class="text-h2 font-semibold text-ink truncate">{{ client.display_name }}</h1>
             <StatusBadge :status="client.archived ? 'archived' : 'active'" />
           </div>
+          <p v-if="!client.archived" class="text-caption text-ink-muted">
+            <template v-if="nextAppointmentLabel">
+              Next session · <time :datetime="nextAppointment.starts_at">{{ nextAppointmentLabel }}</time>
+            </template>
+            <template v-else>No session scheduled</template>
+          </p>
           <div class="flex flex-wrap items-center gap-x-inline-md gap-y-0 text-caption text-ink-muted">
-            <span v-if="nextAppointment">Next for this client: {{ nextAppointmentLabel }}</span>
             <span>Therapist: {{ therapistLabel }}</span>
             <span v-if="client.archived_at">Archived {{ archiveDate }}</span>
           </div>
@@ -142,5 +147,5 @@ async function requestArchiveChange() {
 }
 const archiveDate = computed(() => props.client.archived_at ? new Date(props.client.archived_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const clientInitials = computed(() => props.client.display_name ? props.client.display_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : '??')
-const nextAppointmentLabel = computed(() => props.nextAppointment?.starts_at ? new Date(props.nextAppointment.starts_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Not scheduled')
+const nextAppointmentLabel = computed(() => props.nextAppointment?.starts_at ? new Date(props.nextAppointment.starts_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
 </script>
