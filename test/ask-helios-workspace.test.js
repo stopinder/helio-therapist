@@ -118,3 +118,25 @@ test('Reminder parser rejects empty or oversized action payloads', () => {
   assert.equal(parseReminderProposal('Remind me to'), null);
   assert.equal(parseReminderProposal('Remind me to ' + 'x'.repeat(301)), null);
 });
+
+test('Reflective statements in Workspace never read records', async () => {
+  const queries = [
+    "I feel strongly sexually attracted to my client. She's asked me to go and live with her. I'm thinking about it.",
+    "I have a strong urge to advise my teenage client and act as his parent, as I would my own. I haven't allowed this to get in the way, but it's causing tension.",
+    "In today's session my client asked for advice about a consent form, and I felt uneasy."
+  ];
+  for (const query of queries) {
+    const { db, reads } = createDatabase(fixtures);
+    const result = await answerWorkspaceQuestion({ supabase: db, userId: OWNER, query });
+    assert.match(result.answer, /switch to Reflect/);
+    assert.deepEqual(result.references, []);
+    assert.deepEqual(reads, []);
+  }
+});
+
+test('An explicit client list request still returns only owned clients', async () => {
+  const { db, reads } = createDatabase(fixtures);
+  const result = await answerWorkspaceQuestion({ supabase: db, userId: OWNER, query: 'Show me my active clients' });
+  assert.deepEqual(result.references.map(reference => reference.title), ['My client']);
+  assert.deepEqual(reads.map(read => read.table), ['clients']);
+});

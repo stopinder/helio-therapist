@@ -6,6 +6,13 @@ const LIMIT = 8;
 const safe = (value, max = 220) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const source = (title, url) => ({ title: safe(title, 110), url, citation: 'Open in Helios' });
 
+function isWorkspaceLookup(query) {
+  const text = String(query || '').trim().toLowerCase();
+  return /^(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:show|list|find|search|open|get|give|pull up|display|look up|tell me|remind me|create (?:a )?reminder|add (?:a )?reminder|prepare|brief)\b/.test(text)
+    || /^(?:what|which|who|when|where|how many|do i have|are there|is there)\b/.test(text)
+    || /^(?:my\s+)?(?:workspace overview|overview|(?:active\s+)?clients|appointments|calendar|schedule|(?:unfinished\s+)?sessions|documents|files|reminders|tasks|cpd|reflections)[.!?]*$/.test(text);
+}
+
 export function classifyWorkspaceRequest(query, clientId) {
   const text = String(query || '').toLowerCase();
   if (/\b(remind me to|create (a )?reminder to|add (a )?reminder to)\b/.test(text)) return 'propose_reminder';
@@ -15,7 +22,7 @@ export function classifyWorkspaceRequest(query, clientId) {
   if (/\b(documents?|files?|consent form|letters?)\b/.test(text)) return 'documents';
   if (/\b(reminders?|tasks?|to-do)\b/.test(text)) return 'reminders';
   if (/\b(cpd|professional development|learning log|reflection)\b/.test(text)) return 'cpd';
-  if (/\b(clients?|people i work with)\b/.test(text)) return 'clients';
+  if (/\b(clients|client (?:list|records)|people i work with)\b/.test(text)) return 'clients';
   return 'overview';
 }
 
@@ -140,6 +147,14 @@ export async function answerWorkspaceQuestion({ supabase, userId, query, clientI
     failure.status = 409;
     failure.code = 'DOCUMENT_CONTEXT_REQUIRED';
     throw failure;
+  }
+  const contextualDocumentRequest = documentSearch && /^(?:only\b|more\b|next page\b|previous page\b|go back\b)/i.test(String(query || '').trim())
+    && isContextualDocumentRequest(query, documentSearch);
+  if (!isWorkspaceLookup(query) && !contextualDocumentRequest && !isDocumentPaginationRequest(query)) {
+    return {
+      answer: 'For a clinical or supervision reflection, switch to Reflect and ask there. In Workspace you can ask for a specific lookup, such as “Show me my active clients”.',
+      references: [], proposedAction: null
+    };
   }
   // Search follow-ups are contextual. Reuse validated document filters without
   // loading any document body or involving a language model.
