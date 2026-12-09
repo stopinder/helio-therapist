@@ -34,6 +34,7 @@ const routes = [
   { path: '/privacy', name: 'Privacy', component: Privacy, meta: { public: true, title: 'Privacy Notice — Helios' } },
   { path: '/ai-data', name: 'AiData', component: AiData, meta: { public: true, title: 'AI & data processing — Helios' } },
   { path: '/cookies', name: 'Cookies', component: Cookies, meta: { public: true, title: 'Cookie information — Helios' } },
+  { path: '/help/zoom', name: 'ZoomGuide', component: () => import('../views/ZoomGuide.vue'), meta: { public: true, title: 'Zoom integration guide — Helios' } },
   { path: '/support', name: 'Support', component: Support, meta: { public: true, title: 'Support & contact — Helios' } },
   { path: '/overview', name: 'Overview', component: Overview, meta: { title: 'Overview — Helios' } },
   { path: '/calendar', name: 'Calendar', component: Calendar, meta: { title: 'Calendar — Helios' } },
