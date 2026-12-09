@@ -9,45 +9,22 @@
       <div class="mt-4 flex flex-wrap gap-2"><AppButton to="/clients" variant="primary">Go to clients</AppButton><AppButton to="/settings">Complete practice details</AppButton></div>
     </SurfaceCard>
 
-    <!-- Importing Zoom notes is a frequent entry point: keep it above the schedule, not below the fold. -->
-    <section aria-label="Zoom imports" class="space-y-2">
-      <SurfaceCard tone="base" compact class="border-accent/20 bg-accent/5">
-              <div class="flex items-center justify-between gap-4">
-                <div>
-                  <div class="flex items-center gap-2 type-ui font-semibold text-ink">
-                    <svg aria-hidden="true" class="h-4 w-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20 7v5h-5" />
-                      <path d="M4 17v-5h5" />
-                      <path d="M6.1 9a7 7 0 0 1 11.5-2.6L20 9" />
-                      <path d="M17.9 15a7 7 0 0 1-11.5 2.6L4 15" />
-                    </svg>
-                    <span>Zoom notes</span>
-                  </div>
-                  <div class="type-metadata text-ink-muted mt-1">
-                    <div v-if="isCheckingZoom" class="mt-2 flex items-start gap-2" role="status" aria-live="polite">
-                      <span class="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-action-primary border-t-transparent animate-spin" aria-hidden="true"></span>
-                      <span class="italic">Checking Zoom for new notes… This can take up to a minute.</span>
-                    </div>
-                    <div v-else-if="zoomImportResult?.success" class="flex flex-col gap-1">
-                      <span>{{ zoomImportResult.count }} note{{ zoomImportResult.count === 1 ? '' : 's' }} imported.</span>
-                      <div v-if="zoomImportResult.count === 1" class="flex">
-                        <router-link v-if="zoomImportResult.imports[0].matched" :to="{ name: 'SessionWorkspace', params: { clientId: zoomImportResult.imports[0].clientId, sessionId: zoomImportResult.imports[0].sessionId } }" class="text-action-link hover:underline">Open session →</router-link>
-                        <router-link v-else :to="`/transcripts?transcript=${zoomImportResult.imports[0].transcriptId}`" class="text-action-link hover:underline">View transcript →</router-link>
-                      </div>
-                      <router-link v-else-if="zoomImportResult.count > 1" to="/transcripts" class="text-action-link hover:underline">Review imported notes →</router-link>
-                    </div>
-                    <span v-else-if="zoomImportResult?.error" class="text-state-danger">{{ zoomImportResult.error }}. </span>
-                    <span v-else>Import notes from recent Zoom meetings.</span>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-3">
-                  <router-link to="/transcripts" class="type-ui font-medium text-action-link hover:underline">Transcript Inbox</router-link>
-                  <AppButton variant="primary" :disabled="isCheckingZoom" :aria-busy="isCheckingZoom" @click="checkZoomNotes">
-                    {{ isCheckingZoom ? 'Checking…' : 'Check for new notes' }}
-                  </AppButton>
-                </div>
-              </div>
-            </SurfaceCard>
+    <section aria-label="Zoom notes" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <AppButton class="!px-3 !py-1.5" :disabled="isCheckingZoom" :aria-busy="isCheckingZoom" @click="checkZoomNotes">
+        {{ isCheckingZoom ? 'Checking…' : 'Check for new notes' }}
+      </AppButton>
+      <div role="status" class="type-metadata text-ink-muted">
+        <span v-if="isCheckingZoom" class="sr-only">Checking Zoom for new notes… This can take up to a minute.</span>
+        <div v-else-if="zoomImportResult?.success" class="flex flex-col gap-1">
+          <span>{{ zoomImportResult.count }} note{{ zoomImportResult.count === 1 ? '' : 's' }} imported.</span>
+          <div v-if="zoomImportResult.count === 1" class="flex">
+            <router-link v-if="zoomImportResult.imports[0].matched" :to="{ name: 'SessionWorkspace', params: { clientId: zoomImportResult.imports[0].clientId, sessionId: zoomImportResult.imports[0].sessionId } }" class="text-action-link hover:underline">Open session →</router-link>
+            <router-link v-else :to="`/transcripts?transcript=${zoomImportResult.imports[0].transcriptId}`" class="text-action-link hover:underline">View transcript →</router-link>
+          </div>
+          <router-link v-else-if="zoomImportResult.count > 1" to="/transcripts" class="text-action-link hover:underline">Review imported notes →</router-link>
+        </div>
+        <span v-else-if="zoomImportResult?.error" class="text-state-danger">{{ zoomImportResult.error }}</span>
+      </div>
     </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-9 items-start">
