@@ -36,10 +36,10 @@ test('CPD home puts the primary practice destinations first', () => {
   assert.ok(navIndex < discoveryIndex, 'Primary destinations should appear before discovery content')
 
   const expectedDestinations = [
-    ["label: 'Reflections'", "description: 'What has stayed with you.'", "path: '/supervision/reflections'"],
-    ["label: 'Therapist Stance'", "description: 'A 15-question reflection on how you tend to work.'", "path: '/supervision/practice-reflection'"],
-    ["label: 'Map'", "description: 'What is recurring or beginning to take shape.'", "path: '/supervision/insights'"],
-    ["label: 'Growth'", "description: 'Your learning edge.'", "path: '/supervision/growth'"]
+    ["label: 'Reflections'", "description: 'Revisit your reflective journal.'", "path: '/supervision/reflections'"],
+    ["label: 'Therapist Stance'", "description: 'Explore how you work in 15 questions.'", "path: '/supervision/practice-reflection'"],
+    ["label: 'Map'", "description: 'See recurring themes in your reflections.'", "path: '/supervision/insights'"],
+    ["label: 'Growth'", "description: 'Explore how your practice is changing.'", "path: '/supervision/growth'"]
   ]
   for (const destination of expectedDestinations) {
     for (const text of destination) assert.strictEqual(content.includes(text), true, `Home should include ${text}`)
