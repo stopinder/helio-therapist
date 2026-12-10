@@ -13,12 +13,12 @@ export async function executeResearchSession({ userId, query, history, reserve, 
   const model = reservation === null ? paidModel : freeModel;
   const usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, prompt_tokens_details: { cached_tokens: 0 } };
   let calls = 0, inputChars = 0, outputAllocated = 0, status = 'failed', errorCode = null;
-  const stages = ['plan', 'review', 'answer'];
+  const stages = ['plan', 'review', 'answer', 'retry'];
   const start = Date.now();
   const complete = async ({ stage, messages, maxTokens }) => {
     signal?.throwIfAborted();
     const chars = JSON.stringify({ messages, responseFormat: { type: 'json_object' } }).length;
-    if (stage !== stages[calls] || calls >= 3 || !Number.isInteger(maxTokens) || maxTokens <= 0 ||
+    if (stage !== stages[calls] || calls >= stages.length || !Number.isInteger(maxTokens) || maxTokens <= 0 ||
         outputAllocated + maxTokens > limits.output || inputChars + chars > limits.input) {
       throw researchError('RESEARCH_BUDGET_EXCEEDED', 'Research workflow exceeded its limits', 413);
     }
