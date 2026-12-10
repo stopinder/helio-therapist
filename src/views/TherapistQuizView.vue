@@ -17,13 +17,19 @@
       </section>
 
       <header v-if="stage === 'quiz'" ref="stickyHeader" class="progress-header no-print" data-testid="progress-header">
-        <div class="progress-row"><span>Practice reflection · 15 situations</span><span data-testid="answered-count">{{ progress.answered }} answered</span></div>
+        <div class="progress-row">
+          <span>Practice reflection · 15 situations</span>
+          <div class="progress-controls">
+            <span data-testid="answered-count">{{ progress.answered }} answered</span>
+            <button type="button" class="text-button instructions-button" @click="showIntro">Back to instructions</button>
+          </div>
+        </div>
         <progress :value="progress.answered" :max="therapistQuestions.length" aria-label="Questions answered"></progress>
         <label class="scroll-preference"><input v-model="autoScroll" type="checkbox" @change="cancelScroll" /><span>Scroll to the next question after selection</span></label>
       </header>
 
       <section v-if="stage === 'quiz'" class="question-screen">
-        <p class="muted">Click or tap an answer to move down to the next situation. With a keyboard, choose an answer and use Continue. You can turn automatic scrolling off above.</p>
+        <p class="muted">Click or tap an answer to move down to the next situation. With a keyboard, choose an answer and use Next situation. You can turn automatic scrolling off above.</p>
         <section v-for="(question, index) in therapistQuestions" :key="question.id" :ref="el => questionRefs[index] = el" class="question-block" :data-question="question.id">
           <p class="eyebrow">Situation {{ index + 1 }} of 15 · {{ question.title }}</p>
           <fieldset :aria-describedby="`help-${question.id} feedback-${question.id}`">
@@ -39,9 +45,9 @@
             </label>
           </fieldset>
           <p :id="`feedback-${question.id}`" class="answer-feedback" :class="{ 'has-error': questionErrorId === question.id }" aria-live="polite">{{ questionErrorId === question.id ? 'Choose a response, or use the final option to continue.' : isAnswered(question, answers[question.id]) ? 'Response recorded.' : '' }}</p>
-          <div class="actions">
-            <button type="button" class="secondary" @click="index ? scrollToQuestion(index - 1) : showIntro()">{{ index ? 'Previous situation' : 'Introduction' }}</button>
-            <button v-if="editing || index < therapistQuestions.length - 1" type="button" class="primary" :data-testid="`continue-${question.id}`" @click="continueFrom(index)">{{ editing ? 'Return to review' : 'Continue' }} <span aria-hidden="true">→</span></button>
+          <div class="question-actions">
+            <button v-if="index" type="button" class="text-button" @click="cancelScroll(); scrollToQuestion(index - 1)">Previous situation</button>
+            <button v-if="editing || index < therapistQuestions.length - 1" type="button" class="primary" :data-testid="`continue-${question.id}`" @click="continueFrom(index)">{{ editing ? 'Return to review' : 'Next situation' }} <span aria-hidden="true">→</span></button>
           </div>
         </section>
         <div ref="reviewTarget" class="review-target" tabindex="-1">
@@ -276,11 +282,18 @@ onBeforeUnmount(() => { active = false; cancelScroll(); resizeObserver?.disconne
 <style scoped src="../quiz/therapist/reflection.css"></style>
 <style scoped>
 .progress-header { position: sticky; top: var(--cpd-sticky-top, 0px); z-index: 20; padding: 14px 0 12px; margin-bottom: 24px; background: var(--cpd-canvas); border-bottom: 1px solid var(--cpd-border); }
+.progress-row, .progress-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.progress-controls { margin-inline-start: auto; }
+.instructions-button { font-size: inherit; }
 .progress-header progress { margin-bottom: 12px; }
 .scroll-preference { display: flex; gap: 10px; align-items: center; color: var(--cpd-secondary); font-size: 13px; }
 .scroll-preference input { accent-color: var(--cpd-teal); width: 17px; height: 17px; }
 .question-block, .review-target { scroll-margin-top: calc(var(--cpd-progress-height, 130px) + var(--cpd-sticky-top, 0px) + 18px); }
 .question-block { padding: 12px 0 36px; margin-bottom: 36px; border-bottom: 1px solid var(--cpd-border); }
+.question-block .answer-feedback { margin-top: 6px; min-height: 0; }
+.question-block .answer-feedback:empty { margin-top: 0; }
+.question-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.question-actions .primary { margin-inline-start: auto; min-height: 44px; padding: 8px 14px; gap: 10px; }
 .review-target { padding: 24px 0 12px; }
 .reflection-footnote { margin: 32px 0 0; color: var(--cpd-muted); font-weight: 400; line-height: 1.5; }
 .reflection-footnote small { font-size: 13px; }
