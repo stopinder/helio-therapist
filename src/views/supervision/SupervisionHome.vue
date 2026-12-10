@@ -11,26 +11,18 @@
     </header>
 
     <main class="space-y-12 pt-9">
-      <nav class="grid gap-4 md:grid-cols-2" aria-label="Practice destinations">
+      <nav class="grid gap-3 md:grid-cols-2" aria-label="Practice destinations">
         <router-link
-          v-for="(item, index) in navigation"
+          v-for="item in navigation"
           :key="item.path"
           :to="item.path"
-          class="group relative flex min-h-[158px] flex-col justify-between overflow-hidden surface-card p-6 interaction-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-selected"
+          class="group flex items-start justify-between gap-4 surface-card px-5 py-4 sm:p-5 transition-colors hover:border-border-reflection hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-selected"
         >
-          <div class="absolute inset-x-0 top-0 h-1 bg-border-reflection" aria-hidden="true"></div>
-          <div class="flex items-start justify-between gap-5">
-            <span class="inline-flex min-w-9 items-center justify-center rounded-pill border border-border-muted bg-surface-muted px-3 py-1.5 type-eyebrow text-ink-muted">
-              0{{ index + 1 }}
-            </span>
-            <span class="inline-flex items-center gap-2 rounded-pill border border-border bg-surface px-3 py-1.5 type-metadata font-semibold text-action-link transition-colors group-hover:border-border-strong group-hover:bg-surface-muted" aria-hidden="true">
-              Open <span class="transition-transform group-hover:translate-x-0.5">→</span>
-            </span>
+          <div class="min-w-0">
+            <h2 class="font-serif text-xl font-semibold leading-tight text-ink">{{ item.label }}</h2>
+            <p class="mt-1 type-ui text-ink-secondary">{{ item.description }}</p>
           </div>
-          <div class="mt-7">
-            <h2 class="type-section-title text-ink">{{ item.label }}</h2>
-            <p class="mt-2.5 max-w-md type-body text-ink-secondary">{{ item.description }}</p>
-          </div>
+          <span class="shrink-0 text-xl leading-tight text-action-link transition-transform group-hover:translate-x-0.5 motion-reduce:transform-none" aria-hidden="true">→</span>
         </router-link>
       </nav>
 
@@ -181,9 +173,9 @@ function lowercaseFirst(value) {
 }
 
 const navigation = [
-  { label: 'Reflections', description: 'What has stayed with you.', path: '/supervision/reflections' },
-  { label: 'Therapist Stance', description: 'A 15-question reflection on how you tend to work.', path: '/supervision/practice-reflection' },
-  { label: 'Map', description: 'What is recurring or beginning to take shape.', path: '/supervision/insights' },
-  { label: 'Growth', description: 'Your learning edge.', path: '/supervision/growth' }
+  { label: 'Reflections', description: 'Revisit your reflective journal.', path: '/supervision/reflections' },
+  { label: 'Therapist Stance', description: 'Explore how you work in 15 questions.', path: '/supervision/practice-reflection' },
+  { label: 'Map', description: 'See recurring themes in your reflections.', path: '/supervision/insights' },
+  { label: 'Growth', description: 'Explore how your practice is changing.', path: '/supervision/growth' }
 ]
 </script>
