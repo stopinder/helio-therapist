@@ -92,8 +92,29 @@ test('title-only sources cannot support generated findings', async () => {
   assert.match(result.answer, /not evidence that no relevant studies exist/);
 });
 test('invented citation IDs fail closed without showing the unsupported prose', async () => {
-  await assert.rejects(researchWorkflow({ query: 'Question', complete: scripted([plan(), review(), answer(['S99'])]), search: async () => available([source(1)]) }), { code: 'RESEARCH_CITATION_INVALID' });
+  await assert.rejects(researchWorkflow({ query: 'Question', complete: scripted([plan(), review(), answer(['S99']), answer(['S99'])]), search: async () => available([source(1)]) }), { code: 'RESEARCH_CITATION_INVALID' });
   assert.throws(() => parseReview(review({ selected: ['FAKE'] }), [{ id: 'S1' }], []), { code: 'RESEARCH_MODEL_FORMAT' });
+});
+test('a citation failure retries synthesis with the same abstracts and one allowance', async () => {
+  const calls = [];
+  const outputs = [plan(), review(), answer(['S99']), answer()];
+  let reservations = 0;
+  let searches = 0;
+  const result = await executeResearchSession({ userId: 'synthetic-user', query: 'A question', history: [],
+    reserve: async () => { reservations++; return 1; }, paidModel: 'paid-model', freeModel: 'gpt-4o-mini',
+    provider: async arg => {
+      calls.push(arg);
+      return { choices: [{ finish_reason: 'stop', message: { content: outputs.shift() } }] };
+    },
+    search: async () => { searches++; return available([source(1)]); }, recordUsage: async () => {}
+  });
+  assert.equal(reservations, 1);
+  assert.equal(searches, 2);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(calls[2].messages.at(-1), calls[3].messages.at(-1));
+  assert.equal(calls.reduce((sum, call) => sum + call.maxTokens, 0), RESEARCH_LIMITS.free.output);
+  assert.match(result.answer, /qualified finding\. \[1\]/);
+  assert.equal(result.references.length, 1);
 });
 test('no hidden source text can introduce a new tool or change model instructions', async () => {
   const calls = [];
@@ -115,7 +136,7 @@ test('server session reserves exactly one action; all three calls share Free cap
   });
   assert.equal(reservations.length, 1); assert.equal(calls.length, 3); assert.equal(records.length, 1);
   assert.ok(calls.every(c => c.model === 'gpt-4o-mini'));
-  assert.equal(calls.reduce((n, c) => n + c.maxTokens, 0), 1000);
+  assert.equal(calls.reduce((n, c) => n + c.maxTokens, 0) + RESEARCH_LIMITS.free.stages.retry, RESEARCH_LIMITS.free.output);
   assert.equal(records[0].usage.total_tokens, 90); assert.equal(records[0].status, 'succeeded');
   assert.equal(reservations[0].requestChars, 12000); assert.equal(result.references.length, 1);
 });
