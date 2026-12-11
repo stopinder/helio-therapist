@@ -45,7 +45,7 @@
       </article>
     </div>
 
-    <ResourcePicker v-if="pickerOpen" :client="client" deliver @close="pickerOpen = false" @sent="handleSent" />
+    <ResourcePicker v-if="pickerOpen" :client="client" @close="pickerOpen = false" @sent="handleSent" />
   </section>
 </template>
 

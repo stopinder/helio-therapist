@@ -1,6 +1,8 @@
 import crypto from 'crypto'
 import { requireAuthenticatedUser } from './_lib/supabase.js'
 
+import { RESOURCE_MESSAGE_FOOTER, RESOURCE_MESSAGE_LIMIT, RESOURCE_SUBJECT_LIMIT, resourceEmailAvailable, resourceLinkLabel, resourceMessageText } from '../src/lib/resourceMessage.js'
+
 const RESEND_API = 'https://api.resend.com'
 const DEFAULT_FROM = 'Helios <hello@helio.works>'
 const clean = (value, maximum = 1600) => String(value || '').trim().slice(0, maximum)
@@ -32,10 +34,7 @@ async function resendEmail(payload, idempotencyKey) {
     body: JSON.stringify(payload)
   })
   if (!response.ok) {
-    const detail = await response.text()
-    const error = new Error('The email could not be sent.')
-    error.details = detail.slice(0, 500)
-    throw error
+    throw new Error('The email could not be sent.')
   }
 }
 
@@ -62,6 +61,15 @@ export default async function handler(req, res) {
 
     if (req.body?.expectedEmail && clean(req.body.expectedEmail, 320).toLowerCase() !== email) {
       return res.status(409).json({ error: 'The client email has changed. Check the client record before sending.' })
+    }
+
+    if (!resourceEmailAvailable(email)) return res.status(400).json({ error: 'This address cannot receive email. Copy the full message to share separately.' })
+
+    const customMessage = req.body?.message !== undefined || req.body?.subject !== undefined
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : ''
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : ''
+    if (customMessage && (!req.body?.expectedEmail || !subject || !message || /[\r\n]/.test(subject) || subject.length > RESOURCE_SUBJECT_LIMIT || message.length > RESOURCE_MESSAGE_LIMIT)) {
+      return res.status(400).json({ error: 'Confirm the recipient and enter a valid subject and message.' })
     }
 
     const verified = []
@@ -94,21 +102,23 @@ export default async function handler(req, res) {
     const practice = clean(profile?.practice_name || 'Helios', 120)
     const origin = baseUrl(req)
     const links = verified.map((item, index) => ({
-      title: verified.length === 1 ? 'Open secure resource' : `Open secure resource ${index + 1}`,
+      title: resourceLinkLabel(verified.length, index),
       url: `${origin}/complete?token=${encodeURIComponent(item.token)}`
     }))
 
-    const linkHtml = links.map(item => `<p style="margin:0 0 14px"><a href="${escapeHtml(item.url)}" style="color:#31584f">${escapeHtml(item.title)}</a></p>`).join('')
-    const linkText = links.map(item => `${item.title}: ${item.url}`).join('\n\n')
-    const from = clean(process.env.RESEND_FROM_EMAIL || DEFAULT_FROM, 320)
+    const linkHtml = links.map(item => `<p style="margin:0 0 14px"><a href="${escapeHtml(item.url)}" style="display:inline-block;background:#31584f;color:white;padding:10px 16px;border-radius:6px;text-decoration:none">${escapeHtml(item.title)}</a></p>`).join('')
+    const invitation = customMessage ? message : `Hello,\n\n${therapist} has sent you ${links.length === 1 ? 'a resource' : 'some resources'} to complete or review securely through ${practice}.`
+    const emailSubject = customMessage ? subject : `${therapist} has sent you ${links.length === 1 ? 'a secure practice resource' : 'secure practice resources'}`
+    const messageHtml = invitation.split(/\r?\n\s*\r?\n/).map(paragraph => `<p>${escapeHtml(paragraph).replace(/\r?\n/g, '<br>')}</p>`).join('')
 
-    await resendEmail({
-      from,
+    const payload = {
+      from: clean(process.env.RESEND_FROM_EMAIL || DEFAULT_FROM, 320),
       to: [email],
-      subject: `${therapist} has sent you ${links.length === 1 ? 'a secure practice resource' : 'secure practice resources'}`,
-      html: `<div style="font-family:Arial,sans-serif;color:#284548;line-height:1.6;max-width:620px;margin:auto"><p>Hello,</p><p>${escapeHtml(therapist)} has sent you ${links.length === 1 ? 'a resource' : 'some resources'} to complete or review securely through ${escapeHtml(practice)}.</p>${linkHtml}<p>Each link is private to this request and expires automatically. If you were not expecting this email, contact your therapist directly.</p></div>`,
-      text: `Hello,\n\n${therapist} has sent you ${links.length === 1 ? 'a resource' : 'some resources'} to complete or review securely through ${practice}.\n\n${linkText}\n\nEach link is private to this request and expires automatically. If you were not expecting this email, contact your therapist directly.`
-    }, tokenHash(JSON.stringify([email, verified.map(item => item.token).sort()])))
+      subject: emailSubject,
+      html: `<div style="font-family:Arial,sans-serif;color:#284548;line-height:1.6;max-width:620px;margin:auto">${messageHtml}${linkHtml}<p>${escapeHtml(RESOURCE_MESSAGE_FOOTER)}</p></div>`,
+      text: resourceMessageText(invitation, links)
+    }
+    await resendEmail(payload, tokenHash(JSON.stringify(payload)))
 
     const requestIds = [...new Set(verified.map(item => item.requestId).filter(Boolean))]
     if (requestIds.length) {
@@ -120,7 +130,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ sent: true, email })
   } catch (error) {
-    console.error('[Resource delivery]', error.message, error.details || '')
+    console.error('[Resource delivery]', error.message)
     return res.status(error.status || 500).json({ error: error.message || 'The resource email could not be sent.' })
   }
 }

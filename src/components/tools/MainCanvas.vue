@@ -76,7 +76,6 @@
       </article>
     </div>
     <ResourcePicker v-if="pickerOpen" :client="selectedClient" @close="pickerOpen = false" @sent="handleResourceSent" />
-    <div v-if="completionLinks.length" class="modal-backdrop" @click.self="completionLinks = []"><article class="share-link" role="dialog" aria-modal="true"><p class="eyebrow">{{ deliveryMessage ? 'Sent' : 'Ready to send' }}</p><h2>{{ deliveryMessage || `Share ${completionLinks.length === 1 ? 'this secure link' : 'these secure links'} with ${selectedClient.name}` }}</h2><p>Each link opens its assignment on mobile and expires in 30 days.</p><label v-for="item in completionLinks" :key="item.url"><strong>{{ item.title }}</strong><input readonly :value="item.url" @focus="$event.target.select()" /></label><div><button class="secondary" @click="completionLinks = []">Close</button><button class="secondary" :disabled="deliverySending || !selectedClient?.email || Boolean(deliveryMessage)" @click="emailCompletionLinks">{{ deliverySending ? 'Sending…' : deliveryMessage ? 'Email sent' : selectedClient?.email ? 'Email to client' : 'No client email' }}</button><button class="primary" @click="copyCompletionLinks">{{ copyLabel }}</button></div></article></div>
   </section>
   <div v-else class="empty-state large"><h2>No client selected</h2><p>Choose a client from Clients to open their orientation workspace.</p></div>
 </template>
@@ -85,7 +84,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { authenticatedFetch } from '../../lib/api.js'
-import { assignmentCompletionUrl, timelineEventPresentation } from '../../lib/clinicalExchange.js'
+import { timelineEventPresentation } from '../../lib/clinicalExchange.js'
 import { completeSessionRecord, createOrResumeSession, listSessions, migrateLegacySessions, saveSessionDraft } from '../../lib/sessions.js'
 import { videoProviderService } from '../../lib/videoProvider.js'
 import ResourcePicker from './ResourcePicker.vue'
@@ -139,10 +138,6 @@ const sessionSaving = ref(false)
 const sessionError = ref('')
 const clinicalTimelineEvents = ref([])
 const pickerOpen = ref(false)
-const completionLinks = ref([])
-const copyLabel = ref('Copy link')
-const deliverySending = ref(false)
-const deliveryMessage = ref('')
 const preparingFor = ref(null)
 const dictation = useWhisperDictation({ onText: text => { draftNotes.value = appendDictation(draftNotes.value, text, '\n\n') } })
 const focusDictation = useWhisperDictation({ onText: text => { draftFocus.value = appendDictation(draftFocus.value, text, '\n') } })
@@ -240,48 +235,8 @@ function videoMeetingDescription(session) {
 }
 function openSession(session) { editingSession.value = session; draftNotes.value = session.notes || ''; sessionWorkspaceTab.value = 'overview'; activeTab.value = 'sessions' }
 function openPicker() { pickerOpen.value = true }
-async function handleResourceSent({ assignments, clientAccessTokens }) {
-  pickerOpen.value = false
-  deliveryMessage.value = ''
-  completionLinks.value = assignments.map((assignment, index) => ({
-    assignmentId: assignment.id,
-    token: clientAccessTokens[index],
-    title: assignment.sent_snapshot?.title || 'Resource',
-    url: assignmentCompletionUrl(clientAccessTokens[index])
-  }))
-  await loadClinicalTimeline()
-  // "Send to client" should actually deliver the request when the client has
-  // an email address. Keep the secure-link modal as confirmation/fallback.
-  if (props.selectedClient?.email && completionLinks.value.length) {
-    await emailCompletionLinks()
-  }
-}
-async function copyCompletionLinks() { try { await navigator.clipboard.writeText(completionLinks.value.map(item => `${item.title}: ${item.url}`).join('\n')); copyLabel.value = 'Copied'; setTimeout(() => { copyLabel.value = 'Copy links' }, 1600) } catch { copyLabel.value = 'Select and copy' } }
-
-async function emailCompletionLinks() {
-  if (!props.selectedClient?.email || deliverySending.value || !completionLinks.value.length) return
-  deliverySending.value = true
-  deliveryMessage.value = ''
-  try {
-    const response = await authenticatedFetch('/api/resource-delivery', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        clientId: props.selectedClient.id,
-        items: completionLinks.value.map(item => ({
-          assignmentId: item.assignmentId,
-          token: item.token
-        }))
-      })
-    })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error || 'The email could not be sent.')
-    deliveryMessage.value = `Sent securely to ${data.email}.`
-  } catch (cause) {
-    deliveryMessage.value = cause.message || 'The email could not be sent. You can still copy the secure link.'
-  } finally {
-    deliverySending.value = false
-  }
+function handleResourceSent() {
+  loadClinicalTimeline()
 }
 async function saveNotes() {
   if (!editingSession.value || sessionSaving.value) return
@@ -359,10 +314,9 @@ onUnmounted(() => { window.removeEventListener('helio:open-session', handleOpenS
 .timeline-actions,.session-actions{display:flex;flex-wrap:wrap;gap:.45rem}.timeline-actions{justify-content:flex-end}.timeline-actions .secondary,.session-actions .secondary{font-size:.78rem;padding:.5rem .65rem}.session-actions{align-items:center;margin:.8rem 0;padding:.7rem 0;border-top:1px solid var(--border-muted);border-bottom:1px solid var(--border-muted)}.session-actions span{width:100%;font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;font-weight:700;color:var(--text-muted)}
 .video-session{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:0 0 1rem;padding:.9rem 1rem;border:1px solid var(--state-selected);border-radius:.7rem;background:var(--surface-muted)}.video-session.warn{border-color:var(--state-danger);background:var(--state-danger-surface)}.video-session strong,.video-session small{display:block}.video-session small{margin-top:.25rem;color:var(--text-muted);font-size:.8rem;line-height:1.4}.video-session.warn small{color:var(--state-danger)}.video-session .secondary{flex:0 0 auto;white-space:nowrap}@media(max-width:700px){.video-session{align-items:stretch;flex-direction:column}.video-session .secondary{width:100%}}
 .preparation-card{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.8rem;padding:1.1rem 1.2rem;background:var(--surface-muted);border:1px solid var(--border-muted);border-radius:.8rem}.preparation-card h2{font-size:1.05rem;margin:.2rem 0}.preparation-card p:last-child{margin:.35rem 0 0;color:var(--text-muted);line-height:1.45}@media(max-width:700px){.preparation-card{flex-direction:column;align-items:stretch}.preparation-card .primary{width:100%}}
-.share-link{width:min(35rem,100%);background:var(--surface-elevated);border-radius:1rem;padding:1.3rem}.share-link h2{margin:.2rem 0 .5rem}.share-link p{color:var(--text-muted);line-height:1.5}.share-link label{display:block;margin:.75rem 0;color:var(--text-secondary);font-size:.85rem}.share-link label strong{display:block;margin-bottom:.35rem}.share-link input{box-sizing:border-box;width:100%;padding:.75rem;border:1px solid var(--border);border-radius:.6rem;font:inherit}.share-link div{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1rem}
 .session-context{background:var(--surface-muted);border:1px solid var(--border-muted);border-radius:.65rem;padding:.8rem;margin:0 0 .85rem}.session-context p:last-child{white-space:pre-wrap;color:var(--text-secondary);line-height:1.5;margin:.25rem 0 0}.preparation-carry-forward{padding-top:.55rem;border-top:1px solid var(--state-selected)}.preparation-carry-forward span{color:var(--text-muted)}
 .session-error{margin:.75rem 0;color:var(--state-danger);font-size:.85rem;font-weight:600}
 
 /* The record stays a continuous working surface; panels mark real tasks only. */
-.record-header,.focus-card,.latest-card,.appointment-card,.recent-card,.section-card,.timeline-card{background:var(--surface);border-color:var(--border-muted);box-shadow:none}.record-tabs{border-color:var(--border-muted)}.secondary{background:var(--surface-elevated);border-color:var(--border);}.secondary:hover{background:var(--surface-subtle);border-color:var(--border-strong)}.primary:focus-visible,.secondary:focus-visible,.text-action:focus-visible{outline:2px solid var(--action-link);outline-offset:2px}.focus-card textarea,.session-editor textarea{background:var(--surface-elevated);border-color:var(--border)}.focus-card textarea:focus,.session-editor textarea:focus{border-color:var(--border-strong);box-shadow:0 0 0 3px var(--state-selected)}.continuity-link,.session-context{background:var(--surface-muted);border-color:var(--border-muted)}.session-row,.timeline-event{background:transparent;border-color:var(--border-muted)}.timeline-event:hover{background:var(--surface-subtle)}.timeline-marker{background:var(--surface-muted)}.session-actions,.empty-inline{border-color:var(--border-muted)}.modal-backdrop{background:rgb(24 32 28 / .28)}.session-editor,.share-link{background:var(--surface-overlay);border:1px solid var(--border);box-shadow:var(--shadow-overlay)}.ai-boundary{background:var(--surface-muted);border-color:var(--border-muted)}
+.record-header,.focus-card,.latest-card,.appointment-card,.recent-card,.section-card,.timeline-card{background:var(--surface);border-color:var(--border-muted);box-shadow:none}.record-tabs{border-color:var(--border-muted)}.secondary{background:var(--surface-elevated);border-color:var(--border);}.secondary:hover{background:var(--surface-subtle);border-color:var(--border-strong)}.primary:focus-visible,.secondary:focus-visible,.text-action:focus-visible{outline:2px solid var(--action-link);outline-offset:2px}.focus-card textarea,.session-editor textarea{background:var(--surface-elevated);border-color:var(--border)}.focus-card textarea:focus,.session-editor textarea:focus{border-color:var(--border-strong);box-shadow:0 0 0 3px var(--state-selected)}.continuity-link,.session-context{background:var(--surface-muted);border-color:var(--border-muted)}.session-row,.timeline-event{background:transparent;border-color:var(--border-muted)}.timeline-event:hover{background:var(--surface-subtle)}.timeline-marker{background:var(--surface-muted)}.session-actions,.empty-inline{border-color:var(--border-muted)}.modal-backdrop{background:rgb(24 32 28 / .28)}.session-editor{background:var(--surface-overlay);border:1px solid var(--border);box-shadow:var(--shadow-overlay)}.ai-boundary{background:var(--surface-muted);border-color:var(--border-muted)}
 </style>

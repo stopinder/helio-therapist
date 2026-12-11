@@ -77,7 +77,7 @@
         <form method="dialog"><button class="button-secondary">Close</button></form>
       </dialog>
     </Teleport>
-    <ResourcePicker v-if="pickerOpen" :client="client" deliver @close="pickerOpen = false" @sent="handleSent" />
+    <ResourcePicker v-if="pickerOpen" :client="client" @close="pickerOpen = false" @sent="handleSent" />
   </section>
 </template>
 
