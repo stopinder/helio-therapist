@@ -1,5 +1,6 @@
 import { requireAuthenticatedUser } from './_lib/supabase.js'
 import { phq9Definition } from '../src/lib/phq9.js'
+import { prepareResourceContent } from './_lib/resource-content.js'
 import { resourceTemplates } from '../src/lib/resourceTemplates.js'
 
 const KINDS = new Set(['worksheet', 'thought_record', 'behavioural_experiment', 'sleep_diary', 'psychoeducation', 'diagnostic_tool', 'outcome_measure', 'therapist_resource', 'document'])
@@ -18,6 +19,7 @@ function presentResource(item) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   try {
     const { supabase, user } = await requireAuthenticatedUser(req)
     if (req.method === 'GET') {
@@ -44,18 +46,24 @@ export default async function handler(req, res) {
       const title = clean(req.body?.title)
       const description = clean(req.body?.description, 1200)
       const completionMode = clean(req.body?.completionMode, 30) || 'complete_in_helio'
-      const formDefinition = req.body?.formDefinition && typeof req.body.formDefinition === 'object' ? req.body.formDefinition : {}
+      const requestedDefinition = req.body?.formDefinition && typeof req.body.formDefinition === 'object' ? req.body.formDefinition : {}
       if (!resourceId || !title || !MODES.has(completionMode)) return res.status(400).json({ error: 'A resource, title and valid completion method are required.' })
-      if (!Array.isArray(formDefinition.items) || !formDefinition.items.length) return res.status(400).json({ error: 'Add at least one form field before publishing.' })
+      if (completionMode === 'complete_in_helio' && !requestedDefinition.items?.length) return res.status(400).json({ error: 'Add at least one question.' })
 
       const { data: existing, error: existingError } = await supabase.from('resource_library_items')
-        .select('id,resource_kind')
+        .select('id,resource_kind,resource_versions(version_number,form_definition)')
         .eq('id', resourceId)
         .eq('user_id', user.id)
         .maybeSingle()
       if (existingError) throw existingError
       if (!existing) return res.status(404).json({ error: 'Resource not found.' })
       if (existing.resource_kind === 'outcome_measure') return res.status(400).json({ error: 'Standardised outcome measures are not editable in this builder.' })
+
+      const previousDefinition = (existing.resource_versions || []).sort((a, b) => b.version_number - a.version_number)[0]?.form_definition
+      const formDefinition = await prepareResourceContent(supabase, user.id, requestedDefinition, req.body?.file, previousDefinition?.attachment)
+      if (completionMode === 'read_only' && !formDefinition.contentText && !formDefinition.attachment) {
+        return res.status(400).json({ error: 'Paste the resource text or attach a PDF.' })
+      }
 
       const { data: published, error } = await supabase.rpc('publish_resource_version', {
         p_user_id: user.id,
@@ -118,7 +126,10 @@ export default async function handler(req, res) {
     if (!title || !KINDS.has(kind) || !MODES.has(completionMode) || !AUDIENCES.has(audience)) return res.status(400).json({ error: 'A title, valid resource type, audience, and completion method are required.' })
     const description = builtInTemplate?.description || clean(req.body?.description, 1200)
     const requestedDefinition = req.body?.formDefinition && typeof req.body.formDefinition === 'object' ? req.body.formDefinition : {}
-    const formDefinition = builtInTemplate?.formDefinition || requestedDefinition
+    const formDefinition = builtInTemplate?.formDefinition || await prepareResourceContent(supabase, user.id, requestedDefinition, req.body?.file)
+    if (completionMode === 'read_only' && !formDefinition.contentText && !formDefinition.attachment) {
+      return res.status(400).json({ error: 'Paste the resource text or attach a PDF.' })
+    }
     const { data: created, error } = await supabase.rpc('create_resource_with_version', {
       p_user_id: user.id,
       p_title: title,

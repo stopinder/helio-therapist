@@ -63,7 +63,7 @@
                 class="rounded-full border border-[#b9c9bd] bg-[#eef3ee] px-4 py-2 text-[11px] font-semibold text-[#3d5d54] transition hover:border-[#9fb3a4] hover:bg-[#e6eee7]"
                 @click="emit('create-resource')"
               >
-                + Create resource
+                + Add resource
               </button>
             </div>
 
@@ -148,7 +148,7 @@
 
       <div v-else class="rounded-[24px] border border-[#dce3db] bg-[#fbfaf6] px-7 py-10 text-center">
         <p class="font-serif text-[24px] text-[#284548]">No matching resources</p>
-        <p class="mt-2 text-body-sm text-[#727c75]">{{ query ? 'Try a different search or category.' : resourceLibrary==='mine' ? 'Create a resource or use one from the Helios library.' : 'More Helios resources will appear here as they are added.' }}</p>
+        <p class="mt-2 text-body-sm text-[#727c75]">{{ query ? 'Try a different search or category.' : resourceLibrary==='mine' ? 'Add your own resource or use one from the Helios library.' : 'More Helios resources will appear here as they are added.' }}</p>
       </div>
     </template>
 

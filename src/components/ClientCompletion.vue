@@ -2,7 +2,7 @@
   <main class="page">
     <section class="card">
       <template v-if="loading">
-        <p class="loading">Opening your form…</p>
+        <p class="loading">Opening your resource…</p>
       </template>
 
       <template v-else-if="submitted">
@@ -19,13 +19,16 @@
 
       <template v-else>
         <header class="form-header">
-          <p class="eyebrow">Helios · Secure client form</p>
+          <p class="eyebrow">Helios · Secure client resource</p>
           <h1>{{ assignment.title }}</h1>
           <p v-if="assignment.description" class="description">{{ assignment.description }}</p>
           <p v-if="assignment.instruction" class="instruction"><strong>Your therapist asks:</strong> {{ assignment.instruction }}</p>
         </header>
 
-        <form @submit.prevent="submit">
+        <p v-if="assignment.formDefinition.contentText" class="description mb-4 whitespace-pre-wrap break-words">{{ assignment.formDefinition.contentText }}</p>
+        <p v-if="assignment.download" class="mb-4"><a class="button-secondary" :href="assignment.download.url" referrerpolicy="no-referrer">Download {{ assignment.download.name }}</a></p>
+
+        <form v-if="assignment.completionMode !== 'read_only'" @submit.prevent="submit">
           <ResourceFormRenderer v-model="answers" :definition="assignment.formDefinition" :errors="fieldErrors" />
 
           <section v-if="needsUrgentSupport" class="urgent" role="alert">
