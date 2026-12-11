@@ -4,6 +4,7 @@ import {
   buildGrowthSummaryInput,
   validateGrowthSummaryResponse,
   growthSummarySystemPrompt,
+  growthSummaryResponseFormat,
   isDirectPracticeReflection
 } from '../api/_lib/ai-growth-summary.js'
 
@@ -73,4 +74,19 @@ test('Growth AI response validation keeps developmental structure and evidence',
   assert.deepEqual(result.developmental_threads[0].evidence_refs, ['R1', 'R2'])
   assert.equal(result.developmental_threads[0].confidence, 'moderate')
   assert.equal(result.supervision_focus[0].question, 'What happens just before the urge to organise?')
+})
+
+
+test('Growth requests a strict output schema matching the summary fields', () => {
+  const format = growthSummaryResponseFormat()
+  assert.equal(format.type, 'json_schema')
+  assert.equal(format.json_schema.strict, true)
+  const { schema } = format.json_schema
+  assert.deepEqual(schema.required, ['overview', 'developmental_threads', 'tensions_or_contradictions', 'supervision_focus', 'limitations'])
+  for (const field of ['developmental_threads', 'tensions_or_contradictions', 'supervision_focus']) {
+    const item = schema.properties[field].items
+    assert.equal(item.additionalProperties, false)
+    assert.deepEqual(item.required, Object.keys(item.properties))
+    assert.equal(item.properties.evidence_refs.items.type, 'string')
+  }
 })

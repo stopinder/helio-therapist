@@ -3,6 +3,7 @@ import { AI_FEATURES, runTextAI } from '../_lib/ai-execution.js'
 import {
   buildGrowthSummaryInput,
   growthSummarySystemPrompt,
+  growthSummaryResponseFormat,
   validateGrowthSummaryResponse,
   GROWTH_SUMMARY_PROMPT_VERSION,
   GROWTH_SUMMARY_MIN_REFLECTIONS,
@@ -11,6 +12,7 @@ import {
 } from '../_lib/ai-growth-summary.js'
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
     return res.status(405).json({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } })
@@ -66,14 +68,22 @@ export default async function handler(req, res) {
         { role: 'system', content: growthSummarySystemPrompt },
         { role: 'user', content: `Reflection history follows. References are chronological and must be used in evidence_refs.\n\n${input}` }
       ],
-      responseFormat: { type: 'json_object' },
+      responseFormat: growthSummaryResponseFormat(),
       temperature: 0.3,
-      maxTokens: 1800,
+      maxTokens: 3200,
       timeout: 30000
     })
 
-    const summary = validateGrowthSummaryResponse(completion.choices?.[0]?.message?.content)
+    const choice = completion.choices?.[0]
+    if (choice?.finish_reason === 'length') {
+      return res.status(502).json({ success: false, error: {
+        code: 'GROWTH_SUMMARY_TRUNCATED',
+        message: 'Helios ran out of space before finishing the summary. Please try again.'
+      } })
+    }
+    const summary = choice?.message?.refusal ? null : validateGrowthSummaryResponse(choice?.message?.content)
     if (!summary?.overview) {
+      console.warn('[Growth Summary] Unusable model response', { model, finishReason: choice?.finish_reason, refused: Boolean(choice?.message?.refusal) })
       return res.status(502).json({ success: false, error: { code: 'INVALID_AI_RESPONSE', message: 'The longitudinal summary could not be generated.' } })
     }
 

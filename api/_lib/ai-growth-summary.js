@@ -1,4 +1,4 @@
-export const GROWTH_SUMMARY_PROMPT_VERSION = 'growth-longitudinal-v2'
+export const GROWTH_SUMMARY_PROMPT_VERSION = 'growth-longitudinal-v3'
 export const GROWTH_SUMMARY_MIN_REFLECTIONS = 2
 export const GROWTH_SUMMARY_MAX_REFLECTIONS = 40
 export const GROWTH_SUMMARY_MAX_TOTAL_CHARACTERS = 24000
@@ -68,11 +68,38 @@ Return JSON only:
 }
 
 Limits:
+- Keep each entry concise. Use one or two sentences per text field. Empty lists are valid when there is insufficient evidence.
 - developmental_threads: maximum 4
 - tensions_or_contradictions: maximum 3
 - supervision_focus: maximum 4
 - If there is only one defensible developmental thread, return one.
 `
+
+export function growthSummaryResponseFormat() {
+  const text = { type: 'string' }
+  const refs = { type: 'array', items: text }
+  const object = properties => ({
+    type: 'object', properties, required: Object.keys(properties), additionalProperties: false
+  })
+  const list = properties => ({ type: 'array', items: object(properties) })
+  return {
+    type: 'json_schema',
+    json_schema: {
+      name: 'growth_longitudinal_summary',
+      strict: true,
+      schema: object({
+        overview: text,
+        developmental_threads: list({
+          title: text, synthesis: text, movement: text, practice_significance: text, evidence_refs: refs,
+          confidence: { type: 'string', enum: ['strong', 'moderate', 'tentative'] }
+        }),
+        tensions_or_contradictions: list({ title: text, synthesis: text, evidence_refs: refs }),
+        supervision_focus: list({ question: text, why_this_question: text, evidence_refs: refs }),
+        limitations: text
+      })
+    }
+  }
+}
 
 function clean(value) {
   return typeof value === 'string' ? value.trim() : ''
