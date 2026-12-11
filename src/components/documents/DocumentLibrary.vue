@@ -86,7 +86,7 @@
       <div class="flex items-end justify-between gap-4 px-1">
         <div>
           <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9a7358]">{{ resourceLibrary==='helios' ? 'Curated by Helios' : 'Your practice library' }}</p>
-          <p class="mt-1 text-[12px] text-[#7a847e]">{{ resourceLibrary==='helios' ? 'Preview a resource, then add it to your own library.' : 'Resources you can edit, reuse and send from client work.' }}</p>
+          <p class="mt-1 text-[12px] text-[#7a847e]">{{ resourceLibrary==='helios' ? 'Preview, assign or send a resource to a client.' : 'Resources you can edit, reuse and send from client work.' }}</p>
         </div>
         <span class="text-[11px] text-[#9aa29d]">{{ resourceLibrary==='helios' ? heliosCards.length : myResourceCards.length }} {{ (resourceLibrary==='helios' ? heliosCards.length : myResourceCards.length) === 1 ? 'resource' : 'resources' }}</span>
       </div>
@@ -95,11 +95,7 @@
         <article
           v-for="item in heliosCards"
           :key="item.template"
-          class="group cursor-pointer rounded-[22px] border border-[#dbe2da] bg-[#fffdf8] p-5 transition hover:border-[#c7d4c9] hover:shadow-[0_12px_28px_rgba(54,72,65,0.055)]"
-          role="button"
-          tabindex="0"
-          @click="openTemplatePreview(item)"
-          @keydown.enter.prevent="openTemplatePreview(item)"
+          class="group flex flex-col rounded-[22px] border border-[#dbe2da] bg-[#fffdf8] p-5 transition hover:border-[#c7d4c9] hover:shadow-[0_12px_28px_rgba(54,72,65,0.055)]"
         >
           <div class="flex items-start justify-between gap-4">
             <div class="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#e8eee7] text-[17px] text-[#4a675e]" aria-hidden="true">{{ item.icon }}</div>
@@ -107,18 +103,11 @@
           </div>
           <h3 class="mt-4 font-serif text-[26px] leading-tight text-[#2c474a]">{{ item.title }}</h3>
           <p class="mt-2 text-[12px] font-semibold text-[#62746b]">{{ item.detail }}</p>
-          <p class="mt-2 min-h-[44px] text-[12px] leading-5 text-[#6d7771]">{{ item.description }}</p>
-          <div class="mt-5 flex items-center justify-between gap-3 border-t border-[#e8ebe6] pt-4">
-            <span class="text-[10px] uppercase tracking-[.08em] text-[#929b95]">Helios resource</span>
-            <button
-              type="button"
-              class="rounded-full border px-4 py-2 text-[11px] font-semibold transition"
-              :class="hasTemplate(item.template) ? 'border-[#d6ddd5] bg-[#eef2ec] text-[#738078]' : 'border-[#31584f] bg-[#31584f] text-white hover:bg-[#274b44]'"
-              :disabled="hasTemplate(item.template) || resourceBusy===item.template"
-              @click.stop="emit('add-resource-template', item.template)"
-            >
-              {{ hasTemplate(item.template) ? 'In my resources' : resourceBusy===item.template ? 'Adding…' : 'Add to my resources' }}
-            </button>
+          <p class="mt-2 mb-5 min-h-[44px] text-[12px] leading-5 text-[#6d7771]">{{ item.description }}</p>
+          <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-[#e8ebe6] pt-4">
+            <button type="button" class="button-primary" @click="openClientAction(item)">Send to client</button>
+            <button type="button" class="button-secondary" @click="openClientAction(item, true)">Assign to client</button>
+            <button type="button" class="button-secondary" @click="openTemplatePreview(item)">Preview</button>
           </div>
         </article>
       </div>
@@ -141,8 +130,9 @@
           <p class="mt-2 min-h-[44px] text-[12px] leading-5 text-[#6d7771]">{{ item.subtitle || resourceDescription(item) }}</p>
           <div class="mt-5 flex items-center justify-between gap-3 border-t border-[#e5e8e2] pt-4">
             <span class="text-[10px] text-[#929b95]">{{ completionLabel(item.completionMode) }}</span>
-            <div class="flex items-center gap-2">
-              <span class="rounded-full bg-[#e7eee8] px-3 py-1.5 text-[10px] font-semibold text-[#4d675f]">Ready to send</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button v-if="item.canSendToClient" type="button" class="button-primary" @click="openClientAction(item)">Send to client</button>
+              <button v-if="item.canSendToClient" type="button" class="button-secondary" @click="openClientAction(item, true)">Assign to client</button>
               <button
                 v-if="item.resource_kind!=='outcome_measure'"
                 type="button"
@@ -158,7 +148,7 @@
 
       <div v-else class="rounded-[24px] border border-[#dce3db] bg-[#fbfaf6] px-7 py-10 text-center">
         <p class="font-serif text-[24px] text-[#284548]">No matching resources</p>
-        <p class="mt-2 text-body-sm text-[#727c75]">{{ query ? 'Try a different search or category.' : resourceLibrary==='mine' ? 'Add a Helios resource and it will appear here, ready to send to clients.' : 'More Helios resources will appear here as they are added.' }}</p>
+        <p class="mt-2 text-body-sm text-[#727c75]">{{ query ? 'Try a different search or category.' : resourceLibrary==='mine' ? 'Create a resource or use one from the Helios library.' : 'More Helios resources will appear here as they are added.' }}</p>
       </div>
     </template>
 
@@ -244,27 +234,19 @@
               </div>
             </div>
             <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e7e1] bg-[#fffdf8] px-6 py-4">
-              <span class="text-[11px] text-[#7c8781]">Preview only — nothing is saved until you add it to your resources.</span>
-              <div class="flex gap-2">
-                <button type="button" class="rounded-full border border-[#ccd7ce] bg-white px-4 py-2 text-[11px] font-semibold text-[#52665f]" @click="closeTemplatePreview">Close</button>
-                <button
-                  type="button"
-                  class="rounded-full border border-[#31584f] bg-[#31584f] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-50"
-                  :disabled="hasTemplate(previewTemplate.template) || resourceBusy===previewTemplate.template"
-                  @click="addPreviewedTemplate"
-                >
-                  {{ hasTemplate(previewTemplate.template) ? 'Already in my resources' : resourceBusy===previewTemplate.template ? 'Adding…' : 'Add to my resources' }}
-                </button>
-              </div>
+              <button type="button" class="button-secondary" @click="closeTemplatePreview">Close</button>
+              <button type="button" class="button-primary" @click="openClientAction(previewTemplate)">Send to client</button>
             </footer>
           </section>
         </div>
       </teleport>
+      <ClientResourceAction v-if="clientAction" v-bind="clientAction" @close="clientAction = null" @resource-ready="emit('resource-ready', $event)" />
   </section>
 </template>
 
 <script setup>
 import { computed, defineComponent, h, ref } from 'vue'
+import ClientResourceAction from '../resources/ClientResourceAction.vue'
 import ResourceFormRenderer from '../resources/ResourceFormRenderer.vue'
 import { phq9Definition } from '../../lib/phq9.js'
 import { thoughtRecordDefinition } from '../../lib/resourceTemplates.js'
@@ -272,10 +254,9 @@ import { thoughtRecordDefinition } from '../../lib/resourceTemplates.js'
 const props = defineProps({
   documents: { type: Array, default: () => [] },
   resources: { type: Array, default: () => [] },
-  resourcesLoading: { type: Boolean, default: false },
-  resourceBusy: { type: String, default: '' }
+  resourcesLoading: { type: Boolean, default: false }
 })
-const emit = defineEmits(['edit', 'download', 'add-resource-template', 'edit-resource', 'create-resource'])
+const emit = defineEmits(['edit', 'download', 'resource-ready', 'edit-resource', 'create-resource'])
 
 const view = ref('documents')
 const query = ref('')
@@ -283,6 +264,7 @@ const filter = ref('practice')
 const resourceLibrary = ref('helios')
 const resourceCategory = ref('All')
 const previewTemplate = ref(null)
+const clientAction = ref(null)
 const previewAnswers = ref({})
 const open = ref(new Set(['scope:practice']))
 
@@ -340,12 +322,6 @@ const myResourceCards = computed(() => {
   return props.resources
     .filter(item => resourceCategory.value === 'All' || typeLabel(item.category || item.resource_kind) === resourceCategory.value)
     .filter(item => !q || [item.title, item.subtitle, item.category, item.resource_kind].some(value => String(value || '').toLowerCase().includes(q)))
-})
-
-const hasTemplate = template => props.resources.some(item => {
-  if (template === 'phq9') return item.title === 'PHQ-9'
-  if (template === 'thought_record') return item.title === 'CBT thought record'
-  return false
 })
 
 const visibleDocuments = computed(() => {
@@ -413,10 +389,9 @@ function closeTemplatePreview() {
   previewAnswers.value = {}
 }
 
-function addPreviewedTemplate() {
-  if (!previewTemplate.value) return
-  emit('add-resource-template', previewTemplate.value.template)
+function openClientAction(resource, assignOnly = false) {
   closeTemplatePreview()
+  clientAction.value = { resource, assignOnly }
 }
 
 function completionLabel(value) {

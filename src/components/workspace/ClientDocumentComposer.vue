@@ -83,6 +83,7 @@
               </div>
 
               <MessageSelector v-model="messageIds" :rows="messageRows" :loading="messagesBusy" :error="messageError" @retry="retryMessages" />
+              <CompletedResourceEvidencePicker v-model="resourceAssignmentIds" :client-id="client.id" :disabled="generatingSummary" />
               <p v-if="evidenceError" class="text-caption text-state-danger mt-3">{{ evidenceError }}</p>
               <p v-else-if="!loadingEvidence && !availableSummarySessions.length" class="mt-3 rounded-control border border-border-muted bg-surface px-3 py-2 text-body-sm text-ink-secondary">No completed sessions with usable clinical material are available yet. Complete and save a session’s Clinical Record, or review a Session Capture, then reopen this record.</p>
               <details v-else-if="evidenceWindow.length" class="mt-3 rounded-control border border-border-muted bg-surface px-3 py-2">
@@ -154,6 +155,7 @@
   </teleport>
 </template>
 <script setup>
+import CompletedResourceEvidencePicker from '../resources/CompletedResourceEvidencePicker.vue'
 import MessageSelector from './MessageSelector.vue'
 import MessageEvidence from './MessageEvidence.vue'
 import { useMessageSelection } from '../../composables/useMessageSelection.js'
@@ -204,6 +206,7 @@ const evidenceDateRange = computed(() => {
   const last = formatDate(evidenceWindow.value[0]?.occurredAt)
   return first === last ? last : `${first} to ${last}`
 })
+const resourceAssignmentIds = ref([])
 const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError,retry:retryMessages}=useMessageSelection(
   ()=>isSessionSummary.value?props.client.id:null,()=>[anchorSessionId.value,summaryWindow.value,customSessionCount.value].join('/'),
   ()=>summaryGeneration.value ? summarySources.value : null,
@@ -211,7 +214,7 @@ const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError
     start:summaryWindow.value==='current'?'':form.periodStart||dateInputValue(evidenceWindow.value.at(-1)?.occurredAt),
     end:form.periodEnd||dateInputValue(evidenceWindow.value[0]?.occurredAt)})
 )
-const refinementContext=computed(()=>summaryContextKey([props.client.id,currentDocument.value?.id,summaryLens.value,summaryWindow.value,customSessionCount.value,anchorSessionId.value,therapistGuidance.value,messageIds.value.join(',')]))
+const refinementContext=computed(()=>summaryContextKey([props.client.id,currentDocument.value?.id,summaryLens.value,summaryWindow.value,customSessionCount.value,anchorSessionId.value,therapistGuidance.value,messageIds.value.join(','),resourceAssignmentIds.value.join(',')]))
 watch(summaryWindow,(next,previous)=>{if(!currentDocument.value && isSessionSummary.value)form.documentType=next==='current'?'session_summary':'across_session_review';else if(currentDocument.value && isSessionSummary.value && (next==='current')!==(previous==='current'))summaryWindow.value=previous})
 watch(refinementContext,()=>{pendingSummary.value=null})
 const guidanceDictation=useWhisperDictation({onText:text=>{therapistGuidance.value=appendDictation(therapistGuidance.value,text,'\n')}})
@@ -333,7 +336,7 @@ async function generateSummary(payload=null){
   generatingSummary.value=true;summaryGenerationError.value=false;summaryGenerationMessage.value='Preparing an editable summary...';pendingSummary.value=null
   await scrollToComposerTarget(composerGenerationProgress)
   try{
-    const result=await generateClientSessionSummary({messageIds:messageIds.value,clientId:props.client.id,lens:summaryLens.value,window:summaryWindow.value,sessionCount:summaryWindow.value==='last_n'?customSessionCount.value:undefined,therapistGuidance:therapistGuidance.value,
+    const result=await generateClientSessionSummary({messageIds:messageIds.value,resourceAssignmentIds:resourceAssignmentIds.value,clientId:props.client.id,lens:summaryLens.value,window:summaryWindow.value,sessionCount:summaryWindow.value==='last_n'?customSessionCount.value:undefined,therapistGuidance:therapistGuidance.value,
       refinementRequest:refinement?.instruction||'',previousDraft:refinement?baseBody.slice(0,10000):'',summaryOptions:refinement?.summaryOptions||{},anchorSessionId:anchorSessionId.value})
     if(contextKey!==refinementContext.value || baseBody!==form.body)throw new Error('The draft or evidence selection changed. Prepare a new preview; nothing has been replaced.')
     sourceReview.value=null
@@ -391,7 +394,7 @@ async function copySummary(){
   copySummaryResetTimer=window.setTimeout(()=>{copySummaryState.value='idle'},2200)
 }
 function restorePreviousSummary(){const previous=previousSummaryVersions.value.at(-1);if(!previous)return;const current={body:form.body,richContent:form.richContent,savedAt:new Date().toISOString(),generation:summaryGeneration.value,sources:summarySources.value,claims:summaryClaims.value,lastGeneratedBody:lastGeneratedBody.value};form.body=previous.body;form.richContent=previous.richContent||null;summaryGeneration.value=previous.generation||null;summarySources.value=previous.sources||[];summaryClaims.value=previous.claims||[];lastGeneratedBody.value=previous.lastGeneratedBody||previous.body;previousSummaryVersions.value=[...previousSummaryVersions.value.slice(0,-1),current].slice(-5);summaryGenerationMessage.value='Previous version restored. Review it before saving.'}
-function sourceLabel(source){if(source.kind==='client_message')return 'Client message · '+source.receivedOn;if(source.kind==='session_clinical_record')return `Saved Clinical Record · ${formatDate(source.occurredAt)}`;if(source.kind==='session_capture')return `Reviewed Session Capture · ${formatDate(source.occurredAt)}`;if(source.kind==='session_summary')return `${source.status==='completed'?'Finalised':'Existing'} session summary · ${formatDate(source.occurredAt)}`;if(source.kind==='zoom_transcript')return `Reviewed transcript · ${formatDate(source.occurredAt)}`;if(source.kind==='accepted_care')return `Accepted Therapy Focus · ${String(source.careKind||'context').replaceAll('_',' ')}`;return 'Therapist-authored guidance'}
+function sourceLabel(source){if(source.kind==='client_resource_response')return `${source.title || 'Completed resource'} · ${formatDate(source.occurredAt)}`;if(source.kind==='client_message')return 'Client message · '+source.receivedOn;if(source.kind==='session_clinical_record')return `Saved Clinical Record · ${formatDate(source.occurredAt)}`;if(source.kind==='session_capture')return `Reviewed Session Capture · ${formatDate(source.occurredAt)}`;if(source.kind==='session_summary')return `${source.status==='completed'?'Finalised':'Existing'} session summary · ${formatDate(source.occurredAt)}`;if(source.kind==='zoom_transcript')return `Reviewed transcript · ${formatDate(source.occurredAt)}`;if(source.kind==='accepted_care')return `Accepted Therapy Focus · ${String(source.careKind||'context').replaceAll('_',' ')}`;return 'Therapist-authored guidance'}
 function appendSources() { if (isSessionSummary.value) return; const pending = addableSelectedSources.value; const text = pending.map(s => `Session ${formatDate(s.occurredAt)}\n${s.notes || ''}`.trim()).join('\n\n'); if (text) { form.body = [form.body.trim(), text].filter(Boolean).join('\n\n'); form.richContent = null; } addedSourceIds.value = [...new Set([...addedSourceIds.value, ...pending.map(s => s.id)])] }
 function toggleSourcePreview(id) { expandedSourceId.value = expandedSourceId.value === id ? null : id } function loadMoreSources() { visibleSourceCount.value += SOURCE_PAGE_SIZE } function resetSourceWindow() { visibleSourceCount.value = SOURCE_PAGE_SIZE; expandedSourceId.value = null }
 async function persistDraft() { currentDocument.value = currentDocument.value ? await saveClientDocumentDraft(currentDocument.value, changes()) : await createClientDocumentDraft({ client: props.client, ...changes() }); baseline.value = snapshot(); saveMessage.value = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute:'2-digit' })} to Client Documents`; emit('saved', currentDocument.value); return currentDocument.value }

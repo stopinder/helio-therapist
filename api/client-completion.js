@@ -23,11 +23,12 @@ async function findAssignment(supabase, token) {
     .eq('client_access_token_hash', hash(token))
     .maybeSingle()
   if (error) throw error
-  if (!data || (data.client_access_expires_at && new Date(data.client_access_expires_at) < new Date())) return null
+  if (!data || data.status === 'assigned' || (data.client_access_expires_at && new Date(data.client_access_expires_at) < new Date())) return null
   return data
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   try {
     const token = tokenFrom(req.method === 'GET' ? req.query.token : req.body?.token)
     const supabase = getSupabaseClient()

@@ -1,8 +1,16 @@
 <template>
-  <div class="modal-backdrop" @mousedown.self="close">
-    <article ref="dialog" class="resource-dialog" role="dialog" aria-modal="true" aria-labelledby="resource-picker-title" @keydown.esc.prevent="!sending && close" @keydown.tab="trapFocus">
+  <div class="modal-backdrop fixed inset-0 z-[100] flex items-center justify-center bg-black/35 p-4" @mousedown.self="close">
+    <article ref="dialog" class="resource-dialog" role="dialog" aria-modal="true" aria-labelledby="resource-picker-title" @keydown.esc.prevent="close" @keydown.tab="trapFocus">
       <header class="resource-dialog__header"><div><p class="eyebrow">Send to {{ client.name }}</p><h2 id="resource-picker-title">Choose resources</h2><p>Select what you want to share, then add a note or due date if useful.</p></div><button ref="closeButton" type="button" class="close" aria-label="Close send to client" :disabled="sending" @click="close">×</button></header>
-      <div class="resource-dialog__body">
+      <div v-if="deliveryItems.length" class="resource-dialog__body">
+        <p v-if="deliveryMessage" class="mt-4" role="status">{{ deliveryMessage }}</p>
+        <p v-if="error" class="exchange-error" role="alert">{{ error }}</p>
+        <label v-for="item in deliveryItems" :key="item.assignmentId">
+          {{ item.title }} · Secure completion link
+          <input readonly :value="assignmentCompletionUrl(item.token)" @focus="$event.target.select()" />
+        </label>
+      </div>
+      <div v-else class="resource-dialog__body">
         <p v-if="error" class="exchange-error" role="alert">{{ error }}</p>
         <label class="search-label"><span>Search your library</span><input ref="searchInput" v-model="query" placeholder="Search resources, measures and worksheets…" @input="scheduleSearch" /></label>
         <p v-if="searchStatus === 'loading'" class="empty-inline" aria-live="polite">Searching…</p>
@@ -31,7 +39,12 @@
           <label>Optional instruction<textarea :value="draft.instruction.value" :disabled="sending" placeholder="What would you like the client to do with these items?" @input="draft.setInstruction($event.target.value)" /></label><label>Optional due date<input :value="draft.dueDate.value || ''" :disabled="sending" type="date" @input="draft.setDueDate($event.target.value)" /></label></template>
         </section>
       </div>
-      <footer><button type="button" class="secondary" :disabled="sending" @click="close">Cancel</button><button type="button" class="primary" :disabled="!draft.selectedCount || !client?.id || sending" @click="send">{{ sending ? 'Sending…' : 'Send to client' }}</button></footer>
+      <p v-if="deliver && !deliveryItems.length && draft.selectedCount" class="px-5 py-2 text-body-sm">{{ client.email ? 'Email to ' + client.email : 'No client email is saved. Secure links will be available to copy.' }}</p>
+      <footer v-if="deliveryItems.length">
+        <button type="button" class="secondary" :disabled="sending" @click="close">Done</button>
+        <button v-if="client.email && !deliveryMessage" type="button" class="primary" :disabled="sending" @click="deliverLinks">{{ sending ? 'Sending…' : 'Retry email' }}</button>
+      </footer>
+      <footer v-else><button type="button" class="secondary" :disabled="sending" @click="close">Cancel</button><button type="button" class="primary" :disabled="!draft.selectedCount || !client?.id || sending" @click="send">{{ sending ? 'Sending…' : 'Send to client' }}</button></footer>
     </article>
   </div>
 </template>
@@ -39,12 +52,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { authenticatedFetch } from '../../lib/api.js'
-import { completionModeLabel } from '../../lib/clinicalExchange.js'
+import { assignmentCompletionUrl, completionModeLabel } from '../../lib/clinicalExchange.js'
 import { useClientRequestDraft } from '../../composables/useClientRequestDraft.js'
 import ReusableResourceCreator from './ReusableResourceCreator.vue'
 
-const props = defineProps({ client: { type: Object, required: true } })
+const props = defineProps({ client: { type: Object, required: true }, deliver: Boolean })
 const emit = defineEmits(['close', 'sent'])
+const deliveryItems = ref([]), deliveryMessage = ref('')
 const dialog = ref(null), searchInput = ref(null), resources = ref([]), query = ref(''), searchStatus = ref('idle'), sending = ref(false), creating = ref(false), error = ref('')
 const draft = useClientRequestDraft(props.client.id)
 let debounceTimer, requestNumber = 0
@@ -68,7 +82,56 @@ async function createTemplate(template) { creating.value = true; error.value = '
 function handleResourceCreated(item) { resources.value = [item, ...resources.value.filter(existing => existing.key !== item.key)]; draft.addItem(item); searchStatus.value = 'success' }
 function close() { if (!sending.value) emit('close') }
 function trapFocus(event) { const focusable = [...dialog.value.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')]; const first = focusable[0], last = focusable.at(-1); if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() } }
-async function send() { if (!draft.selectedCount) return; sending.value = true; error.value = ''; const key = crypto.randomUUID(); try { const sent = await responseJson(await authenticatedFetch('/api/resource-assignments', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ clientId: props.client.id, resourceVersionIds: draft.items.value.map(item => item.version.id), instruction: draft.instruction.value, dueAt: draft.dueDate.value, idempotencyKey: key }) })); emit('sent', { request: sent.request, assignments: sent.assignments, clientAccessTokens: sent.clientAccessTokens }); draft.reset(); emit('close') } catch (cause) { error.value = cause.message } finally { sending.value = false } }
+async function deliverLinks() {
+  sending.value = true
+  error.value = ''
+  try {
+    const data = await responseJson(await authenticatedFetch('/api/resource-delivery', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId: props.client.id, expectedEmail: props.client.email, items: deliveryItems.value })
+    }))
+    deliveryMessage.value = `Sent securely to ${data.email}.`
+  } catch (cause) {
+    error.value = cause.message
+  } finally {
+    sending.value = false
+  }
+}
+
+async function send() {
+  if (!draft.selectedCount || sending.value) return
+  if (props.deliver && props.client.email && draft.selectedCount > 8) {
+    error.value = 'Select up to eight resources per email.'
+    return
+  }
+  sending.value = true
+  error.value = ''
+  const key = crypto.randomUUID()
+  try {
+    const sent = await responseJson(await authenticatedFetch('/api/resource-assignments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+      body: JSON.stringify({ clientId: props.client.id, resourceVersionIds: draft.items.value.map(item => item.version.id), instruction: draft.instruction.value, dueAt: draft.dueDate.value, idempotencyKey: key })
+    }))
+    if (props.deliver) {
+      deliveryItems.value = sent.assignments.map((item, index) => ({
+        assignmentId: item.id,
+        title: item.sent_snapshot?.title || 'Resource',
+        token: sent.clientAccessTokens[index]
+      }))
+      if (props.client.email) await deliverLinks()
+      else deliveryMessage.value = 'Secure links ready to share.'
+    }
+    emit('sent', { request: sent.request, assignments: sent.assignments, clientAccessTokens: sent.clientAccessTokens, awaitingClose: props.deliver })
+    draft.reset()
+    if (!props.deliver) emit('close')
+  } catch (cause) {
+    error.value = cause.message
+  } finally {
+    sending.value = false
+  }
+}
 onMounted(async () => { await nextTick(); searchInput.value?.focus(); loadResources() })
 onBeforeUnmount(() => clearTimeout(debounceTimer))
 </script>

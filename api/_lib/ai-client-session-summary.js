@@ -275,7 +275,7 @@ export function buildClinicalIntelligenceEvidenceMap({ captures = [], careItems 
   };
 }
 
-export function buildClientSessionSummaryInput({ lens = 'integrative', window = 'last_three', therapistName = '', captures = [], careItems = [], therapistGuidance = '', refinementRequest = '', previousDraft = '', summaryOptions = {}, originalGuidance = therapistGuidance, clientMessages = [] }) {
+export function buildClientSessionSummaryInput({ lens = 'integrative', window = 'last_three', therapistName = '', captures = [], careItems = [], therapistGuidance = '', refinementRequest = '', previousDraft = '', summaryOptions = {}, originalGuidance = therapistGuidance, clientMessages = [], completedResources = [] }) {
   const evidenceMap = buildClinicalIntelligenceEvidenceMap({ captures, careItems, therapistGuidance });
   return JSON.stringify({
     task: window === 'current' ? 'Prepare structured Clinical Intelligence for a therapist-reviewable client summary.' : 'Prepare an across-session review of how therapy is developing across the selected encounters.',
@@ -287,6 +287,7 @@ export function buildClientSessionSummaryInput({ lens = 'integrative', window = 
     window,
     evidenceMap,
     clientMessages,
+    ...(completedResources.length ? { completedResources } : {}),
     therapistDirections: summaryTherapistDirections(originalGuidance, refinementRequest),
     editorialRefinement: refinementRequest.trim() ? {
       therapistApprovedRequest: String(refinementRequest).trim().slice(0, 1800),

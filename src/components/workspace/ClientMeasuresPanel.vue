@@ -45,7 +45,7 @@
       </article>
     </div>
 
-    <ResourcePicker v-if="pickerOpen" :client="client" @close="pickerOpen = false" @sent="handleSent" />
+    <ResourcePicker v-if="pickerOpen" :client="client" deliver @close="pickerOpen = false" @sent="handleSent" />
   </section>
 </template>
 
@@ -76,8 +76,8 @@ async function load() {
   }
 }
 
-function handleSent() {
-  pickerOpen.value = false
+function handleSent(result) {
+  if (!result?.awaitingClose) pickerOpen.value = false
   load()
 }
 

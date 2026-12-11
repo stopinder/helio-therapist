@@ -141,6 +141,7 @@
                   </label>
                 </div>
               <MessageSelector v-model="messageIds" :rows="messageRows" :loading="messagesBusy" :error="messageError" @retry="retryMessages" />
+              <CompletedResourceEvidencePicker v-model="resourceAssignmentIds" :client-id="session.clientId" :disabled="isGenerating" />
                 <label v-if="summaryWindow === 'recent'" class="mt-3 flex items-start gap-2 text-body-sm text-ink-secondary" data-testid="exclude-earlier-zoom-notes">
                   <input v-model="excludeEarlierZoomNotes" type="checkbox" class="mt-1" />
                   <span>Exclude earlier Zoom notes. Use earlier transcripts when available; excluded notes remain saved.</span>
@@ -303,6 +304,7 @@
 
 <script setup>
 import {listSummaryMessagePeriod} from '../lib/clientDocuments.js'
+import CompletedResourceEvidencePicker from '../components/resources/CompletedResourceEvidencePicker.vue'
 import MessageSelector from '../components/workspace/MessageSelector.vue'
 import MessageEvidence from '../components/workspace/MessageEvidence.vue'
 import { useMessageSelection } from '../composables/useMessageSelection.js'
@@ -452,6 +454,7 @@ watch([()=>session.value?.id,()=>transcript.value?.id,summaryWindow,excludeEarli
     if(active)messagePeriod.value=period
   } catch { /* The anchor is still available if the earlier sources cannot be read. */ }
 })
+const resourceAssignmentIds = ref([])
 const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError,retry:retryMessages}=useMessageSelection(
   ()=>session.value?.clientId,()=>[session.value?.id,summaryWindow.value].join('/'),
   ()=>summaryDocument.value?.sourceManifest,
@@ -459,7 +462,7 @@ const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError
     start:summaryWindow.value==='recent'?(messagePeriod.value.at(-1)?.occurredAt||session.value?.startedAt||'').slice(0,10):'',
     end:session.value?.startedAt?.slice(0,10)})
 )
-const refinementContext=computed(()=>summaryContextKey([session.value?.clientId,session.value?.id,transcript.value?.id,transcript.value?.sourceVersion,summaryLens.value,summaryWindow.value,excludeEarlierZoomNotes.value,therapistGuidance.value,messageIds.value.join(',')]));
+const refinementContext=computed(()=>summaryContextKey([session.value?.clientId,session.value?.id,transcript.value?.id,transcript.value?.sourceVersion,summaryLens.value,summaryWindow.value,excludeEarlierZoomNotes.value,therapistGuidance.value,messageIds.value.join(','),resourceAssignmentIds.value.join(',')]));
 watch(refinementContext,()=>{pendingSummary.value=null;});
 const showSummaryOptions = ref(true);
 const showSummaryGuidance = ref(false);
@@ -503,7 +506,7 @@ async function generateSummary(payload = null) {
   isGenerating.value=true;generationError.value='';pendingSummary.value=null;
   await scrollToSummaryTarget(summaryGenerationProgress);
   try{
-    const result=await generateSessionSummary({messageIds:messageIds.value,clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,sourceVersion:transcript.value.sourceVersion,
+    const result=await generateSessionSummary({messageIds:messageIds.value,resourceAssignmentIds:resourceAssignmentIds.value,clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,sourceVersion:transcript.value.sourceVersion,
       lens:summaryLens.value,window:summaryWindow.value,excludeEarlierZoomNotes:excludeEarlierZoomNotes.value,therapistGuidance:therapistGuidance.value,
       refinementRequest:refinement?.instruction||'',previousDraft:refinement?baseBody.slice(0,10000):'',summaryOptions:refinement?.summaryOptions||{}});
     if(disposed)return;

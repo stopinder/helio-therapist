@@ -10,7 +10,7 @@ export function normalizeClientResources(assignments = []) {
   const active = []
   const completed = []
 
-  const activeStatuses = ['sent', 'opened', 'in_progress', 'awaiting_review']
+  const activeStatuses = ['assigned', 'sent', 'opened', 'in_progress', 'awaiting_review']
   const completedStatuses = ['completed', 'reviewed']
 
   for (const assignment of assignments) {
@@ -58,4 +58,11 @@ export async function listClientResources(clientId) {
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error || 'Resources could not be loaded.')
   return normalizeClientResources(data.assignments || [])
+}
+
+export async function listCompletedResourceEvidence(clientId) {
+  const response = await authenticatedFetch(`/api/resource-assignments?clientId=${encodeURIComponent(clientId)}&completed=true`)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error || 'Completed resources could not be loaded.')
+  return data.resources || []
 }

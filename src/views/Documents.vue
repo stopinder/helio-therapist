@@ -22,10 +22,9 @@
       :documents="docs"
       :resources="resources"
       :resources-loading="resourcesLoading"
-      :resource-busy="resourceBusy"
       @edit="edit"
       @download="download"
-      @add-resource-template="addResourceTemplate"
+      @resource-ready="updateResource"
       @edit-resource="openResourceEditor"
       @create-resource="createResource"
     />
@@ -106,7 +105,7 @@ import { authenticatedFetch } from '../lib/api.js'
 const route = useRoute()
 const router = useRouter()
 const linkedDocument = ref(null)
-const docs = ref([]), resources = ref([]), loading = ref(true), resourcesLoading = ref(false), resourceBusy = ref(''), resourceEditorOpen = ref(false), editingResource = ref(null), error = ref(''), composerOpen = ref(false), current = ref(null), busy = ref(false), uploading = ref(false), modalError = ref(''), saveMessage = ref('Not saved yet'), baseline = ref('')
+const docs = ref([]), resources = ref([]), loading = ref(true), resourcesLoading = ref(false), resourceEditorOpen = ref(false), editingResource = ref(null), error = ref(''), composerOpen = ref(false), current = ref(null), busy = ref(false), uploading = ref(false), modalError = ref(''), saveMessage = ref('Not saved yet'), baseline = ref('')
 const profile = ref({ fullName: '', practiceName: '', professionalTitle: '', email: '', phone: '', website: '', address: '', footer: '' })
 const templates = DOCUMENT_TEMPLATES
 const form = reactive({ scope: 'practice', documentType: 'agreement', title: '', recipient: '', purpose: '', body: '', richContent: null })
@@ -181,29 +180,13 @@ function closeResourceEditor() {
   editingResource.value = null
 }
 
-function resourceSaved(resource) {
+function updateResource(resource) {
   resources.value = [resource, ...resources.value.filter(item => item.id !== resource.id)]
-  closeResourceEditor()
 }
 
-async function addResourceTemplate(template) {
-  if (resourceBusy.value) return
-  resourceBusy.value = template
-  error.value = ''
-  try {
-    const response = await authenticatedFetch('/api/resources', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ template })
-    })
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error || 'Could not add this resource.')
-    resources.value = [data.resource, ...resources.value.filter(item => item.id !== data.resource.id)]
-  } catch (e) {
-    error.value = e.message || 'Could not add this resource.'
-  } finally {
-    resourceBusy.value = ''
-  }
+function resourceSaved(resource) {
+  updateResource(resource)
+  closeResourceEditor()
 }
 
 async function uploadDocument(event) {

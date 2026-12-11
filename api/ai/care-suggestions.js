@@ -1,3 +1,4 @@
+import { readCompletedResourceEvidence } from '../_lib/completed-resource-evidence.js';
 import { randomUUID } from 'node:crypto';
 import { requireAuthenticatedUser } from '../_lib/supabase.js';
 import { loadOwnedClientAIContext } from '../_lib/client-ai-context.js';
@@ -156,6 +157,7 @@ export default async function handler(req, res) {
 
     if (sourceMode === 'history') {
       ({ sources: historySources, coverage, uncoveredSessions } = await loadHistorySources(supabase, { clientId, userId:user.id, window }));
+      historySources.push(...await readCompletedResourceEvidence(supabase, user.id, clientId, req.body?.resourceAssignmentIds));
       if (!historySources.length) {
         return res.status(409).json({
           success:false,
@@ -227,7 +229,7 @@ export default async function handler(req, res) {
       reviewGoal,
       coverage,
       uncoveredSessions,
-      sources:historySources.map(({ id, sessionId, occurredAt, reviewedAt, sourceType, reviewStatus }) => ({ id, sessionId, occurredAt, reviewedAt, sourceType, reviewStatus }))
+      sources:historySources.map(({ id, sessionId, occurredAt, reviewedAt, sourceType, reviewStatus, title, assignmentId }) => ({ id, sessionId, occurredAt, reviewedAt, sourceType, reviewStatus, title, assignmentId }))
     });
   } catch (error) {
     console.error('[Therapy Focus suggestions] failed', { requestId, code: error.code || 'REQUEST_FAILED', status: error.status || 500 });

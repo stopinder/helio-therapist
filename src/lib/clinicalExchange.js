@@ -5,7 +5,7 @@ export const resourceKinds = [
 ]
 
 export function assignmentStatusLabel(status) {
-  return ({ sent: 'Sent', opened: 'Opened', in_progress: 'In progress', completed: 'Completed', awaiting_review: 'Awaiting review', reviewed: 'Reviewed', cancelled: 'Cancelled' })[status] || 'Sent'
+  return ({ assigned: 'Assigned', sent: 'Sent', opened: 'Opened', in_progress: 'In progress', completed: 'Completed', awaiting_review: 'Awaiting review', reviewed: 'Reviewed', cancelled: 'Cancelled' })[status] || 'Sent'
 }
 
 export function completionModeLabel(mode) {

@@ -61,6 +61,8 @@
         </div>
       </details>
 
+      <CompletedResourceEvidencePicker v-model="resourceAssignmentIds" :client-id="clientId" :disabled="generating" />
+
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-inline-md pt-stack-sm border-t border-border-muted">
         <p class="text-caption text-ink-muted">{{ reviewScope }} · {{ lens.label }}</p>
         <button type="button" :disabled="generating || saving" class="button-primary shrink-0 justify-center" @click="generateHistory">{{ generating ? 'Reviewing…' : suggestions.length && suggestionSource==='clinical_history' ? 'Review again' : hasCurrentFocus ? 'Review Therapy Focus' : 'Build Therapy Focus' }}</button>
@@ -106,7 +108,7 @@
       </p>
       <details v-if="historySources.length || uncoveredSessions.length > 1" class="mt-2">
         <summary class="cursor-pointer text-caption text-action-link">View session evidence</summary>
-        <p v-for="source in historySources" :key="source.id" class="mt-1 text-caption text-ink-muted">{{ formatDate(source.occurredAt) || 'Date unavailable' }} · {{ source.sourceType==='reviewed_session_capture' ? 'Reviewed Session Capture' : 'Transcript-backed summary' }}<span v-if="source.reviewStatus==='draft'"> · Draft</span></p>
+        <p v-for="source in historySources" :key="source.id" class="mt-1 text-caption text-ink-muted">{{ formatDate(source.occurredAt) || 'Date unavailable' }} · {{ source.title || (source.sourceType==='reviewed_session_capture' ? 'Reviewed Session Capture' : 'Transcript-backed summary') }}<span v-if="source.reviewStatus==='draft'"> · Draft</span></p>
         <p v-for="session in uncoveredSessions.slice(1)" :key="session.sessionId" class="mt-1 text-caption text-ink-muted">{{ formatDate(session.occurredAt) || 'Date unavailable' }} · {{ uncoveredReason(session) }}</p>
         <p v-if="historyCoverage.eligibleSessions > historyCoverage.selectedSessions" class="mt-1 text-caption text-ink-muted">{{ historyCoverage.eligibleSessions - historyCoverage.selectedSessions }} eligible sessions outside the selected window.</p>
       </details>
@@ -155,7 +157,7 @@
           <div>
             <p v-if="item.evidence?.priority" class="text-caption font-semibold text-action-link">Priority for next session</p>
             <p class="text-body text-ink leading-relaxed">{{ item.body }}</p>
-            <p v-if="item.evidence?.sources?.length" class="text-caption text-ink-muted mt-stack-xs">{{ epistemicLabel(item.evidence.epistemic) }} · {{ evidenceStrengthLabel(item.evidence.evidenceStrength) }} · Evidence: {{ (item.evidence.sources || []).map(source => formatDate(source.occurredAt) || 'Date unavailable').join(' · ') }}</p>
+            <p v-if="item.evidence?.sources?.length" class="text-caption text-ink-muted mt-stack-xs">{{ epistemicLabel(item.evidence.epistemic) }} · {{ evidenceStrengthLabel(item.evidence.evidenceStrength) }} · Evidence: {{ (item.evidence.sources || []).map(source => [source.title, formatDate(source.occurredAt)].filter(Boolean).join(' · ') || 'Date unavailable').join(' · ') }}</p>
             <p class="text-caption text-ink-muted mt-stack-xs">Updated {{ formatDate(item.updatedAt) }}<span v-if="item.origin==='ai_assisted'"> · AI-assisted, therapist accepted</span></p>
           </div>
           <select :value="item.status" class="shrink-0 border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary" @change="changeStatus(item,$event.target.value)">
@@ -182,6 +184,7 @@
 
 <script setup>
 import { RouterLink } from 'vue-router'
+import CompletedResourceEvidencePicker from '../resources/CompletedResourceEvidencePicker.vue'
 import HelpLink from '../help/HelpLink.vue'
 import { computed,nextTick,onMounted,ref,watch } from 'vue'
 import { LoaderCircle, Send } from '@lucide/vue'
@@ -193,6 +196,7 @@ import { CLINICAL_LENSES,DEFAULT_LENS_ID,getLens,canonicalFocusKind } from '../.
 const props=defineProps({clientId:{type:String,required:true},initialLensId:{type:String,default:DEFAULT_LENS_ID}})
 const emit=defineEmits(['changed','lens-change'])
 const items=ref([]),loading=ref(true),capture=ref(''),steering=ref(''),suggestions=ref([]),generating=ref(false),saving=ref(false),captureError=ref(''),saveError=ref(''),selectedLensId=ref(getLens(props.initialLensId).id),showReview=ref(false),reviewMode=ref('history'),historyWindow=ref('history'),reviewGoal=ref('review_updates'),suggestionSource=ref(''),historySources=ref([]),historyCoverage=ref(null),uncoveredSessions=ref([]),provenanceSessionId=ref(null),saveAcceptedArea=ref(null)
+const resourceAssignmentIds = ref([])
 const dictation=useWhisperDictation({onText:text=>{capture.value=appendDictation(capture.value,text,'\n')}})
 
 const hasCurrentFocus=computed(()=>items.value.some(item=>item.status!=='historical' && item.body?.trim()))
@@ -218,7 +222,7 @@ function suggestionSourceLabel(suggestion){
   return dates.length?[...new Set(dates)].join(' · '):'selected clinical evidence'
 }
 function resetSuggestionContext(){suggestions.value=[];suggestionSource.value='';historySources.value=[];historyCoverage.value=null;uncoveredSessions.value=[];captureError.value='';provenanceSessionId.value=null}
-function openHistoryReview(){reviewGoal.value=hasCurrentFocus.value?'review_updates':'fill_empty';reviewMode.value='history';showReview.value=true;resetSuggestionContext()}
+function openHistoryReview(){resourceAssignmentIds.value=[];reviewGoal.value=hasCurrentFocus.value?'review_updates':'fill_empty';reviewMode.value='history';showReview.value=true;resetSuggestionContext()}
 function openReflection(){reviewMode.value='reflection';showReview.value=true;resetSuggestionContext()}
 function closeReview(){showReview.value=false}
 async function reviewSuggestion(suggestion,decision){
@@ -307,7 +311,8 @@ async function generateHistory(){
       currentCare:items.value.filter(item=>item.status!=='historical'),
       sourceMode:'history',
       window:historyWindow.value,
-      reviewGoal:reviewGoal.value
+      reviewGoal:reviewGoal.value,
+      resourceAssignmentIds:resourceAssignmentIds.value
     })
     suggestions.value=result.suggestions.map(suggestion=>({...suggestion,decision:'pending'}))
     historySources.value=Array.isArray(result.sources)?result.sources:[]

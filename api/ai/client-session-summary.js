@@ -1,3 +1,4 @@
+import { readCompletedResourceEvidence, resourceEvidenceInstruction, resourceEvidenceManifest } from '../_lib/completed-resource-evidence.js';
 import { readMessageSources, messageManifest } from '../_lib/client-messages.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
 import { effectiveSummaryOptions, resourceAppendix, wantsSummaryExercise, summaryInstructionRequirements } from '../../src/lib/summaryAuthoring.js';
@@ -164,7 +165,8 @@ export default async function handler(req, res) {
     const evidenceMap=buildClinicalIntelligenceEvidenceMap({captures:selectedCaptures,careItems:careItems||[],therapistGuidance:approvedGuidance});
     const validSourceIds=new Set([...evidenceMap.reviewedSessions.map(item=>item.id),...evidenceMap.currentAcceptedCareContext.map(item=>item.id),...(evidenceMap.therapistAuthoredContext.content?[evidenceMap.therapistAuthoredContext.id]:[])]);
     const clientMessages = await readMessageSources(supabase,user.id,clientId,req.body?.messageIds);
-    for (const source of clientMessages) validSourceIds.add(source.id);
+    const completedResources = await readCompletedResourceEvidence(supabase,user.id,clientId,req.body?.resourceAssignmentIds);
+    for (const source of [...clientMessages, ...completedResources]) validSourceIds.add(source.id);
     const generationId=randomUUID(),generatedAt=new Date().toISOString();
     const { data: verifiedSampleClient, error: sampleClientError } = await supabase.rpc('is_sample_client', {
       p_user_id: user.id,
@@ -177,7 +179,7 @@ export default async function handler(req, res) {
       selectedCaptures,
       sampleVerified: verifiedSampleClient === true
     });
-    if (sampleSummary && clientMessages.length) return res.status(422).json({success:false,error:{code:'SAMPLE_MESSAGES_UNAVAILABLE',message:'The fixed sample demonstration cannot incorporate additional correspondence.'}});
+    if (sampleSummary && (clientMessages.length || completedResources.length)) return res.status(422).json({success:false,error:{code:'SAMPLE_MESSAGES_UNAVAILABLE',message:'The fixed sample demonstration cannot incorporate additional client evidence.'}});
     if (sampleSummary) {
       if (refinementRequest.trim()) {
         return res.status(409).json({success:false,error:{code:'SAMPLE_REFINEMENT_UNAVAILABLE',message:'Sample Practice summaries are fixed demonstrations. Refine a draft from your own reviewed clinical evidence instead.'}});
@@ -210,7 +212,7 @@ export default async function handler(req, res) {
     }
     const request = {
       feature:AI_FEATURES.CLIENT_SESSION_SUMMARY, userId:user.id, promptVersion:CLIENT_SESSION_SUMMARY_PROMPT_VERSION,
-      messages:[{role:'system',content:(window === 'current' ? clientSessionSummarySystemPrompt(lens,summaryOptions) : clientAcrossSessionReviewSystemPrompt(lens,summaryOptions)).replace('Return JSON only with exactly two fields:','For a ready result, supply these clinical fields:')+'\n'+SUMMARY_OUTCOME_RULES},{role:'user',content:buildClientSessionSummaryInput({lens,window,therapistName,captures:selectedCaptures,careItems:careItems||[],therapistGuidance:approvedGuidance,refinementRequest,previousDraft,summaryOptions,originalGuidance:therapistGuidance,clientMessages})}],
+      messages:[{role:'system',content:(window === 'current' ? clientSessionSummarySystemPrompt(lens,summaryOptions) : clientAcrossSessionReviewSystemPrompt(lens,summaryOptions)).replace('Return JSON only with exactly two fields:','For a ready result, supply these clinical fields:')+'\n'+SUMMARY_OUTCOME_RULES+(completedResources.length?'\n'+resourceEvidenceInstruction:'')},{role:'user',content:buildClientSessionSummaryInput({lens,window,therapistName,captures:selectedCaptures,careItems:careItems||[],therapistGuidance:approvedGuidance,refinementRequest,previousDraft,summaryOptions,originalGuidance:therapistGuidance,clientMessages,completedResources})}],
       responseFormat:summaryOutcomeResponseFormat(validSourceIds), temperature:0.2, maxTokens:8000, timeout:60000
     };
     let { completion, model } = await runTextAI(request);
@@ -252,7 +254,7 @@ export default async function handler(req, res) {
     }
     if(structured.outcome==='generation_failed')return res.status(502).json({success:false,error:{code:'INVALID_AI_RESPONSE',message:'No usable summary was produced. Your previous draft is unchanged.'}});
     const body = renderClientSessionSummary(structured.sections, lens, window === 'current' ? 'session_summary' : 'across_session_review') + resourceAppendix(summaryOptions.resource,resourceVerification);
-    const sources=[...messageManifest(clientMessages),...selectedTranscriptRows.map(row=>({id:`transcript:${row.id}`,kind:'zoom_transcript',transcriptId:row.id,sessionId:String(row.session_ref),sourceVersion:row.source_version})),...evidenceMap.reviewedSessions.flatMap(item=>(item.sourceTypes||[]).filter(sourceType=>sourceType!=='zoom_transcript').map(sourceType=>({id:`${item.id}:${sourceType}`,kind:sourceType==='session_summary'?'session_summary':sourceType==='clinical_record'?'session_clinical_record':sourceType==='zoom_transcript'?'zoom_transcript':'session_capture',sessionId:item.sessionId,occurredAt:item.occurredAt,reviewedAt:item.reviewedAt,documentId:item.sourceDocumentId||undefined,status:item.sourceStatus||undefined}))),...evidenceMap.currentAcceptedCareContext.map(item=>({id:item.id,kind:'accepted_care',careKind:item.kind})),...(evidenceMap.therapistAuthoredContext.content?[{id:'therapist:guidance',kind:'therapist_guidance'}]:[])];
+    const sources=[...messageManifest(clientMessages),...resourceEvidenceManifest(completedResources),...selectedTranscriptRows.map(row=>({id:`transcript:${row.id}`,kind:'zoom_transcript',transcriptId:row.id,sessionId:String(row.session_ref),sourceVersion:row.source_version})),...evidenceMap.reviewedSessions.flatMap(item=>(item.sourceTypes||[]).filter(sourceType=>sourceType!=='zoom_transcript').map(sourceType=>({id:`${item.id}:${sourceType}`,kind:sourceType==='session_summary'?'session_summary':sourceType==='clinical_record'?'session_clinical_record':sourceType==='zoom_transcript'?'zoom_transcript':'session_capture',sessionId:item.sessionId,occurredAt:item.occurredAt,reviewedAt:item.reviewedAt,documentId:item.sourceDocumentId||undefined,status:item.sourceStatus||undefined}))),...evidenceMap.currentAcceptedCareContext.map(item=>({id:item.id,kind:'accepted_care',careKind:item.kind})),...(evidenceMap.therapistAuthoredContext.content?[{id:'therapist:guidance',kind:'therapist_guidance'}]:[])];
     return res.status(200).json({ success:true, data:{ outcome:'ready',generationId,generatedAt,draft:{body,sections:structured.sections},claims:structured.claims,sources,lens,window,sessionCount:selectedCaptures.length,promptVersion:CLIENT_SESSION_SUMMARY_PROMPT_VERSION,summaryOptions,resourceSelection:summaryOptions.resource?{...summaryOptions.resource,verification:resourceVerification}:null,qualityReview,model,usage:{inputTokens:Number(completion.usage?.prompt_tokens||0),outputTokens:Number(completion.usage?.completion_tokens||0),totalTokens:Number(completion.usage?.total_tokens||0)} } });
   } catch (error) {
     if(['INVALID_MESSAGES','INVALID_SUMMARY_OPTIONS','RESOURCE_NOT_VERIFIED','SUMMARY_ADDITION_NOT_VERIFIED'].includes(error.code))return res.status(error.status||422).json({success:false,error:{code:error.code,message:error.message}});

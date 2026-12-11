@@ -19,14 +19,15 @@ function baseUrl(req) {
   return `${protocol}://${host}`
 }
 
-async function resendEmail(payload) {
+async function resendEmail(payload, idempotencyKey) {
   const apiKey = clean(process.env.RESEND_API_KEY, 500)
   if (!apiKey) throw new Error('Email delivery is not configured.')
   const response = await fetch(`${RESEND_API}/emails`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey
     },
     body: JSON.stringify(payload)
   })
@@ -39,6 +40,7 @@ async function resendEmail(payload) {
 }
 
 export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   try {
@@ -50,6 +52,7 @@ export default async function handler(req, res) {
     const { data: client, error: clientError } = await supabase.from('clients')
       .select('id,display_name,email')
       .eq('id', clientId)
+      .eq('archived', false)
       .eq('user_id', user.id)
       .maybeSingle()
     if (clientError) throw clientError
@@ -57,24 +60,28 @@ export default async function handler(req, res) {
     const email = clean(client.email, 320).toLowerCase()
     if (!email) return res.status(400).json({ error: 'This client does not have an email address.' })
 
+    if (req.body?.expectedEmail && clean(req.body.expectedEmail, 320).toLowerCase() !== email) {
+      return res.status(409).json({ error: 'The client email has changed. Check the client record before sending.' })
+    }
+
     const verified = []
     for (const item of items) {
       const assignmentId = clean(item?.assignmentId, 80)
       const token = clean(item?.token, 500)
       if (!assignmentId || token.length < 32) return res.status(400).json({ error: 'A secure resource link is incomplete.' })
       const { data: assignment, error } = await supabase.from('client_request_items')
-        .select('id,client_request_id,client_id,sent_snapshot,client_access_expires_at')
+        .select('id,client_request_id,client_access_expires_at')
         .eq('id', assignmentId)
         .eq('client_id', clientId)
         .eq('user_id', user.id)
         .eq('client_access_token_hash', tokenHash(token))
+        .in('status', ['sent', 'opened', 'in_progress'])
         .maybeSingle()
       if (error) throw error
-      if (!assignment) return res.status(403).json({ error: 'A resource link could not be verified.' })
+      if (!assignment || (assignment.client_access_expires_at && new Date(assignment.client_access_expires_at) < new Date())) return res.status(403).json({ error: 'A resource link could not be verified.' })
       verified.push({
         assignmentId,
         requestId: assignment.client_request_id,
-        title: assignment.sent_snapshot?.title || 'Practice resource',
         token
       })
     }
@@ -86,12 +93,12 @@ export default async function handler(req, res) {
     const therapist = clean(profile?.full_name || user.user_metadata?.full_name || 'Your therapist', 120)
     const practice = clean(profile?.practice_name || 'Helios', 120)
     const origin = baseUrl(req)
-    const links = verified.map(item => ({
-      title: item.title,
+    const links = verified.map((item, index) => ({
+      title: verified.length === 1 ? 'Open secure resource' : `Open secure resource ${index + 1}`,
       url: `${origin}/complete?token=${encodeURIComponent(item.token)}`
     }))
 
-    const linkHtml = links.map(item => `<p style="margin:0 0 14px"><strong>${escapeHtml(item.title)}</strong><br><a href="${escapeHtml(item.url)}" style="color:#31584f">${escapeHtml(item.url)}</a></p>`).join('')
+    const linkHtml = links.map(item => `<p style="margin:0 0 14px"><a href="${escapeHtml(item.url)}" style="color:#31584f">${escapeHtml(item.title)}</a></p>`).join('')
     const linkText = links.map(item => `${item.title}: ${item.url}`).join('\n\n')
     const from = clean(process.env.RESEND_FROM_EMAIL || DEFAULT_FROM, 320)
 
@@ -101,7 +108,7 @@ export default async function handler(req, res) {
       subject: `${therapist} has sent you ${links.length === 1 ? 'a secure practice resource' : 'secure practice resources'}`,
       html: `<div style="font-family:Arial,sans-serif;color:#284548;line-height:1.6;max-width:620px;margin:auto"><p>Hello,</p><p>${escapeHtml(therapist)} has sent you ${links.length === 1 ? 'a resource' : 'some resources'} to complete or review securely through ${escapeHtml(practice)}.</p>${linkHtml}<p>Each link is private to this request and expires automatically. If you were not expecting this email, contact your therapist directly.</p></div>`,
       text: `Hello,\n\n${therapist} has sent you ${links.length === 1 ? 'a resource' : 'some resources'} to complete or review securely through ${practice}.\n\n${linkText}\n\nEach link is private to this request and expires automatically. If you were not expecting this email, contact your therapist directly.`
-    })
+    }, tokenHash(JSON.stringify([email, verified.map(item => item.token).sort()])))
 
     const requestIds = [...new Set(verified.map(item => item.requestId).filter(Boolean))]
     if (requestIds.length) {

@@ -7,6 +7,16 @@ const MODES = new Set(['complete_in_helio', 'upload', 'complete_or_upload', 'rea
 const AUDIENCES = new Set(['client', 'therapist', 'both'])
 const clean = (value, maximum = 160) => String(value || '').trim().slice(0, maximum)
 
+function presentResource(item) {
+  return {
+    key: `resource:${item.id}`, id: item.id, type: item.resource_kind === 'outcome_measure' ? 'outcome_measure' : 'resource',
+    title: item.title, subtitle: item.description || null, category: item.category || item.resource_kind,
+    completionMode: item.version.completion_mode, audience: item.audience,
+    canSendToClient: item.audience !== 'therapist' && (item.version.completion_mode !== 'complete_in_helio' || Boolean(item.version.form_definition?.items?.length)),
+    version: item.version, resource_kind: item.resource_kind
+  }
+}
+
 export default async function handler(req, res) {
   try {
     const { supabase, user } = await requireAuthenticatedUser(req)
@@ -27,12 +37,7 @@ export default async function handler(req, res) {
       })).filter(item => item.version)
       // This is a catalogue result, not a raw persistence model. Never offer
       // therapist-only material to the client-send composer.
-      return res.status(200).json({ resources: resources.filter(item => item.audience !== 'therapist').map(item => ({
-        key: `resource:${item.id}`, id: item.id, type: item.resource_kind === 'outcome_measure' ? 'outcome_measure' : 'resource',
-        title: item.title, subtitle: item.description || null, category: item.category || item.resource_kind,
-        completionMode: item.version.completion_mode, audience: item.audience, canSendToClient: (item.audience === 'client' || item.audience === 'both') && (item.version.completion_mode !== 'complete_in_helio' || Array.isArray(item.version.form_definition?.items) && item.version.form_definition.items.length > 0),
-        version: item.version, resource_kind: item.resource_kind
-      })) })
+      return res.status(200).json({ resources: resources.filter(item => item.audience !== 'therapist').map(presentResource) })
     }
     if (req.method === 'PATCH') {
       const resourceId = clean(req.body?.resourceId, 80)
@@ -88,6 +93,23 @@ export default async function handler(req, res) {
       formDefinition: phq9Definition(),
       scoringDefinition: { calculation: 'sum', calculationVersion: 'phq-9-v1' }
     } : resourceTemplates[req.body?.template]
+
+    if (builtInTemplate && req.body?.reuseTemplate === true) {
+      const { data: matches, error } = await supabase.from('resource_library_items')
+        .select('id,title,resource_kind,category,audience,description,resource_versions(id,version_number,completion_mode,form_definition)')
+        .eq('user_id', user.id).eq('archived', false).eq('title', builtInTemplate.title)
+        .eq('resource_kind', builtInTemplate.resourceKind).eq('audience', builtInTemplate.audience)
+        .order('updated_at', { ascending: false })
+      if (error) throw error
+      const definition = builtInTemplate.formDefinition
+      for (const item of matches || []) {
+        const version = (item.resource_versions || []).sort((a, b) => b.version_number - a.version_number)[0]
+        if (version?.completion_mode === builtInTemplate.completionMode && version.form_definition?.template === definition.template
+          && version.form_definition?.schema === definition.schema && version.form_definition?.items?.length === definition.items.length) {
+          return res.status(200).json({ resource: presentResource({ ...item, version }) })
+        }
+      }
+    }
 
     const title = builtInTemplate?.title || clean(req.body?.title)
     const kind = builtInTemplate?.resourceKind || clean(req.body?.resourceKind, 40)
