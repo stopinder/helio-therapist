@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-6xl space-y-8 p-4 pb-20 md:p-10">
+  <div class="mx-auto max-w-6xl space-y-8 px-4 pt-4 pb-24 md:px-10 md:pt-10 md:pb-28">
     <header class="max-w-4xl space-y-4">
       <p class="type-eyebrow text-action-link">Professional development</p>
       <h1 class="text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">Growth</h1>
