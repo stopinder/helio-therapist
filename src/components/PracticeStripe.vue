@@ -63,6 +63,7 @@ onMounted(() => {
       </p>
       <p role="status">{{ message }}</p>
     </div>
+    <RouterLink v-if="status.direct" class="text-action-link" to="/payments?live=1">View live payments</RouterLink>
     <RouterLink
       v-if="status.preview && !status.connected"
       class="text-action-link"

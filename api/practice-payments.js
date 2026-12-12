@@ -64,7 +64,11 @@ async function list(token, resource, filters = {}) {
       'https://api.stripe.com/v1/' + resource + '?' + params,
       { headers: { Authorization: 'Bearer ' + token } },
     )
-    if (!response.ok) throw Error()
+    if (!response.ok) {
+      const error = Error()
+      if ([401,403].includes(response.status)) error.denied = resource
+      throw error
+    }
     const result = await response.json()
     items.push(...result.data)
     if (!result.has_more) return items
@@ -151,19 +155,26 @@ export default async function handler(req, res) {
       INTEGRATION_ENCRYPTION_KEY: secret,
       VERCEL_ENV,
     } = process.env
-    const ready = Boolean(install && redirect && key && secret)
+    const direct = eligible && VERCEL_ENV === 'preview' &&
+      process.env.VERCEL_GIT_COMMIT_REF === 'feature/stripe-payments-preview'
+    const snapshot = action === 'snapshot'
+    if (snapshot && !direct) return fail(403, 'Live preview unavailable.')
+    if (snapshot && (typeof req.body.restricted !== 'string' ||
+      !/^rk_live_[a-zA-Z0-9_]{16,256}$/.test(req.body.restricted)))
+      return fail(400, 'Only a restricted live key beginning rk_live_ is accepted.')
+    const ready = !snapshot && Boolean(install && redirect && key && secret)
     const row = ready
       ? await read(owned(table().select('*')).maybeSingle())
       : null
     if (action === 'status')
       return send({
-        eligible,
+        eligible, direct,
         ready,
         preview: VERCEL_ENV === 'preview',
         connected: eligible && !!row?.credentials,
         installed: !!row?.credentials,
       })
-    if (!eligible || !ready)
+    if (!snapshot && (!eligible || !ready))
       return fail(403, 'Stripe is unavailable for this account.')
     if (action === 'start' && !row?.credentials) {
       const url = new URL(install)
@@ -198,7 +209,7 @@ export default async function handler(req, res) {
       )
       return send({ connected: true })
     }
-    if (!row?.credentials) return fail(409, 'Reconnect Stripe in Settings.')
+    if (!snapshot && !row?.credentials) return fail(409, 'Reconnect Stripe in Settings.')
     const links = () => db.from('practice_payment_links')
     if (action === 'link' || action === 'unlink') {
       if (!/^cus_[a-zA-Z0-9]+$/.test(customer)) throw Error()
@@ -225,16 +236,16 @@ export default async function handler(req, res) {
       }
       return send({ ok: true })
     }
-    if (action !== 'report') return fail(400, 'Unknown action')
-    const token = await access(row, update)
+    if (!snapshot && action !== 'report') return fail(400, 'Unknown action')
+    const token = snapshot ? req.body.restricted : await access(row, update)
     const [charges, invoices, payouts, ledger, clients, matches] =
       await Promise.all([
         list(token, 'charges'),
         list(token, 'invoices', { status: 'open' }),
         list(token, 'payouts'),
         list(token, 'balance_transactions'),
-        read(owned(db.from('clients').select('id,display_name,email'))),
-        read(owned(links().select('customer,client_id,fee,currency'))),
+        snapshot ? [] : read(owned(db.from('clients').select('id,display_name,email'))),
+        snapshot ? [] : read(owned(links().select('customer,client_id,fee,currency'))),
       ])
     const rows = paymentRows(charges, invoices, payouts)
     const fees = ledger
@@ -246,6 +257,7 @@ export default async function handler(req, res) {
       .map((t) => ({ date: t.created, currency: t.currency, amount: t.fee }))
     return send({ rows, fees, clients, matches })
   } catch (error) {
+    if (error.denied) return fail(403, 'Stripe declined access to ' + error.denied + '. Check the restricted key and its read permissions.')
     return fail(
       error.status === 401 ? 401 : 502,
       'Unable to load Stripe. Check the connection and permissions or retry shortly.',

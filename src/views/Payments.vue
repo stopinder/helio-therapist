@@ -4,6 +4,22 @@ import { useRoute } from 'vue-router'
 import { payments } from '../lib/payments.js'
 const route = useRoute()
 const sample = route.query.sample === '1'
+const direct = !sample && route.query.live === '1'
+const available = ref(false)
+const input = ref(null)
+async function retrieve() {
+  const restricted = input.value.value.trim()
+  input.value.value = ''
+  busy.value = true
+  error.value = ''
+  try {
+    report.value = await payments('snapshot', { restricted })
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
 const today = new Date().toISOString().slice(0, 10)
 const client = ref(route.query.client || ''),
   from = ref(client.value ? '' : today.slice(0, 8) + '01'),
@@ -49,7 +65,10 @@ async function load() {
   busy.value = true
   error.value = ''
   try {
-    if (sample) {
+    if (direct) {
+      available.value = !!(await payments('status')).direct
+      if (!available.value) throw Error('Live access requires a Professional or legacy account on the Stripe preview.')
+    } else if (sample) {
       if (!(await payments('status')).preview)
         throw Error('Sample unavailable.')
       report.value = example()
@@ -63,7 +82,7 @@ async function load() {
 }
 onMounted(() => {
   load()
-  if (!sample)
+  if (!sample && !direct)
     timer = setInterval(() => {
       if (!document.hidden && !editing.value) load()
     }, 120000)
@@ -209,13 +228,24 @@ function download() {
     <p v-if="sample" class="rounded-panel bg-teal-50 p-4 text-teal-900">
       Sample data only · No Stripe account connected to this view.
     </p>
+    <section v-if="direct && available" class="rounded-panel border border-border-muted bg-surface-elevated p-5 space-y-3">
+      <h2 class="text-h3 font-semibold">Live Stripe payments · One-time view</h2>
+      <template v-if="!report">
+        <p>Use a restricted key with read access only. Helios sends it to the preview server to retrieve your Stripe account’s payments, invoices, fees and payouts. Helios does not save the key or link these results to clients.</p>
+        <form autocomplete="off" class="flex flex-wrap gap-3 items-end" @submit.prevent="retrieve">
+          <label>Restricted live key<input ref="input" type="password" autocomplete="off" data-1p-ignore data-lpignore="true" class="ph-no-capture" placeholder="rk_live_…" required pattern="rk_live_[a-zA-Z0-9_]{16,256}" :disabled="busy" /></label>
+          <button :disabled="busy">View payments</button>
+        </form>
+      </template>
+      <button v-else @click="report=null; search=''">Clear payments</button>
+    </section>
     <p v-if="error" role="alert">
-      {{ error }} <button @click="load">Retry</button>
+      {{ error }} <button v-if="!available" @click="load">Retry</button>
     </p>
     <p v-if="busy && !report">Loading payments…</p>
     <template v-if="report">
       <div class="flex flex-wrap gap-3 items-end">
-        <label
+        <label v-if="!direct"
           >Client<select v-model="client">
             <option value="">All payments</option>
             <option v-for="c in report.clients" :key="c.id" :value="c.id">
@@ -240,7 +270,7 @@ function download() {
             placeholder="Name or status"
         /></label>
         <button :disabled="!rows.length" @click="download">Export CSV</button>
-        <button v-if="!sample" :disabled="busy" @click="load">Refresh</button>
+        <button v-if="!sample && !direct" :disabled="busy" @click="load">Refresh</button>
       </div>
       <p v-if="client && last">
         Last payment · {{ day(last) }} · {{ money(last.amount, last.currency) }}
@@ -276,7 +306,7 @@ function download() {
             editing.email || editing.customer
           }}) to this client? Check any suggested match.
         </p>
-        <label
+        <label v-if="!direct"
           >Client<select required v-model="choice">
             <option value="">Choose client</option>
             <option v-for="c in report.clients" :key="c.id" :value="c.id">
@@ -343,7 +373,7 @@ function download() {
               </td>
               <td>{{ money(r.amount, r.currency) }}</td>
               <td>
-                <button v-if="r.customer && !sample" @click="edit(r)">
+                <button v-if="r.customer && !sample && !direct" @click="edit(r)">
                   {{ link(r) ? 'Edit link' : 'Link client' }}
                 </button>
               </td>
