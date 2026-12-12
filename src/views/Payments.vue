@@ -1,0 +1,395 @@
+<script setup>
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { payments } from '../lib/payments.js'
+const route = useRoute()
+const sample = route.query.sample === '1'
+const today = new Date().toISOString().slice(0, 10)
+const client = ref(route.query.client || ''),
+  from = ref(client.value ? '' : today.slice(0, 8) + '01'),
+  to = ref(today),
+  search = ref('')
+const report = ref(null),
+  error = ref(''),
+  busy = ref(false),
+  editing = ref(null),
+  choice = ref(''),
+  fee = ref(null)
+function example() {
+  const date = Math.floor(Date.now() / 1000)
+  const rows = ['paid', 'outstanding', 'paid', 'failed', 'payout pending'].map(
+    (status, i) => ({
+      id: 'sample' + i,
+      date: date - i * 60,
+      customer: i === 4 ? null : 'cus_' + i,
+      name: [
+        'Alex Morgan',
+        'Sarah Jones',
+        'Daniel Reed',
+        'James Smith',
+        'Bank payout',
+      ][i],
+      currency: 'gbp',
+      amount: [7500, 7500, 6500, 8000, 13700][i],
+      status,
+    }),
+  )
+  return {
+    rows,
+    fees: [{ date, currency: 'gbp', amount: 300 }],
+    clients: [{ id: 'sample', display_name: 'Alex Morgan' }],
+    matches: [
+      { customer: 'cus_0', client_id: 'sample', fee: 75, currency: 'gbp' },
+    ],
+  }
+}
+let timer
+async function load() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    if (sample) {
+      if (!(await payments('status')).preview)
+        throw Error('Sample unavailable.')
+      report.value = example()
+    } else report.value = await payments('report')
+  } catch (e) {
+    report.value = null
+    error.value = e.message
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(() => {
+  load()
+  if (!sample)
+    timer = setInterval(() => {
+      if (!document.hidden && !editing.value) load()
+    }, 120000)
+})
+onUnmounted(() => clearInterval(timer))
+const day = (r) => new Date(r.date * 1000).toISOString().slice(0, 10)
+const inRange = (r) =>
+  (!from.value || day(r) >= from.value) && (!to.value || day(r) <= to.value)
+const link = (r) => report.value.matches.find((m) => m.customer === r.customer)
+const label = (r) =>
+  report.value.clients.find((c) => c.id === link(r)?.client_id)?.display_name ||
+  r.name ||
+  r.email ||
+  r.customer ||
+  r.id
+const scoped = computed(() =>
+  report.value.rows.filter(
+    (r) => !client.value || link(r)?.client_id === client.value,
+  ),
+)
+const rows = computed(() =>
+  scoped.value.filter(
+    (r) =>
+      inRange(r) &&
+      [label(r), r.status, r.email, r.id]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.value.trim().toLowerCase()),
+  ),
+)
+const paid = (r) => ['paid', 'part refunded'].includes(r.status)
+const last = computed(() => scoped.value.find(paid))
+const totals = computed(() => {
+  const result = {}
+  function group(c) {
+    return (result[c] ??= {
+      Received: 0,
+      Outstanding: 0,
+      ...(!client.value
+        ? { 'Processing fees': 0, 'After fees': 0, 'Payouts pending': 0 }
+        : {}),
+    })
+  }
+  for (const r of rows.value) {
+    const g = group(r.currency)
+    if (paid(r)) g.Received += r.amount
+    if (r.status === 'outstanding') g.Outstanding += r.amount
+    if (r.status === 'payout pending' || r.status === 'payout in_transit')
+      g['Payouts pending'] += r.amount
+  }
+  if (!client.value && !search.value.trim()) {
+    for (const f of report.value.fees.filter(inRange))
+      group(f.currency)['Processing fees'] += f.amount
+    for (const g of Object.values(result))
+      g['After fees'] = g.Received - g['Processing fees']
+  } else
+    for (const g of Object.values(result)) {
+      delete g['Processing fees']
+      delete g['After fees']
+    }
+  return result
+})
+function money(amount, currency, major = false) {
+  const fmt = new Intl.NumberFormat('en-GB', { style: 'currency', currency })
+  const digits = ['isk', 'ugx', 'bhd', 'jod', 'kwd', 'omr', 'tnd'].includes(
+    currency,
+  )
+    ? currency === 'isk' || currency === 'ugx'
+      ? 2
+      : 3
+    : fmt.resolvedOptions().maximumFractionDigits
+  return fmt.format(major ? amount : amount / 10 ** digits)
+}
+function edit(r) {
+  const possible = report.value.clients.filter(
+    (c) => r.email && c.email?.toLowerCase() === r.email.toLowerCase(),
+  )
+  editing.value = r
+  choice.value =
+    link(r)?.client_id || (possible.length === 1 ? possible[0].id : '')
+  fee.value = link(r)?.fee ?? null
+}
+async function save(action) {
+  const r = editing.value
+  busy.value = true
+  try {
+    await payments(action, {
+      customer: r.customer,
+      clientId: choice.value,
+      fee: fee.value === '' ? null : fee.value,
+      currency: r.currency,
+    })
+    editing.value = null
+  } catch {
+    error.value = 'Unable to save this link.'
+    return
+  } finally {
+    busy.value = false
+  }
+  await load()
+}
+function download() {
+  const csv = [
+    ['Date (UTC)', 'Name', 'Status', 'Amount', 'Currency'],
+    ...rows.value.map((r) => [
+      day(r),
+      label(r),
+      r.status,
+      money(r.amount, r.currency),
+      r.currency,
+    ]),
+  ]
+    .map((line) =>
+      line
+        .map(
+          (v) =>
+            '"' +
+            String(v)
+              .replace(/^([\s]*[=+@-])/, "'$1")
+              .replaceAll('"', '""') +
+            '"',
+        )
+        .join(','),
+    )
+    .join('\r\n')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(
+    new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+  )
+  a.download = sample ? 'sample-payments.csv' : 'payments.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+</script>
+<template>
+  <main class="mx-auto max-w-6xl px-5 py-8 text-ink space-y-6">
+    <header class="flex justify-between items-center">
+      <h1 class="text-h1 font-semibold">Payments</h1>
+      <RouterLink class="text-action-link" to="/settings"
+        >Connection settings</RouterLink
+      >
+    </header>
+    <p v-if="sample" class="rounded-panel bg-teal-50 p-4 text-teal-900">
+      Sample data only · No Stripe account connected to this view.
+    </p>
+    <p v-if="error" role="alert">
+      {{ error }} <button @click="load">Retry</button>
+    </p>
+    <p v-if="busy && !report">Loading payments…</p>
+    <template v-if="report">
+      <div class="flex flex-wrap gap-3 items-end">
+        <label
+          >Client<select v-model="client">
+            <option value="">All payments</option>
+            <option v-for="c in report.clients" :key="c.id" :value="c.id">
+              {{ c.display_name }}
+            </option>
+          </select></label
+        >
+        <label>From<input type="date" v-model="from" :max="to" /></label
+        ><label>To<input type="date" v-model="to" :min="from" /></label>
+        <button
+          @click="
+            from = '';
+            to = ''
+          "
+        >
+          All dates
+        </button>
+        <label
+          >Search<input
+            v-model="search"
+            type="search"
+            placeholder="Name or status"
+        /></label>
+        <button :disabled="!rows.length" @click="download">Export CSV</button>
+        <button v-if="!sample" :disabled="busy" @click="load">Refresh</button>
+      </div>
+      <p v-if="client && last">
+        Last payment · {{ day(last) }} · {{ money(last.amount, last.currency) }}
+      </p>
+      <div
+        v-for="(group, currency) in totals"
+        :key="currency"
+        class="grid grid-cols-2 md:flex gap-3"
+      >
+        <div
+          v-for="(amount, title) in group"
+          :key="title"
+          class="flex-1 rounded-panel bg-surface-elevated border border-border-muted p-4"
+        >
+          <div class="text-ink-muted">{{ title }}</div>
+          <strong class="text-xl tabular-nums">{{
+            money(amount, currency)
+          }}</strong>
+        </div>
+      </div>
+      <p class="text-caption text-ink-muted">
+        Dates use UTC and each item's creation date. Received reflects refunds.
+        Fees use settlement currency and posting date. After fees is an estimate
+        when currencies or dates differ.
+      </p>
+      <form
+        v-if="editing"
+        @submit.prevent="save('link')"
+        class="rounded-panel border p-4 space-y-3"
+      >
+        <p>
+          Link all payments for {{ editing.name || editing.customer }} ({{
+            editing.email || editing.customer
+          }}) to this client? Check any suggested match.
+        </p>
+        <label
+          >Client<select required v-model="choice">
+            <option value="">Choose client</option>
+            <option v-for="c in report.clients" :key="c.id" :value="c.id">
+              {{ c.display_name }} · {{ c.email }}
+            </option>
+          </select></label
+        >
+        <label
+          >Session fee ({{ editing.currency.toUpperCase() }})<input
+            type="number"
+            step=".01"
+            min="0"
+            v-model.number="fee"
+        /></label>
+        <button :disabled="busy">Confirm link</button>
+        <button
+          type="button"
+          v-if="link(editing)"
+          :disabled="busy"
+          @click="save('unlink')"
+        >
+          Unlink
+        </button>
+        <button type="button" @click="editing = null">Cancel</button>
+      </form>
+      <div
+        class="overflow-x-auto rounded-panel border border-border-muted bg-surface-elevated"
+      >
+        <table class="w-full text-left">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Client or payer</th>
+              <th>Status</th>
+              <th>Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="r in rows"
+              :key="r.id"
+              class="border-t border-border-muted"
+            >
+              <td>{{ day(r) }}</td>
+              <td>
+                {{ label(r)
+                }}<small class="block" v-if="link(r)?.fee != null"
+                  >Session fee
+                  {{ money(link(r).fee, link(r).currency, true) }}</small
+                >
+              </td>
+              <td
+                class="capitalize"
+                :class="
+                  paid(r)
+                    ? 'text-state-success'
+                    : r.status === 'failed'
+                      ? 'text-state-danger'
+                      : ''
+                "
+              >
+                {{ r.status }}
+              </td>
+              <td>{{ money(r.amount, r.currency) }}</td>
+              <td>
+                <button v-if="r.customer && !sample" @click="edit(r)">
+                  {{ link(r) ? 'Edit link' : 'Link client' }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="p-5" v-if="!rows.length">
+          No matching payments.
+          {{ client ? 'Select All payments to link a Stripe customer.' : '' }}
+        </p>
+      </div>
+    </template>
+  </main>
+</template>
+<style scoped>
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+input,
+select,
+button {
+  padding: 9px 12px;
+  background: white;
+  border: 1px solid #d6e2df;
+  border-radius: 9px;
+  max-width: 100%;
+}
+button {
+  color: #10665d;
+  font-weight: 500;
+}
+button:hover {
+  background: #effaf8;
+}
+button:disabled {
+  opacity: 0.5;
+}
+td,
+th {
+  padding: 14px;
+  white-space: nowrap;
+}
+th {
+  font-size: 14px;
+  color: #516964;
+}
+</style>

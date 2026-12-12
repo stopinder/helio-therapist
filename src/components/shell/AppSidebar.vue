@@ -98,7 +98,11 @@ const props = defineProps({
 const emit = defineEmits(['close', 'sign-out'])
 const route = useRoute()
 
-const navGroups = [
+import {computed} from 'vue'
+import {CreditCard} from '@lucide/vue'
+import {useStripeStatus} from '../../lib/payments.js'
+const stripe=useStripeStatus()
+const navGroups = computed(()=>[
   {
     label: 'Workspace',
     items: [
@@ -106,6 +110,7 @@ const navGroups = [
       { name: 'Clients', path: '/clients', icon: Users, iconTone: 'icon-surface-accent' },
       { name: 'Calendar', path: '/calendar', icon: CalendarDays, iconTone: 'icon-surface-reflection' },
       { name: 'Documents', path: '/documents', icon: FileText, iconTone: 'icon-surface-reflection' },
+      ...(stripe.value.connected ? [{name:'Payments',path:'/payments',icon:CreditCard,iconTone:'icon-surface-accent'}] : []),
       { name: 'Transcript Inbox', path: '/transcripts', icon: Inbox, iconTone: 'icon-surface-reflection' }
     ]
   },
@@ -115,7 +120,7 @@ const navGroups = [
       { name: 'Reflect', path: '/supervision', icon: GraduationCap, iconTone: 'icon-surface-reflection' }
     ]
   }
-]
+])
 
 function isNavActive(path) {
   return route.path === path || route.path.startsWith(`${path}/`)
