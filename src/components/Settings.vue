@@ -15,6 +15,7 @@
           <button v-if="zoomStatus !== 'Connected'" @click="connectZoom" :disabled="isConnectingZoom" class="min-h-touch px-4 py-2 text-body-sm font-medium text-action-link">{{ isConnectingZoom ? 'Connecting...' : 'Connect' }}</button>
           <button v-else @click="disconnectZoom" class="min-h-touch px-3 py-2 text-body-sm text-state-danger">Disconnect</button>
         </div>
+        <PracticeStripe />
       </div>
       <p class="mt-3 px-1 text-caption text-ink-subtle">Connect services once so Helios can use supported calendar, appointment and transcript workflows. Video links are chosen when scheduling or working with an appointment rather than stored as a separate default setting.</p>
     </section>
@@ -88,6 +89,7 @@
 </template>
 
 <script setup>
+import PracticeStripe from './PracticeStripe.vue'
 import { computed, onMounted, ref } from 'vue'
 import { CalendarDays, Image as ImageIcon, Video } from '@lucide/vue'
 import { authenticatedFetch } from '../lib/api.js'

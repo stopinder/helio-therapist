@@ -60,6 +60,7 @@ const routes = [
     ]
   },
   { path: '/help/:articleId?', name: 'HelpCentre', component: () => import('../views/HelpCentre.vue'), meta: { title: 'Help — Helios' } },
+  { path: '/payments', name: 'Payments', component: () => import('../views/Payments.vue'), meta: { title: 'Payments — Helios' } },
   { path: '/settings', name: 'Settings', component: Settings, meta: { title: 'Settings — Helios' } },
   { path: '/founder-offer', name: 'FounderOffer', component: FounderOffer, meta: { title: 'Founder offer — Helios' } }
 ]

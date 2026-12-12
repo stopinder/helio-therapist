@@ -167,6 +167,7 @@
                 </button>
                 <div v-if="measuresOpen" class="border-t border-border-muted px-inline-lg py-stack-lg"><ClientMeasuresPanel :client="client" /></div>
               </section>
+              <RouterLink v-if="stripeStatus.connected" class="block rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-md font-semibold text-action-link" :to="{path:'/payments',query:{client:client.id}}">Payments →</RouterLink>
 
               <section class="rounded-panel border border-border-muted bg-surface-elevated">
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="resourcesOpen" @click="resourcesOpen=!resourcesOpen">
@@ -210,6 +211,8 @@
 </template>
 
 <script setup>
+import {useStripeStatus} from '../lib/payments.js'
+const stripeStatus=useStripeStatus()
 import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getClient, getCurrentTherapistLabel, getTimelineEvents } from '../lib/clients.js'

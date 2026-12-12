@@ -164,6 +164,7 @@ const pageTitles = {
   '/clients': 'Clients',
   '/transcripts': 'Transcript inbox',
   '/documents': 'Practice documents',
+  '/payments': 'Payments',
   '/supervision': 'Reflect',
   '/help': 'Help',
   '/settings': 'Settings'
