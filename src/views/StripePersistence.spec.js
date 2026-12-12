@@ -68,3 +68,32 @@ it('checks read access, encrypts per user, remembers summary preference and disc
     vi.unstubAllGlobals()
   }
 })
+
+it('binds production ciphertext to one therapist and removes it on disconnect', async () => {
+  const { practiceStore } = await import('../../api/_lib/practice-stripe-store.js')
+  vi.stubEnv('PRACTICE_STRIPE_MASTER', Buffer.alloc(32, 4).toString('base64'))
+  let row
+  const db = {
+    from(name) { expect(name).toBe('practice_stripe'); return this },
+    select() { return this },
+    eq() { return this },
+    insert(data) { row = data; return this },
+    update(data) { Object.assign(row, data); return this },
+    delete() { row = null; return this },
+    single() { return { data: row } },
+    maybeSingle() { return { data: row } },
+  }
+  try {
+    const store = practiceStore(db, 'a')
+    const restricted = 'rk_live_' + 'x'.repeat(30)
+    await store.save({ restricted, today: false })
+    expect(row.user_id).toBe('a')
+    expect(row.credentials).not.toContain(restricted)
+    expect(await store.load()).toEqual({ restricted, today: false })
+    await expect(practiceStore(db, 'b').load()).rejects.toThrow()
+    await store.save({ restricted, today: true })
+    expect((await store.load()).today).toBe(true)
+    await store.remove()
+    expect(await store.load()).toBeNull()
+  } finally { vi.unstubAllEnvs() }
+})

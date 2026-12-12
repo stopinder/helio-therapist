@@ -1,3 +1,4 @@
+import { practiceStore } from './_lib/practice-stripe-store.js'
 import { previewStore } from './_lib/stripe-preview.js'
 import { randomUUID } from 'node:crypto'
 import { requireAuthenticatedUser } from './_lib/supabase.js'
@@ -138,7 +139,9 @@ export default async function handler(req, res) {
     const branch =
       process.env.VERCEL_ENV === 'preview' &&
       process.env.VERCEL_GIT_COMMIT_REF === 'feature/stripe-payments-preview'
-    const store = branch && action !== 'snapshot' ? previewStore(user.id) : null
+    const production = process.env.VERCEL_ENV === 'production'
+    const store = production ? practiceStore(db, user.id)
+      : branch && action !== 'snapshot' ? previewStore(user.id) : null
     if (action === 'disconnect') {
       if (store) {
         await store.remove()
@@ -165,12 +168,12 @@ export default async function handler(req, res) {
       INTEGRATION_ENCRYPTION_KEY: secret,
       VERCEL_ENV,
     } = process.env
-    const direct = eligible && branch
+    const direct = eligible && (branch || (production && !!store))
     const snapshot = action === 'snapshot'
     const connecting = action === 'remember'
     if (connecting && (!store || !direct))
       return fail(403, 'Connection unavailable.')
-    if (snapshot && !direct) return fail(403, 'Live preview unavailable.')
+    if (snapshot && (!branch || !direct)) return fail(403, 'Live preview unavailable.')
     if (
       (snapshot || connecting) &&
       (typeof req.body.restricted !== 'string' ||
@@ -279,11 +282,11 @@ export default async function handler(req, res) {
       return fail(409, 'Reconnect Stripe in Settings.')
     const links = () => db.from('practice_payment_links')
     if (action === 'link' || action === 'unlink') {
-      if (!/^cus_[a-zA-Z0-9]+$/.test(customer)) throw Error()
-      if (saved)
+      if (typeof customer !== 'string' || !/^cus_[a-zA-Z0-9]+$/.test(customer)) throw Error()
+      if (saved?.matches)
         saved.matches = saved.matches.filter((m) => m.customer !== customer)
       if (action === 'unlink') {
-        if (!saved) await read(owned(links().delete()).eq('customer', customer))
+        if (!saved?.matches) await read(owned(links().delete()).eq('customer', customer))
       } else {
         await read(
           owned(db.from('clients').select('id')).eq('id', clientId).single(),
@@ -293,7 +296,7 @@ export default async function handler(req, res) {
           (fee != null && (!Number.isFinite(fee) || fee < 0))
         )
           throw Error()
-        if (saved)
+        if (saved?.matches)
           saved.matches.push({ customer, client_id: clientId, fee, currency })
         else
           await read(
@@ -306,7 +309,7 @@ export default async function handler(req, res) {
             }),
           )
       }
-      if (saved) await store.save(saved)
+      if (saved?.matches) await store.save(saved)
       return send({ ok: true })
     }
     if (!snapshot && action !== 'report') return fail(400, 'Unknown action')

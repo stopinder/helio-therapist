@@ -89,7 +89,7 @@ onMounted(() => {
       {{ entering ? 'Cancel' : 'Connect Stripe' }}
     </button>
     <RouterLink
-      v-if="status.direct && !status.installed && !entering"
+      v-if="status.preview && status.direct && !status.installed && !entering"
       class="text-action-link"
       to="/payments?live=1"
       >One-time view</RouterLink
