@@ -1,0 +1,15 @@
+{
+  "id": "works.helio.payments",
+  "version": "0.1.0",
+  "name": "Helios",
+  "icon": "./icon.png",
+  "distribution_type": "public",
+  "stripe_api_access_type": "oauth",
+  "allowed_redirect_uris": ["https://helio.works/api/practice-stripe-return"],
+  "permissions": [
+    { "permission": "charge_read", "purpose": "Show therapists payments, failed charges and refunds in their practice workspace." },
+    { "permission": "balance_read", "purpose": "Read balance transactions to show processing fees and estimated receipts after fees." },
+    { "permission": "invoice_read", "purpose": "Show outstanding invoices and the amounts still due." },
+    { "permission": "payout_read", "purpose": "Show payout amounts and their transfer status." }
+  ]
+}

@@ -20,9 +20,9 @@ async function run(action, params) {
     if (result.url) return location.assign(result.url)
     window.dispatchEvent(new Event('stripe-change'))
     entering.value = false
-    if (action === 'remember') message.value = 'Connection saved.'
+    if (action === 'remember' || action === 'finish') message.value = 'Connection saved.'
     if (action === 'disconnect')
-      message.value = status.value.persistent
+      message.value = !status.value.oauth
         ? 'Disconnected. You can also revoke the key in Stripe.'
         : 'Disconnected. Remove the app in Stripe to revoke access there too.'
   } catch (e) {
@@ -45,12 +45,10 @@ function disconnect() {
     run('disconnect')
 }
 onMounted(() => {
-  if (!location.hash.startsWith('#stripe?')) return
-  const { code, state } = Object.fromEntries(
-    new URLSearchParams(location.hash.slice(8)),
-  )
+  const outcome = new URLSearchParams(location.search).get('stripe')
+  if (!outcome) return
   history.replaceState(history.state, '', location.pathname)
-  if (code && state) run('finish', { code, state })
+  if (outcome === 'finish') run('finish')
   else message.value = 'Connection cancelled.'
 })
 </script>
@@ -78,6 +76,9 @@ onMounted(() => {
                     : 'Read-only payments'
         }}
       </p>
+      <p v-if="status.ready && status.eligible && !status.installed" class="text-ink-subtle">
+        Sign in on Stripe to share payments, invoices, fees and payouts with Helios.
+      </p>
       <p role="status">{{ message }}</p>
     </div>
     <button
@@ -86,7 +87,7 @@ onMounted(() => {
       @click="entering = !entering"
       :disabled="busy"
     >
-      {{ entering ? 'Cancel' : 'Connect Stripe' }}
+      {{ entering ? 'Cancel' : status.ready ? 'Use a restricted key' : 'Connect Stripe' }}
     </button>
     <RouterLink
       v-if="status.preview && status.direct && !status.installed && !entering"
@@ -112,7 +113,7 @@ onMounted(() => {
       Disconnect
     </button>
     <button
-      v-else-if="status.eligible && status.ready"
+      v-else-if="status.eligible && status.ready && !entering"
       class="text-action-link"
       :disabled="busy"
       @click="run('start')"

@@ -1,6 +1,6 @@
 # Practice payments preview
 
-Use Settings → Connections → Stripe → Sample payments for synthetic data on Vercel Preview. No migration or Stripe credentials are needed for samples. Real accounts require an isolated preview Supabase project with the practice payments migration, a server-only INTEGRATION_ENCRYPTION_KEY and a Stripe App using OAuth. Keep preview separate from production data.
+Use Settings → Connections → Stripe → Sample payments for synthetic data on Vercel Preview. No migration or Stripe credentials are needed for samples. Real accounts require an isolated preview Supabase project with the practice payments migration, a separate server-only PRACTICE_STRIPE_MASTER and a Stripe App using OAuth. Keep preview separate from production data. See [OAuth setup](../stripe-app/README.md) for branch settings and upload steps.
 
 Configure the app for read access to charges, invoices, balance transactions and payouts only. Register the branch preview origin plus /api/practice-stripe-return. Set PRACTICE_STRIPE_INSTALL to the Stripe Apps test OAuth install URL, PRACTICE_STRIPE_REDIRECT to that exact registered callback URL and PRACTICE_STRIPE_KEY to the corresponding developer test secret. Redeploy. Never use the Helios subscription key. Test connection, token renewal, link confirmation, disconnect and uninstall in Stripe before release.
 
