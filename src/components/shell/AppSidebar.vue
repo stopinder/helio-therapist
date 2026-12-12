@@ -27,8 +27,9 @@
     </div>
 
     <nav class="sidebar-navigation flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-2">
-      <section v-for="group in navGroups" :key="group.label" :class="{ 'practice-nav border-t border-sidebar-border pt-2': group.label === 'Practice' }">
-        <p class="px-3 mb-1 type-eyebrow text-sidebar-muted/60">{{ group.label }}</p>
+      <section v-for="group in navGroups" :key="group.label" :class="{ 'practice-nav pt-2': group.label === 'Practice' }">
+        <h2 v-if="group.label === 'Practice'" class="px-3 mb-1 text-sm leading-5 font-semibold text-sidebar-fg">Practice</h2>
+        <p v-else class="px-3 mb-1 type-eyebrow text-sidebar-muted/60">{{ group.label }}</p>
         <div class="space-y-0.5">
           <router-link
             v-for="item in group.items"
@@ -141,8 +142,11 @@ function handleNavigation() {
   .sidebar-navigation p { display:none }
   .sidebar-navigation { padding-block: 4px }
   .sidebar-navigation section + section { margin-top: 2px }
-  .sidebar-navigation .practice-nav { margin-top: 6px; padding-top: 6px }
+  .sidebar-navigation .practice-nav { margin-top: 6px; padding-top: 0 }
   .sidebar-navigation :deep(a) { min-height: 36px }
+}
+@media (max-height: 380px) {
+  .sidebar-navigation :deep(a) { min-height: 32px }
 }
 @media (max-height: 480px) {
   .sidebar-navigation { flex:none; overflow:visible }
