@@ -118,13 +118,13 @@
     <section v-if="suggestions.length" class="space-y-stack-md">
       <div>
         <h3 class="text-h3 font-semibold text-ink">Suggestions to review</h3>
-        <p class="text-body-sm text-ink-muted mt-1">Suggestions remain provisional until you accept, edit and save them.</p>
+        <p class="text-body-sm text-ink-muted mt-1">Edit suggestions if needed, then accept the ones you want to save.</p>
       </div>
       <article v-for="suggestion in suggestions" :key="suggestion.id" :data-suggestion-id="suggestion.id" class="border rounded-panel p-inline-lg py-stack-md" :class="suggestion.decision==='accepted'?'border-action-link bg-surface-subtle':'border-border bg-surface-elevated'">
         <p class="mb-stack-sm text-caption font-medium text-ink-secondary">
           {{ suggestion.priority ? 'Priority for next session' : sectionTitle(suggestion.kind) }} · {{ suggestion.action==='update' ? 'Update' : 'Addition' }}
         </p>
-        <textarea v-if="suggestion.decision==='accepted'" v-model="suggestion.body" :disabled="saving" aria-label="Edit proposed wording" rows="3" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm text-body text-ink"></textarea>
+        <textarea v-if="suggestion.decision==='accepted' || suggestion.beforeEdit != null" v-model="suggestion.body" :disabled="saving" aria-label="Edit proposed wording" rows="3" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm text-body text-ink"></textarea>
         <p v-else class="text-body text-ink leading-relaxed">{{ suggestion.body }}</p>
         <p class="mt-stack-xs text-caption text-ink-muted">{{ epistemicLabel(suggestion.epistemic) }} · {{ suggestion.sourceIds?.length ? suggestionSourceLabel(suggestion) : basisLabel(suggestion.basis) }}</p>
         <p v-if="suggestion.reason" class="mt-stack-xs text-caption text-ink-secondary">{{ suggestion.reason }}</p>
@@ -132,8 +132,9 @@
           <summary class="cursor-pointer text-caption text-action-link">Compare saved wording</summary>
           <p class="mt-1 text-body-sm text-ink-secondary">{{ targetItem(suggestion).body }}</p>
         </details>
-        <div class="flex gap-inline-sm mt-stack-md">
-          <button type="button" class="px-inline-sm py-stack-xs rounded-control text-body-sm font-medium" :class="suggestion.decision==='accepted'?'bg-action-link text-on-action':'border border-border text-ink'" :disabled="saving" @click="reviewSuggestion(suggestion,'accepted')">Accept</button>
+        <div class="flex flex-wrap gap-inline-sm mt-stack-md">
+          <button type="button" class="px-inline-sm py-stack-xs rounded-control text-body-sm font-medium" :class="suggestion.decision==='accepted'?'bg-action-link text-on-action':'border border-border text-ink'" :disabled="saving || !suggestion.body.trim()" @click="reviewSuggestion(suggestion,'accepted')">Accept</button>
+          <button v-if="suggestion.decision!=='accepted'" type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-ink" :disabled="saving" @click="toggleEdit(suggestion,$event.currentTarget)">{{ suggestion.beforeEdit == null ? 'Edit' : 'Cancel edit' }}</button>
           <button type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-ink-secondary" :disabled="saving" @click="reviewSuggestion(suggestion,'declined')">Decline</button>
         </div>
       </article>
@@ -225,7 +226,18 @@ function resetSuggestionContext(){suggestions.value=[];suggestionSource.value=''
 function openHistoryReview(){resourceAssignmentIds.value=[];reviewGoal.value=hasCurrentFocus.value?'review_updates':'fill_empty';reviewMode.value='history';showReview.value=true;resetSuggestionContext()}
 function openReflection(){reviewMode.value='reflection';showReview.value=true;resetSuggestionContext()}
 function closeReview(){showReview.value=false}
+async function toggleEdit(suggestion,button){
+  if(suggestion.beforeEdit != null){
+    suggestion.body=suggestion.beforeEdit
+    delete suggestion.beforeEdit
+    return
+  }
+  suggestion.beforeEdit=suggestion.body
+  await nextTick()
+  button.closest('article')?.querySelector('textarea')?.focus()
+}
 async function reviewSuggestion(suggestion,decision){
+  delete suggestion.beforeEdit
   if(suggestion.decision===decision)return
   suggestion.decision=decision
   await nextTick()
