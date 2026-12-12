@@ -49,6 +49,7 @@
               </div>
             </SurfaceCard>
     </section>
+    <TodayPayments />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-9 items-start">
       <section class="lg:col-span-2 space-y-4">
@@ -104,6 +105,7 @@
 </template>
 
 <script setup>
+import TodayPayments from '../components/TodayPayments.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCalendar } from '../composables/useCalendar'

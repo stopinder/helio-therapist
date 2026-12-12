@@ -1,4 +1,5 @@
 <script setup>
+import {money} from '../lib/paymentMoney.js'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { payments } from '../lib/payments.js'
@@ -145,17 +146,6 @@ const totals = computed(() => {
     }
   return result
 })
-function money(amount, currency, major = false) {
-  const fmt = new Intl.NumberFormat('en-GB', { style: 'currency', currency })
-  const digits = ['isk', 'ugx', 'bhd', 'jod', 'kwd', 'omr', 'tnd'].includes(
-    currency,
-  )
-    ? currency === 'isk' || currency === 'ugx'
-      ? 2
-      : 3
-    : fmt.resolvedOptions().maximumFractionDigits
-  return fmt.format(major ? amount : amount / 10 ** digits)
-}
 function edit(r) {
   const possible = report.value.clients.filter(
     (c) => r.email && c.email?.toLowerCase() === r.email.toLowerCase(),

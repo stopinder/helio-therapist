@@ -26,10 +26,10 @@
       </button>
     </div>
 
-    <nav class="sidebar-navigation flex-1 min-h-0 overflow-y-auto px-3 py-4 space-y-5">
+    <nav class="sidebar-navigation flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-2">
       <section v-for="group in navGroups" :key="group.label">
-        <p class="px-3 mb-2 type-eyebrow text-sidebar-muted/60">{{ group.label }}</p>
-        <div class="space-y-1">
+        <p class="px-3 mb-1 type-eyebrow text-sidebar-muted/60">{{ group.label }}</p>
+        <div class="space-y-0.5">
           <router-link
             v-for="item in group.items"
             :key="item.name"
@@ -54,7 +54,7 @@
       </section>
     </nav>
 
-    <div class="shrink-0 border-t border-sidebar-border p-3">
+    <div class="shrink-0 border-t border-sidebar-border px-3 py-1">
       <router-link to="/help" class="flex min-h-touch items-center gap-2.5 rounded-control px-2.5 type-ui text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-fg" :class="{ 'bg-sidebar-active text-sidebar-fg font-semibold': isNavActive('/help') }" @click="handleNavigation">
         <span class="icon-surface !h-7 !w-7 border-none icon-surface-reflection"><CircleHelp class="workspace-icon-sm" aria-hidden="true" /></span>
         <span>Help</span>
@@ -98,11 +98,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'sign-out'])
 const route = useRoute()
 
-import {computed} from 'vue'
-import {CreditCard} from '@lucide/vue'
-import {useStripeStatus} from '../../lib/payments.js'
-const stripe=useStripeStatus()
-const navGroups = computed(()=>[
+const navGroups = [
   {
     label: 'Workspace',
     items: [
@@ -110,7 +106,6 @@ const navGroups = computed(()=>[
       { name: 'Clients', path: '/clients', icon: Users, iconTone: 'icon-surface-accent' },
       { name: 'Calendar', path: '/calendar', icon: CalendarDays, iconTone: 'icon-surface-reflection' },
       { name: 'Documents', path: '/documents', icon: FileText, iconTone: 'icon-surface-reflection' },
-      ...(stripe.value.connected ? [{name:'Payments',path:'/payments',icon:CreditCard,iconTone:'icon-surface-accent'}] : []),
       { name: 'Transcript Inbox', path: '/transcripts', icon: Inbox, iconTone: 'icon-surface-reflection' }
     ]
   },
@@ -120,7 +115,7 @@ const navGroups = computed(()=>[
       { name: 'Reflect', path: '/supervision', icon: GraduationCap, iconTone: 'icon-surface-reflection' }
     ]
   }
-])
+]
 
 function isNavActive(path) {
   return route.path === path || route.path.startsWith(`${path}/`)
@@ -132,14 +127,14 @@ function handleNavigation() {
 </script>
 
 <style scoped>
-.sidebar-navigation {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+@media (max-height: 580px) {
+  .sidebar-navigation p { display:none }
+  .sidebar-navigation { padding-block: 4px }
+  .sidebar-navigation section + section { margin-top: 2px }
+  a.min-h-touch { min-height: 36px }
 }
-
-.sidebar-navigation::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+@media (max-height: 440px) {
+  .sidebar-navigation { flex:none; overflow:visible }
+  .bg-sidebar { overflow-y:auto }
 }
 </style>
