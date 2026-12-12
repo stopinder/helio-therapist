@@ -8,7 +8,7 @@ const cookie = (value, seconds) =>
   '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' +
   seconds
 
-export function oauthConfig() {
+export function oauthConfig(userId) {
   const {
     PRACTICE_STRIPE_KEY: key,
     PRACTICE_STRIPE_INSTALL: install,
@@ -17,7 +17,7 @@ export function oauthConfig() {
     VERCEL_ENV,
   } = process.env
   const live = VERCEL_ENV === 'production'
-  if (!master || !key?.startsWith(live ? 'sk_live_' : 'sk_test_')) return null
+  if (!master || !(live ? /^(rk|sk)_live_/ : /^(rk|sk)_test_/).test(key)) return null
   if (!install || !redirect) return { key, live }
   try {
     const url = new URL(install)
@@ -32,6 +32,11 @@ export function oauthConfig() {
       (live && callback.origin !== 'https://helio.works')
     )
       return null
+    if (url.pathname !== '/oauth/v2/authorize') {
+      const testers = (process.env.PRACTICE_STRIPE_TESTERS || '').split(',').map(id => id.trim()).filter(Boolean)
+      if (!/^\/oauth\/v2\/chnlink_[a-zA-Z0-9]+\/authorize$/.test(url.pathname) ||
+          !userId || !testers.includes(userId)) return { key, live }
+    }
     return { key, install, redirect, master, live }
   } catch {
     return null

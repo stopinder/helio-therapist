@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$PrepareOnly)
+param([switch]$PrepareOnly, [switch]$Login)
 $ErrorActionPreference = 'Stop'
 $manifest = Join-Path $PSScriptRoot 'stripe-app.json'
 $app = Get-Content -Raw -LiteralPath $manifest | ConvertFrom-Json
@@ -18,6 +18,12 @@ try {
     try { $icon.Save((Join-Path $bundle 'icon.png'), [System.Drawing.Imaging.ImageFormat]::Png) }
     finally { $icon.Dispose() }
 } finally { $source.Dispose() }
+'{"name":"helios-payments","private":true,"version":"0.1.0"}' | Set-Content -Encoding Ascii -LiteralPath (Join-Path $bundle 'package.json')
+Push-Location $bundle
+try {
+    npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create npm lockfile.' }
+} finally { Pop-Location }
 Write-Host "Prepared $bundle"
 if ($PrepareOnly) { return }
 if (-not (Get-Command stripe -ErrorAction SilentlyContinue)) {
@@ -25,14 +31,16 @@ if (-not (Get-Command stripe -ErrorAction SilentlyContinue)) {
 }
 Push-Location $bundle
 try {
-    stripe login
-    if ($LASTEXITCODE -ne 0) { throw 'Stripe login failed.' }
+    if ($Login) {
+        stripe login
+        if ($LASTEXITCODE -ne 0) { throw 'Stripe login failed.' }
+    }
     stripe apps --help | Out-Null
     if ($LASTEXITCODE -ne 0) {
         stripe plugin install apps
         if ($LASTEXITCODE -ne 0) { throw 'Stripe Apps plugin installation failed.' }
     }
-    stripe apps upload
+    stripe apps upload --live
     if ($LASTEXITCODE -ne 0) { throw 'Upload failed. Check the Stripe CLI output.' }
     Write-Host 'Open https://dashboard.stripe.com/apps/created and select Helios for external testing.'
 } finally { Pop-Location }

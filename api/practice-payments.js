@@ -121,7 +121,7 @@ export default async function handler(req, res) {
     )
     const { plan } = resolvePlanEntitlements({ user, subscription })
     const eligible = ['professional', 'legacy'].includes(plan)
-    const config = (production || sandbox) && store ? oauthConfig() : null
+    const config = (production || sandbox) && store ? oauthConfig(user.id) : null
     const direct = eligible && (branch || (production && !!store))
     const snapshot = action === 'snapshot'
     const connecting = action === 'remember'
