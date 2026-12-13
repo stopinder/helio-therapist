@@ -24,9 +24,9 @@ test('settings edits the existing therapist-owned practice profile', () => {
 
 test('empty overview gives a clear first action without creating new product scope', () => {
   assert.match(overview, /clients\.value\.length === 0 && sessions\.value\.length === 0/)
-  assert.match(overview, /Add your first client to begin using your practice workspace/)
+  assert.match(overview, /Explore a sample session or add your first client/)
   assert.match(overview, /Go to clients/)
-  assert.match(overview, /Complete practice details/)
+  assert.match(overview, /Watch the two-minute tour/)
 })
 
 test('existing client profile fields are editable and persisted', () => {

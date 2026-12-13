@@ -52,8 +52,15 @@
       </form>
     </section>
 
-    <section class="mb-12" data-testid="settings-subscription">
+    <section class="mb-12" id="subscription" data-testid="settings-subscription">
       <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Subscription</h2>
+      <div v-if="pass?.available" class="mb-4 rounded-panel bg-brand-sage-soft p-5">
+        <h3 class="font-semibold">Try Professional for 14 days</h3>
+        <p class="my-3 text-body-sm">Explore unlimited active clients, 60 text AI actions and Professional dictation limits. No card or automatic charge. Your records stay available when Free limits resume.</p>
+        <button type="button" class="button-primary" :disabled="isBillingBusy" @click="startPass">Start my 14-day trial</button>
+      </div>
+      <p v-else-if="pass?.active" role="status" class="mb-4 p-4 bg-brand-sage-soft rounded-panel">Professional trial ends {{ new Date(pass.endsAt).toLocaleString('en-GB') }}. {{ pass.remaining }} trial AI actions remaining. Free limits resume automatically unless you subscribe.</p>
+      <p v-else-if="pass?.endsAt" class="mb-3">Your trial has ended. Your records remain available.</p>
       <div class="bg-surface-elevated border border-border-muted rounded-panel p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -61,7 +68,7 @@
             <div class="mt-1 text-body-sm text-ink-subtle">{{ subscriptionSummary }}</div>
             <div v-if="subscriptionDetail" class="mt-1 text-caption text-ink-subtle">{{ subscriptionDetail }}</div>
             <p v-if="subscription && ['active','trialing'].includes(subscription.status)" class="mt-2 text-caption text-ink-subtle">Professional includes up to 1,000 minutes of AI dictation per calendar month (UTC), subject to fair use.</p>
-            <p v-if="!legacyAccess && (!subscription || ['canceled','incomplete','incomplete_expired'].includes(subscription.status))" class="mt-2 text-caption text-ink-subtle">Free includes five short text AI actions and up to 60 minutes of AI dictation per calendar month (UTC). Dictation does not use your clinical AI allowance.</p>
+            <p v-if="!pass?.active && !legacyAccess && (!subscription || ['canceled','incomplete','incomplete_expired'].includes(subscription.status))" class="mt-2 text-caption text-ink-subtle">Free includes five short text AI actions and up to 60 minutes of AI dictation per calendar month (UTC). Dictation does not use your clinical AI allowance.</p>
           </div>
           <div class="flex flex-wrap gap-2 sm:justify-end">
             <button v-if="subscription?.status === 'trialing' && !subscription.cancel_at_period_end" type="button" :disabled="isBillingBusy" @click="cancelTrial" class="min-h-touch px-4 py-2 rounded-control border border-border-muted text-body-sm font-medium text-state-danger disabled:opacity-50">{{ isBillingBusy ? 'Cancelling trial...' : 'Cancel trial' }}</button>
@@ -101,12 +108,32 @@ const profile=ref(emptyProfile()),isLoadingProfile=ref(true),isSavingProfile=ref
 const logoPreviewUrl=ref(''),logoError=ref(''),isUpdatingLogo=ref(false)
 const googleStatus=ref('Not connected'),googleEmail=ref(''),lastSyncedGoogle=ref('Not synced yet'),isConnectingGoogle=ref(false),isLoadingStatus=ref(true)
 const zoomStatus=ref('Not connected'),isConnectingZoom=ref(false),isLoadingZoomStatus=ref(true)
+const pass = ref(null)
+async function startPass() {
+  if (isBillingBusy.value) return
+  isBillingBusy.value = true
+  billingError.value = ''
+  try {
+    const response = await authenticatedFetch('/api/billing/status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'start-trial' })
+    })
+    const data = await response.json()
+    if (!response.ok || !data.pass?.active) throw new Error(data.error || 'Trial unavailable. Please refresh Settings.')
+    pass.value = data.pass
+    window.dispatchEvent(new Event("stripe-change"))
+  } catch (error) {
+    billingError.value = error.message
+  } finally {
+    isBillingBusy.value = false
+  }
+}
 const subscription=ref(null),legacyAccess=ref(false),isLoadingSubscription=ref(true),isBillingBusy=ref(false),billingError=ref(''),billingSuccess=ref('')
 const ANNUAL_PRICE_ID='price_1ULJ1uBCxePdT6Vno9ULJ9v0'
 const isAnnualSubscription=computed(()=>subscription.value?.stripe_price_id===ANNUAL_PRICE_ID)
 const canSwitchToAnnual=computed(()=>subscription.value?.status==='active'&&!subscription.value?.cancel_at_period_end&&!isAnnualSubscription.value)
 const formatBillingDate=(value)=>value?new Date(value).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):''
-const subscriptionSummary=computed(()=>{if(isLoadingSubscription.value)return'Checking subscription...';if(!subscription.value&&legacyAccess.value)return'Existing Helios account. Choose £29/month or £290/year (two months free).';if(!subscription.value||['canceled','incomplete_expired','incomplete'].includes(subscription.value.status))return'Free plan: up to five active clients, no payment card required. Upgrade to Professional for unlimited clients.';if(subscription.value.status==='trialing')return'Free trial';if(subscription.value.status==='active')return isAnnualSubscription.value?'£290/year':'£29/month';return subscription.value.status.replaceAll('_',' ')})
+const subscriptionSummary=computed(()=>{if(isLoadingSubscription.value)return'Checking subscription...';if(pass.value?.active)return'Professional trial · no payment scheduled.';if(!subscription.value&&legacyAccess.value)return'Existing Helios account. Choose £29/month or £290/year (two months free).';if(!subscription.value||['canceled','incomplete_expired','incomplete'].includes(subscription.value.status))return'Free plan: up to five active clients, no payment card required. Upgrade to Professional for unlimited clients.';if(subscription.value.status==='trialing')return'Free trial';if(subscription.value.status==='active')return isAnnualSubscription.value?'£290/year':'£29/month';return subscription.value.status.replaceAll('_',' ')})
 const subscriptionDetail=computed(()=>{if(!subscription.value)return'';if(subscription.value.cancel_at_period_end)return`Cancels ${formatBillingDate(subscription.value.trial_ends_at||subscription.value.current_period_ends_at)}`;if(subscription.value.status==='trialing'&&subscription.value.trial_ends_at)return`Trial ends ${formatBillingDate(subscription.value.trial_ends_at)}`;if(subscription.value.current_period_ends_at)return`Next billing date ${formatBillingDate(subscription.value.current_period_ends_at)}`;return''})
 
 function notifyProfileChanged(){window.dispatchEvent(new CustomEvent('helios-profile-changed'))}
@@ -123,7 +150,7 @@ async function connectGoogle(){isConnectingGoogle.value=true;const response=awai
 async function disconnectGoogle(){if(!confirm('Disconnect Google Calendar?'))return;const response=await authenticatedFetch('/api/google/disconnect',{method:'POST'});if(response.ok){googleStatus.value='Not connected';googleEmail.value='';lastSyncedGoogle.value='Not synced yet'}}
 async function connectZoom(){isConnectingZoom.value=true;const response=await authenticatedFetch('/api/zoom/authorize',{method:'POST'});const data=await response.json();if(response.ok&&data.url)window.location.href=data.url;else isConnectingZoom.value=false}
 async function disconnectZoom(){if(!confirm('Disconnect Zoom? Helios will no longer retrieve future Zoom transcripts.'))return;const response=await authenticatedFetch('/api/zoom/disconnect',{method:'POST'});if(response.ok)zoomStatus.value='Not connected'}
-async function fetchSubscription(){isLoadingSubscription.value=true;billingError.value='';try{const response=await authenticatedFetch('/api/billing/status');const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to load subscription');subscription.value=data.subscription;legacyAccess.value=data.legacyAccess===true}catch(error){billingError.value=error.message||'Unable to load subscription.'}finally{isLoadingSubscription.value=false}}
+async function fetchSubscription(){isLoadingSubscription.value=true;billingError.value='';try{const response=await authenticatedFetch('/api/billing/status');const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to load subscription');pass.value=data.pass;subscription.value=data.subscription;legacyAccess.value=data.legacyAccess===true}catch(error){billingError.value=error.message||'Unable to load subscription.'}finally{isLoadingSubscription.value=false}}
 async function openBillingUrl(path){isBillingBusy.value=true;billingError.value='';try{const response=await authenticatedFetch(path,{method:'POST'});const data=await response.json();if(!response.ok||!data.url)throw new Error(data.error||'Unable to open billing');window.location.href=data.url}catch(error){billingError.value=error.message||'Unable to open billing.';isBillingBusy.value=false}}
 const startSubscription=()=>openBillingUrl('/api/billing/checkout')
 const startAnnualSubscription=()=>openBillingUrl('/api/billing/annual')

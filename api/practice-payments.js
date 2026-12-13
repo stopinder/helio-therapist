@@ -8,6 +8,7 @@ import {
   readToken,
 } from './_lib/practice-oauth.js'
 import { requireAuthenticatedUser } from './_lib/supabase.js'
+import { professionalPass } from './_lib/professional-pass.js'
 import { resolvePlanEntitlements } from './_lib/plan-entitlements.js'
 async function read(query) {
   const { data, error } = await query
@@ -119,7 +120,11 @@ export default async function handler(req, res) {
         .eq('therapist_id', user.id)
         .maybeSingle(),
     )
-    const { plan } = resolvePlanEntitlements({ user, subscription })
+    let { plan } = resolvePlanEntitlements({ user, subscription })
+    if (!subscription && plan === 'free' && (production || sandbox)) {
+      const pass = await professionalPass(db, user)
+      plan = resolvePlanEntitlements({ user, subscription, pass }).plan
+    }
     const eligible = ['professional', 'legacy'].includes(plan)
     const config = (production || sandbox) && store ? oauthConfig(user.id) : null
     const direct = eligible && (branch || (production && !!store))

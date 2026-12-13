@@ -32,7 +32,7 @@
           <p class="hero-lede">Clients, sessions, clinical thinking, documents, reflection and research — connected without turning your practice into administration.</p>
           <div class="hero-actions">
             <router-link to="/get-started" class="button button-light">Create your workspace →</router-link>
-            <a href="#workspace" class="button button-ghost">See how Helios works ↓</a>
+            <router-link to="/tour" class="button button-ghost">Watch the 2-minute tour</router-link>
           </div>
         </div>
       </div>
@@ -324,7 +324,7 @@
           <div>
             <p class="eyebrow eyebrow-light">Simple pricing</p>
             <h3>Free forever. Professional when you need it.</h3>
-            <p>Free: five active clients and five short text-AI actions monthly, with no payment card required. Professional is optional at £29/month or £290/year paid upfront, with unlimited active clients. Dictation is available across plans subject to fair use.</p>
+            <p>Free: five active clients and five short text-AI actions monthly, with no payment card required. Professional is optional at £29/month or £290/year paid upfront, with unlimited active clients. Eligible Free accounts can start a 14-day Professional trial in Settings with 60 text AI actions and no automatic charge. Dictation is available across plans subject to fair use.</p>
           </div>
           <router-link to="/get-started" class="button button-light pricing-button">Start Free — no card required →</router-link>
         </div>
@@ -340,6 +340,8 @@
           <p>A calmer place for the work around therapy.</p>
         </div>
         <nav aria-label="Legal, data and support">
+          <router-link to="/security">Security</router-link>
+          <router-link to="/pilot">Practitioner pilot</router-link>
           <router-link to="/privacy">Privacy</router-link>
           <router-link to="/ai-data">AI &amp; data</router-link>
           <router-link to="/cookies">Cookies</router-link>

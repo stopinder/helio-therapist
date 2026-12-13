@@ -31,9 +31,13 @@ const routes = [
   { path: '/sign-in', name: 'SignIn', component: AuthEntry, meta: { authEntry: 'signin', title: 'Sign in — Helios' } },
   { path: '/get-started', name: 'GetStarted', component: AuthEntry, meta: { authEntry: 'signup', title: 'Get started — Helios' } },
   { path: '/terms', name: 'Terms', component: Terms, meta: { public: true, title: 'Terms of Service — Helios' } },
+  { path: '/security', name: 'Security', component: () => import('../views/Security.vue'), meta: { public: true, title: 'Security and confidentiality — Helios' } },
+  { path: '/tour', name: 'Tour', component: () => import('../views/Tour.vue'), meta: { public: true, title: 'Two-minute tour — Helios' } },
+  { path: '/pilot', name: 'Pilot', component: () => import('../views/Pilot.vue'), meta: { public: true, title: 'Practitioner pilot — Helios' } },
   { path: '/privacy', name: 'Privacy', component: Privacy, meta: { public: true, title: 'Privacy Notice — Helios' } },
   { path: '/ai-data', name: 'AiData', component: AiData, meta: { public: true, title: 'AI & data processing — Helios' } },
   { path: '/cookies', name: 'Cookies', component: Cookies, meta: { public: true, title: 'Cookie information — Helios' } },
+  { path: '/help/stripe', name: 'StripeGuide', component: () => import('../views/StripeGuide.vue'), meta: { public: true, title: 'Stripe guide — Helios' } },
   { path: '/help/zoom', name: 'ZoomGuide', component: () => import('../views/ZoomGuide.vue'), meta: { public: true, title: 'Zoom integration guide — Helios' } },
   { path: '/support', name: 'Support', component: Support, meta: { public: true, title: 'Support & contact — Helios' } },
   { path: '/overview', name: 'Overview', component: Overview, meta: { title: 'Overview — Helios' } },
@@ -70,6 +74,7 @@ const router = createRouter({
   routes,
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition
+    if (to.hash === '#subscription') return { el: '#subscription', top: 100 }
     if (to.hash) return { el: to.hash }
     return { top: 0 }
   }

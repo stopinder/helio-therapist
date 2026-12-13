@@ -26,6 +26,7 @@
         </router-link>
         <nav class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-secondary" aria-label="Legal and support">
           <router-link to="/terms" class="hover:text-ink">Terms</router-link>
+          <router-link to="/security" class="hover:text-ink">Security</router-link>
           <router-link to="/privacy" class="hover:text-ink">Privacy</router-link>
           <router-link to="/ai-data" class="hover:text-ink">AI & data</router-link>
           <router-link to="/cookies" class="hover:text-ink">Cookies</router-link>
