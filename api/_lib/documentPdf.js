@@ -40,7 +40,9 @@ function addBufferedFooters(pdf,draft){
     const originalBottom=pdf.page.margins.bottom;
     pdf.page.margins.bottom=0;
     const y=pdf.page.height-38;
-    const label=isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document';
+    const label=draft.content?.page?.version===1
+      ? text(draft.content.page.footer).replace(/\s+/g,' ').slice(0,100)
+      : isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document';
     const pageNumber=index-range.start+1;
     const total=range.count;
     pdf.save().font('NotoSans').fontSize(8).fillColor('#6b7280')
@@ -195,30 +197,40 @@ function renderPlainBody(pdf,body,pageWidth){
 export async function buildDocumentPdf(draft){
   const chunks=[];
   const fallback=isSessionSummary(draft)?'Session summary':isClientDocument(draft)?'Client document':'Document';
-  const pdf=new PDFDocument({size:'A4',bufferPages:true,margins:{top:54,bottom:64,left:58,right:58},info:{Title:text(draft.title||fallback),Author:'Helio',Subject:text(draft.purpose||draft.document_type||fallback),Creator:'Helio Therapist'}});
+  const page=draft.content?.page?.version===1 ? draft.content.page : null
+  const pdf=new PDFDocument({size:'A4',bufferPages:true,margins:{top:54,bottom:64,left:58,right:58},info:{Title:page?text(page.heading||'Document'):text(draft.title||fallback),Author:'Helio',Subject:page?'':text(draft.purpose||draft.document_type||fallback),Creator:'Helio Therapist'}});
   pdf.on('data',chunk=>chunks.push(chunk));
   const done=new Promise((resolve,reject)=>{pdf.on('end',()=>resolve(Buffer.concat(chunks)));pdf.on('error',reject);});
   pdf.registerFont('NotoSans',fs.readFileSync(FONT_REGULAR));
   pdf.registerFont('NotoSansBold',fs.readFileSync(FONT_BOLD));
 
   const pageWidth=pdf.page.width-pdf.page.margins.left-pdf.page.margins.right;
-  pdf.font('NotoSansBold').fontSize(9).fillColor('#6b7280').text(isSessionSummary(draft)?'SESSION SUMMARY':'HELIO THERAPIST',{characterSpacing:1.2});
-  pdf.moveDown(0.8);
-  pdf.font('NotoSansBold').fontSize(22).fillColor('#111827').text(text(draft.title||fallback),{width:pageWidth});
-  pdf.moveDown(0.8);
-
-  const meta=metadataLines(draft);
-  if(meta.length){
-    for(const [value,label] of meta){
-      pdf.font('NotoSansBold').fontSize(9).fillColor('#4b5563').text(`${label}:`,{continued:true});
-      pdf.font('NotoSans').fillColor('#111827').text(` ${text(value)}`);
+  if(page){
+    for(const [key,limit,size,font] of [['header',500,11,'NotoSansBold'],['heading',160,16,'NotoSans'],['details',600,10.5,'NotoSans']]){
+      const value=text(page[key]).slice(0,limit).trim()
+      if(!value)continue
+      pdf.font(font).fontSize(size).fillColor('#18333c').text(value,{width:pageWidth,lineGap:2})
+      pdf.moveDown(0.9)
     }
+  }else{
+    pdf.font('NotoSansBold').fontSize(9).fillColor('#6b7280').text(isSessionSummary(draft)?'SESSION SUMMARY':'HELIO THERAPIST',{characterSpacing:1.2});
     pdf.moveDown(0.8);
+    pdf.font('NotoSansBold').fontSize(22).fillColor('#111827').text(text(draft.title||fallback),{width:pageWidth});
+    pdf.moveDown(0.8);
+
+    const meta=metadataLines(draft);
+    if(meta.length){
+      for(const [value,label] of meta){
+        pdf.font('NotoSansBold').fontSize(9).fillColor('#4b5563').text(`${label}:`,{continued:true});
+        pdf.font('NotoSans').fillColor('#111827').text(` ${text(value)}`);
+      }
+      pdf.moveDown(0.8);
+    }
+
+    pdf.moveTo(pdf.x,pdf.y).lineTo(pdf.x+pageWidth,pdf.y).lineWidth(0.7).strokeColor('#d1d5db').stroke();
+    pdf.moveDown(1.1);
+
   }
-
-  pdf.moveTo(pdf.x,pdf.y).lineTo(pdf.x+pageWidth,pdf.y).lineWidth(0.7).strokeColor('#d1d5db').stroke();
-  pdf.moveDown(1.1);
-
   const richContent=draft.content?.richContent;
   if(richContent?.type==='doc'&&Array.isArray(richContent.content))renderRichNodes(pdf,richContent.content,pageWidth);
   else if(isSessionSummary(draft))renderRichNodes(pdf,summaryBodyToRichContent(draft.content?.body||'').content,pageWidth);

@@ -51,7 +51,8 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span>
-            <button class="button-secondary" :disabled="busy" @click="save">Save Draft</button>
+            <SaveTemplate v-if="!form.isTemplate" :form="form" @saved="refresh" />
+            <button class="button-secondary" :disabled="busy || !form.title.trim()" @click="save">{{ form.isTemplate?'Save template':'Save Draft' }}</button>
             <button class="button-primary" :disabled="busy || !form.title.trim() || !form.body.trim()" data-testid="document-export" @click="exportPdf">Export / Print PDF</button>
             <button class="button-secondary" @click="requestClose">Close</button>
           </div>
@@ -60,23 +61,19 @@
         <div class="flex-1 min-h-0 overflow-auto">
           <div class="max-w-5xl mx-auto px-4 sm:px-8 py-5 space-y-5">
             <section class="rounded-control bg-surface-elevated p-3" aria-label="Document details">
-              <p v-if="form.isTemplate" class="mb-2 text-body-sm">Reusable template · Leave out client details. Save a draft to use it from Templates.</p>
+              <p v-if="form.isTemplate" class="mb-2 text-body-sm">Reusable template · Leave out client details. Save to use it from Templates.</p>
               <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <label class="block"><span class="text-caption font-semibold">Title</span><input v-model="form.title" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" /></label>
+                <label class="block"><span class="text-caption font-semibold">Filing name (not printed)</span><input v-model="form.title" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" /></label>
                 <label class="block"><span class="text-caption font-semibold">Recipient</span><input v-model="form.recipient" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label>
-                <label class="block"><span class="text-caption font-semibold">Purpose</span><input v-model="form.purpose" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label>
+                <label class="block"><span class="text-caption font-semibold">Purpose (internal)</span><input v-model="form.purpose" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label>
               </div>
               <div v-if="modalError" class="mt-4 p-3 rounded-control bg-state-danger/10 text-state-danger text-body-sm">{{ modalError }}</div>
             </section>
 
             <article class="document-paper mx-auto text-ink" data-testid="document-canvas">
-              <header class="document-letterhead"><div><strong>{{ profile.practiceName || profile.fullName || 'Your practice' }}</strong><span v-if="profile.professionalTitle">{{ profile.professionalTitle }}</span></div><div class="document-contact"><span v-if="profile.email">{{ profile.email }}</span><span v-if="profile.phone">{{ profile.phone }}</span><span v-if="profile.website">{{ profile.website }}</span></div></header>
-              <div class="document-rule"></div>
-              <p class="document-eyebrow">{{ selectedTemplate.eyebrow }}</p>
-              <h1 class="document-title">{{ form.title || 'Untitled Document' }}</h1>
-              <dl v-if="form.recipient || form.purpose" class="document-meta"><div v-if="form.recipient"><dt>For</dt><dd>{{ form.recipient }}</dd></div><div v-if="form.purpose"><dt>Purpose</dt><dd>{{ form.purpose }}</dd></div></dl>
+              <PageFields v-model:page="form.page" />
               <RichDocumentEditor v-model="form.body" v-model:rich-content="form.richContent" />
-              <footer class="document-footer"><span>{{ profile.address || profile.practiceName || profile.fullName || 'Helio Therapist' }}</span><span>{{ profile.footer || 'Professional document' }}</span></footer>
+              <PageFields v-model:page="form.page" footer />
             </article>
           </div>
         </div>
@@ -86,11 +83,14 @@
 </template>
 
 <script setup>
+import PageFields from '../components/documents/PageFields.vue'
+import SaveTemplate from '../components/documents/SaveTemplate.vue'
+import {pageFor} from '../lib/documentPage.js'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createUnscopedDocumentDraft, downloadDocument, listDocuments, saveDocumentDraft, uploadPracticeDocument } from '../lib/documents.js'
 import NewDocument from '../components/documents/NewDocument.vue'
-import { getDocumentTemplate } from '../lib/documentTemplates.js'
+
 import PracticeIdentityEditor from '../components/documents/PracticeIdentityEditor.vue'
 import DocumentLibrary from '../components/documents/DocumentLibrary.vue'
 import ResourceEditor from '../components/resources/ResourceEditor.vue'
@@ -105,7 +105,9 @@ const profile = ref({ fullName: '', practiceName: '', professionalTitle: '', ema
 const picking = ref(false), preset = ref(null)
 function openPicker(item=null) { preset.value=item; picking.value=true }
 const form = reactive({ scope: 'practice', documentType: 'agreement', title: '', recipient: '', purpose: '', body: '', richContent: null })
-const selectedTemplate = computed(() => getDocumentTemplate(form.documentType))
+watch(()=>form.recipient,(value,old)=>{
+  if(form.page && form.page.details===old)form.page.details=value
+})
 const snapshot = () => JSON.stringify(form)
 const dirty = computed(() => baseline.value !== snapshot())
 
@@ -200,6 +202,7 @@ function startCreate(item, isTemplate=false) {
   Object.assign(form, {isTemplate, scope:item?.scope || 'practice',documentType:item?.id || 'other',
     title:item?.title || '', recipient:'', purpose:item?.purpose || '', body:item?.body || '',
     richContent:item?.richContent ? JSON.parse(JSON.stringify(item.richContent)) : null})
+  form.page=pageFor({saved:item?.page,kind:form.documentType,profile:profile.value,title:form.title})
   baseline.value = snapshot()
   saveMessage.value = 'Not saved yet'
   modalError.value = ''
@@ -211,13 +214,14 @@ function edit(document) {
   form.isTemplate=!!document.content?.isTemplate
   current.value = document
   Object.assign(form, { scope: document.scope, documentType: document.documentType, title: document.title, recipient: document.recipient, purpose: document.purpose, body: document.content?.body || '', richContent: document.content?.richContent || null })
+  form.page=pageFor({saved:document.content?.page,kind:form.documentType,profile:profile.value,title:form.title,recipient:form.recipient})
   baseline.value = snapshot()
   saveMessage.value = 'Saved'
   modalError.value = ''
   composerOpen.value = true
 }
 
-function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
+function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { page:form.page, isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
 async function persist() { current.value = current.value ? await saveDocumentDraft(current.value, changes()) : await createUnscopedDocumentDraft({ scope: form.scope, ...changes() }); baseline.value = snapshot(); saveMessage.value = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} to Documents`; await refresh(); return current.value }
 async function save() { if (busy.value || !form.title.trim()) return; busy.value = true; modalError.value = ''; try { await persist() } catch (e) { modalError.value = e.message || 'Could not save this document draft.' } finally { busy.value = false } }
 async function exportPdf() { if (busy.value) return; busy.value = true; modalError.value = ''; try { await persist(); window.print() } catch (e) { modalError.value = e.message || 'Could not prepare this document for export.' } finally { busy.value = false } }
@@ -227,4 +231,5 @@ function requestClose() { if (busy.value) return; if (dirty.value && !window.con
 
 <style scoped>
 .document-paper{width:min(210mm,100%);min-height:297mm;padding:18mm 19mm;display:flex;flex-direction:column;font-family:'Noto Sans',Arial,sans-serif;background:repeating-linear-gradient(to bottom,#fff 0,#fff 297mm,#e7ecee 297mm,#e7ecee 305mm);background-size:100% 305mm;border-left:1px solid #d9e0e3;border-right:1px solid #d9e0e3;box-shadow:0 8px 28px rgba(30,48,55,.12)}.document-letterhead{display:flex;justify-content:space-between;gap:24px;font-size:10px;color:#52616b}.document-letterhead strong{display:block;font-size:15px;color:#17242b}.document-letterhead span{display:block;margin-top:2px}.document-contact{text-align:right}.document-rule{height:1px;background:#cfd8dc;margin:16px 0 38px}.document-eyebrow{font-size:10px;font-weight:700;letter-spacing:.16em;color:#657780;margin:0 0 12px}.document-title{font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:0 0 24px;color:#17242b}.document-meta{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 0;border-top:1px solid #e2e8ea;border-bottom:1px solid #e2e8ea;margin-bottom:28px}.document-meta dt{font-size:9px;text-transform:uppercase;letter-spacing:.12em;color:#718087}.document-meta dd{font-size:12px;margin:4px 0 0}.document-footer{margin-top:36px;padding-top:12px;border-top:1px solid #e2e8ea;display:flex;justify-content:space-between;gap:20px;font-size:9px;color:#718087;white-space:pre-line}@media print{:global(body *){visibility:hidden!important}.document-paper,.document-paper *{visibility:visible!important}.document-paper{position:absolute;left:0;top:0;width:210mm;min-height:297mm;box-shadow:none;padding:18mm 19mm}.document-body-editor{overflow:visible;resize:none}@page{size:A4;margin:0}}
+@media screen and (max-width:640px){.document-paper{padding:24px 16px;min-height:75vh}}
 </style>
