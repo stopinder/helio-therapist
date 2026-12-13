@@ -11,7 +11,18 @@
         </div>
       </div>
 
-      <div v-if="itemType(item)==='single_choice'" class="choice-list">
+      <div v-if="itemType(item)==='signature'" class="space-y-3">
+        <label>Full name
+          <input class="text-input" type="text" autocomplete="name" maxlength="150" :value="model[item.id]?.name || ''"
+            @input="model[item.id]={name:$event.target.value,accepted:false}"/>
+        </label>
+        <label class="choice-row"><input type="checkbox" :checked="!!model[item.id]?.accepted" :disabled="!model[item.id]?.name?.trim()"
+          @change="model[item.id]={name:model[item.id].name,accepted:$event.target.checked}"/>
+          <span>{{signatureStatement}}</span>
+        </label>
+        <p class="text-caption">Your name, agreement and submission time will be recorded when you send this form.</p>
+      </div>
+      <div v-else-if="itemType(item)==='single_choice'"  class="choice-list">
         <label v-for="choice in choiceEntries(item)" :key="choice.value" class="choice-row">
           <input v-model="model[item.id]" type="radio" :name="item.id" :value="choice.value" />
           <span>{{ choice.label }}</span>
@@ -62,7 +73,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { choiceEntries, formItems, itemType } from '../../lib/resourceForms.js'
+import { signatureStatement, choiceEntries, formItems, itemType } from '../../lib/resourceForms.js'
 
 const props = defineProps({
   definition: { type: Object, required: true },

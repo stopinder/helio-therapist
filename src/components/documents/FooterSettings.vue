@@ -9,9 +9,11 @@
       </label>
     </div>
     <p v-if="preview" class="whitespace-pre-line break-words mt-4 border-t border-border pt-3 text-caption text-ink-secondary">{{ preview }}</p>
+    <SignaturePad :model-value="values.signature" @update:model-value="update('signature',$event)" />
   </fieldset>
 </template>
 <script setup>
+import SignaturePad from './SignaturePad.vue'
 import {computed} from 'vue'
 import {readFooter,writeFooter,therapistFooter} from '../../lib/therapistFooter.js'
 const props=defineProps({modelValue:String,profile:Object})

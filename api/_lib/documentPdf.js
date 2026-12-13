@@ -1,3 +1,4 @@
+import {validInk} from '../../src/lib/signature.js'
 import {footerParts} from '../../src/lib/therapistFooter.js';
 import { SUMMARY_HEADINGS, summaryBodyToRichContent, safeResourceUrl } from '../../src/lib/summaryAuthoring.js';
 import fs from 'node:fs';
@@ -271,6 +272,16 @@ export async function buildDocumentPdf(draft){
   else if(isSessionSummary(draft))renderRichNodes(pdf,summaryBodyToRichContent(draft.content?.body||'').content,pageWidth);
   else renderPlainBody(pdf,text(draft.content?.body||'').trim(),pageWidth);
 
+  if(validInk(draft.content?.signature)){
+    ensureSpace(pdf,54)
+    pdf.save().translate(pdf.page.margins.left,pdf.y+3).scale(0.3125).lineWidth(2.5).lineCap('round').lineJoin('round')
+    for(const [first,...rest] of draft.content.signature){
+      pdf.moveTo(...first)
+      for(const point of rest)pdf.lineTo(...point)
+      pdf.stroke('#18333c')
+    }
+    pdf.restore()
+  }
   addBufferedFooters(pdf,footer);
   pdf.end();
   return done;

@@ -1,10 +1,23 @@
 <template>
-  <dialog ref="picker" class="m-auto rounded-panel bg-surface text-ink p-5 w-[94vw] max-w-4xl backdrop:bg-black/40" aria-labelledby="new-document-heading" @cancel.prevent="emit('close')">
+  <dialog ref="picker" class="m-auto rounded-panel bg-surface text-ink p-5 w-[94vw] max-w-4xl backdrop:bg-black/40" aria-labelledby="new-document-heading" @cancel.prevent="closePicker">
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-h2" id="new-document-heading">New document</h2>
-      <button class="button-secondary" @click="emit('close')">Cancel</button>
+      <button class="button-secondary" @click="closePicker" :disabled="batchPanel?.busy">Close</button>
     </div>
-    <div v-if="compact" class="rounded-control bg-surface-subtle p-4">
+    <button type="button" class="text-action-link text-body-sm mb-3" :disabled="batchPanel?.busy" @click="toggleBatch">{{batch?'Back to templates':'Create multiple drafts from one session'}}</button>
+    <template v-if="batch">
+      <label v-if="!client" class="block mb-3">Client
+        <select v-model="clientId" :disabled="!!batchPanel?.busy || !!batchPanel?.unsaved" class="block w-full p-2 border border-border rounded-control">
+          <option value="">Choose a client</option>
+          <option v-for="person in clients" :key="person.id" :value="person.id">{{person.display_name || person.name}}</option>
+        </select>
+      </label>
+      <strong v-else>{{client.display_name || client.name}}</strong>
+      <SessionDrafts v-if="selected && !selected.archived" ref="batchPanel" :key="selected.id" :client="selected" :anchor-id="anchorId" @saved="emit('saved',$event)" @open="openBatchDocuments"/>
+      <p v-if="error" role="alert">{{error}}</p>
+    </template>
+    <template v-else>
+    <div v-if="compact"  class="rounded-control bg-surface-subtle p-4">
       <button class="text-action-link text-body-sm" @click="compact=false">Change template</button>
       <p class="mt-2 whitespace-pre-line break-words max-h-[30dvh] overflow-auto text-body-sm">{{ choice.body }}</p>
     </div>
@@ -22,12 +35,14 @@
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="choice && selected" class="mt-2 text-caption">Choose clinical material in the editor. Nothing is sent to the recipient.</p>
     <button class="button-primary mt-4 w-full" :disabled="!choice || (choice.clientOnly && !selected)" @click="start">Open editor</button>
+    </template>
   </dialog>
   <ClientDocumentComposer v-if="writing" :key="writing.id" :client="writing" :client-email="writing.email || ''"
      :initial-document-type="clientType" :starter="choice" :anchor-id="anchorId"
-    @saved="emit('saved',$event)" @close="emit('close')" @show-documents="showDocuments" />
+    @saved="emit('saved',$event)" @close="emit('close')" @show-documents="showDocuments()" />
 </template>
 <script setup>
+import SessionDrafts from './SessionDrafts.vue'
 import TemplateGallery from './TemplateGallery.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -39,6 +54,16 @@ const props=defineProps({client:Object, documents:Array, initial:Object, anchorI
 const emit=defineEmits(['close','saved','custom','practice','show-documents'])
 const router=useRouter()
 const picker=ref(null), writing=ref(null), clients=ref([]), clientId=ref(''), error=ref('')
+const batch=ref(false),batchPanel=ref(null)
+function canLeave(){
+  return !batchPanel.value?.busy && (!batchPanel.value?.unsaved || window.confirm('Discard the remaining unsaved drafts?'))
+}
+function closePicker(){if(canLeave())emit('close')}
+function toggleBatch(){if(canLeave())batch.value=!batch.value}
+function openBatchDocuments(){
+  if(!canLeave())return
+  showDocuments(selected.value.id)
+}
 const compact=ref(!!props.initial)
 const choice=ref(props.initial), library=ref(props.documents || [])
 const choices=computed(()=>documentChoices(library.value))
@@ -61,8 +86,7 @@ function start(){
   writing.value=selected.value
   picker.value.close()
 }
-function showDocuments(){
-  const id=writing.value.id
+function showDocuments(id=writing.value.id){
   emit('close')
   if (router.currentRoute.value.name==='ClientWorkspace') return emit('show-documents')
   router.push({name:'ClientWorkspace',params:{clientId:id},hash:'#section-documents'})

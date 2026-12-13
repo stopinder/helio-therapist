@@ -36,7 +36,7 @@
 
   <ResourceEditor
     v-if="resourceEditorOpen"
-    :resource="editingResource"
+    :resource="editingResource" :starter="formStarter"
     @close="closeResourceEditor"
     @saved="resourceSaved"
   />
@@ -44,13 +44,16 @@
   <teleport to="body">
     <div v-if="composerOpen" class="fixed inset-0 z-[70] bg-black/45 flex" data-testid="professional-document-composer">
       <section class="w-full h-full bg-surface-subtle flex flex-col" role="dialog" aria-modal="true" aria-labelledby="document-composer-title">
-        <header class="px-5 py-3 border-b border-border bg-surface-elevated flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <header class="max-h-[40dvh] overflow-auto px-5 py-3 border-b border-border bg-surface-elevated flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div>
             <p class="type-overline text-ink-muted">Practice document</p>
             <h2 id="document-composer-title" class="text-h3 font-semibold">{{ form.isTemplate ? 'Custom template' : current ? 'Edit document' : 'Create document' }}</h2>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span>
+            <DocumentTools :form="form" :profile="profile" :disabled="busy" @signature="form.signature=$event" />
+            <button class="text-action-link text-body-sm" :disabled="!form.body.trim() || busy" @click="makeForm">Create client form</button>
+            <span v-if="formSaved" role="status" class="text-caption">Form saved in Resources → My resources. Nothing sent.</span>
             <SaveTemplate :profile="profile" v-if="!form.isTemplate" :form="form" @saved="refresh" />
             <button class="button-secondary" :disabled="busy || !form.title.trim()" @click="save">{{ form.isTemplate?'Save template':'Save Draft' }}</button>
             <button class="button-primary" :disabled="busy || !form.title.trim() || !form.body.trim()" data-testid="document-export" @click="exportPdf">Export / Print PDF</button>
@@ -74,7 +77,7 @@
               <TemplateFields v-if="form.isTemplate" />
               <PageFields v-model:page="form.page" />
               <RichDocumentEditor :template-mode="form.isTemplate" v-model="form.body" v-model:rich-content="form.richContent" />
-              <PageFields v-model:page="form.page" footer :profile="profile" />
+              <SignatureInk :lines="form.signature" /><PageFields v-model:page="form.page" footer :profile="profile" />
             </article>
           </div>
         </div>
@@ -84,6 +87,8 @@
 </template>
 
 <script setup>
+import DocumentTools from '../components/documents/DocumentTools.vue'
+import SignatureInk from '../components/documents/SignatureInk.vue'
 import {populate} from '../lib/templateFields.js'
 import TemplateFields from '../components/documents/TemplateFields.vue'
 import PageFields from '../components/documents/PageFields.vue'
@@ -170,6 +175,13 @@ function openLinkedDocument() {
 }
 watch(() => route.query.open, id => { if (id && !loading.value) openLinkedDocument() })
 
+const formStarter=ref(null),formSaved=ref(false)
+function makeForm(){
+  formSaved.value=false
+  if(form.body.length>20000){modalError.value='Shorten this form to 20,000 characters or attach a PDF in Resources.';return}
+  formStarter.value={title:form.page?.heading || form.title,body:form.body}
+  createResource()
+}
 function openResourceEditor(resource) {
   editingResource.value = resource
   resourceEditorOpen.value = true
@@ -181,6 +193,7 @@ function createResource() {
 }
 
 function closeResourceEditor() {
+  formStarter.value=null
   resourceEditorOpen.value = false
   editingResource.value = null
 }
@@ -190,6 +203,7 @@ function updateResource(resource) {
 }
 
 function resourceSaved(resource) {
+  if(formStarter.value)formSaved.value=true
   updateResource(resource)
   closeResourceEditor()
 }
@@ -206,7 +220,7 @@ async function uploadDocument(event) {
 function startCreate(item, isTemplate=false) {
   picking.value=false
   current.value = null
-  Object.assign(form, {isTemplate, scope:item?.scope || 'practice',documentType:item?.id || 'other',
+  Object.assign(form, {signature:null,isTemplate, scope:item?.scope || 'practice',documentType:item?.id || 'other',
     title:item?.title || '', recipient:'', purpose:item?.purpose || '', body:item?.body || '',
     richContent:item?.richContent ? JSON.parse(JSON.stringify(item.richContent)) : null})
   form.page=pageFor({saved:item?.page,kind:form.documentType,profile:profile.value,title:form.title})
@@ -214,6 +228,7 @@ function startCreate(item, isTemplate=false) {
   baseline.value = snapshot()
   saveMessage.value = 'Not saved yet'
   modalError.value = ''
+  formSaved.value=false
   composerOpen.value = true
 }
 
@@ -221,15 +236,16 @@ function edit(document) {
   if(document.clientId) return router.push({name:'ClientWorkspace',params:{clientId:document.clientId},query:{document:document.id}})
   form.isTemplate=!!document.content?.isTemplate
   current.value = document
-  Object.assign(form, { scope: document.scope, documentType: document.documentType, title: document.title, recipient: document.recipient, purpose: document.purpose, body: document.content?.body || '', richContent: document.content?.richContent || null })
+  Object.assign(form, { signature:document.content?.signature || null, scope: document.scope, documentType: document.documentType, title: document.title, recipient: document.recipient, purpose: document.purpose, body: document.content?.body || '', richContent: document.content?.richContent || null })
   form.page=pageFor({saved:document.content?.page,kind:form.documentType,profile:profile.value,title:form.title,recipient:form.recipient})
   baseline.value = snapshot()
   saveMessage.value = 'Saved'
   modalError.value = ''
+  formSaved.value=false
   composerOpen.value = true
 }
 
-function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { page:form.page, isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
+function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { page:form.page, ...(form.signature?{signature:form.signature}:{}), isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
 async function persist() { current.value = current.value ? await saveDocumentDraft(current.value, changes()) : await createUnscopedDocumentDraft({ scope: form.scope, ...changes() }); baseline.value = snapshot(); saveMessage.value = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} to Documents`; await refresh(); return current.value }
 async function save() { if (busy.value || !form.title.trim()) return; busy.value = true; modalError.value = ''; try { await persist() } catch (e) { modalError.value = e.message || 'Could not save this document draft.' } finally { busy.value = false } }
 async function exportPdf() { if (busy.value) return; busy.value = true; modalError.value = ''; try { await persist(); window.print() } catch (e) { modalError.value = e.message || 'Could not prepare this document for export.' } finally { busy.value = false } }

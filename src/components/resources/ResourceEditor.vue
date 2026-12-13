@@ -4,6 +4,7 @@
       <form class="space-y-4" @submit.prevent="save">
         <h2 id="resource-editor-title" class="text-h3 font-semibold">{{ resource ? 'Edit resource' : 'Add resource' }}</h2>
         <fieldset :disabled="saving" class="space-y-4">
+          <p v-if="starter" class="text-body-sm">This creates a reusable client form from the document text. Remove personal details and fill any gaps before saving. Choose a client separately from Resources to send it.</p>
           <label class="block text-body-sm">Title<input v-model="draft.title" class="control-field mt-1 w-full" maxlength="160" required /></label>
           <label class="block text-body-sm">Description (optional)<textarea v-model="draft.description" class="control-field mt-1 w-full" rows="2" maxlength="1200" /></label>
           <label class="block text-body-sm">Resource text<textarea v-model="draft.formDefinition.contentText" class="control-field mt-1 w-full" rows="4" :maxlength="RESOURCE_TEXT_LIMIT" placeholder="Paste text here or attach a PDF below" /></label>
@@ -46,7 +47,7 @@
                   <label>Step<input v-model.number="item.step" type="number" min="1" /></label>
                 </div>
 
-                <label class="required-row"><input v-model="item.required" type="checkbox" /> Required</label>
+                <label v-if="item.type!=='signature'" class="required-row"><input v-model="item.required" type="checkbox" /> Required</label>
               </article>
             </div>
             <details v-if="draft.formDefinition.items.length" class="space-y-2">
@@ -54,6 +55,7 @@
               <ResourceFormRenderer v-model="previewAnswers" :definition="draft.formDefinition" />
             </details>
           </details>
+          <label v-if="starter" class="flex gap-2 text-body-sm"><input v-model="reviewed" type="checkbox"/>I’ve reviewed this form and removed all client information.</label>
         </fieldset>
         <p v-if="error" role="alert" class="text-body-sm text-state-danger">{{ error }}</p>
         <div class="flex justify-end gap-2">
@@ -66,17 +68,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import ResourceFormRenderer from './ResourceFormRenderer.vue'
 import { RESOURCE_FILE_LIMIT, RESOURCE_TEXT_LIMIT } from '../../lib/resourceContent.js'
 import { authenticatedFetch } from '../../lib/api.js'
 
-const props = defineProps({ resource: { type: Object, default: null } })
+const props = defineProps({ starter:Object, resource: { type: Object, default: null } })
 const emit = defineEmits(['close','saved'])
 
 const baseDefinition = props.resource?.version?.form_definition || { schema: 'helio-form-v1', version: 1, items: [] }
 const draft = reactive({
-  title: props.resource?.title || '',
+  title: props.resource?.title || props.starter?.title || '',
   description: props.resource?.subtitle || '',
   formDefinition: JSON.parse(JSON.stringify(baseDefinition))
 })
@@ -88,7 +90,12 @@ const attachmentName = baseDefinition.attachment?.name
 const previewAnswers = ref({})
 const saving = ref(false)
 const error = ref('')
+if(props.starter && !props.resource){
+  draft.formDefinition.contentText=props.starter.body
+  addBlock('signature')
+}
 const blockTypes = [
+  { type:'signature',label:'Electronic signature' },
   { type: 'short_text', label: 'Short answer' },
   { type: 'long_text', label: 'Long answer' },
   { type: 'scale', label: 'Scale' },
@@ -96,7 +103,10 @@ const blockTypes = [
   { type: 'checkboxes', label: 'Checkboxes' },
 ]
 
+const reviewed=ref(false)
+watch([draft,file],()=>{reviewed.value=false},{deep:true})
 const canSave = computed(() => draft.title.trim()
+  && (!props.starter || (draft.formDefinition.contentText?.trim() && draft.formDefinition.contentText.length<=RESOURCE_TEXT_LIMIT && reviewed.value))
   && (file.value || attachmentName || draft.formDefinition.contentText?.trim() || draft.formDefinition.items.length)
   && draft.formDefinition.items.every(item => item.label?.trim()))
 
@@ -131,10 +141,11 @@ function newId() {
   return `field_${Date.now()}_${Math.random().toString(36).slice(2,7)}`
 }
 function blockLabel(type) {
-  return ({short_text:'Short answer',long_text:'Long answer',scale:'Scale',single_choice:'Multiple choice',checkboxes:'Checkboxes'})[type] || 'Field'
+  return ({signature:'Electronic signature',short_text:'Short answer',long_text:'Long answer',scale:'Scale',single_choice:'Multiple choice',checkboxes:'Checkboxes'})[type] || 'Field'
 }
 function addBlock(type) {
   const item = { id:newId(), type, label:'', help:'', required:true }
+  if(type==='signature')item.label='Electronic signature'
   if (type === 'scale') Object.assign(item,{min:0,max:10,step:1})
   if (type === 'single_choice' || type === 'checkboxes') item.choices = [['1','Option 1'],['2','Option 2']]
   draft.formDefinition.items.push(item)

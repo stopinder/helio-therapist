@@ -2,7 +2,7 @@ import crypto from 'crypto'
 import { getSupabaseClient } from './_lib/supabase.js'
 import { calculatePhq9, isPhq9Definition } from '../src/lib/phq9.js'
 import { resourceAttachmentLink } from './_lib/resource-content.js'
-import { formItems, validateStructuredAnswers } from '../src/lib/resourceForms.js'
+import { signedAnswers, formItems, validateStructuredAnswers } from '../src/lib/resourceForms.js'
 
 const hash = token => crypto.createHash('sha256').update(String(token || '')).digest('hex')
 const tokenFrom = value => String(value || '').trim()
@@ -61,7 +61,7 @@ export default async function handler(req, res) {
       if (!score) return res.status(400).json({ error: 'Please answer every question before submitting.' })
       result = await supabase.rpc('submit_client_completion', {
         p_assignment_id: assignment.id,
-        p_answers: req.body.answers,
+        p_answers: signedAnswers(definition,req.body.answers,submittedAt,assignment.resource_version_id),
         p_scores: { total: score.total, itemScores: score.itemScores },
         p_calculation_version: score.calculationVersion,
         p_submitted_at: submittedAt
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     } else {
       result = await supabase.rpc('submit_client_structured_response', {
         p_assignment_id: assignment.id,
-        p_answers: req.body.answers,
+        p_answers: signedAnswers(definition,req.body.answers,submittedAt,assignment.resource_version_id),
         p_submitted_at: submittedAt
       })
     }

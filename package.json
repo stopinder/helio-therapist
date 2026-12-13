@@ -34,6 +34,7 @@
     "@vercel/functions": "^3.11.1",
     "@vercel/speed-insights": "^2.0.0",
     "cookie": "^2.0.1",
+    "docx": "^9.16.2",
     "fflate": "^0.8.4",
     "music-metadata": "^12.2.3",
     "openai": "^6.15.0",
