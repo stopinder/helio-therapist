@@ -124,11 +124,6 @@ function editorPlainText(instance) {
   return instance.getText({ blockSeparator: '\n\n' }).replace(/\n{3,}/g, '\n\n').trimEnd()
 }
 
-function verticalMargins(element) {
-  const style = getComputedStyle(element)
-  return (Number.parseFloat(style.marginTop) || 0) + (Number.parseFloat(style.marginBottom) || 0)
-}
-
 function schedulePagination() {
   cancelAnimationFrame(paginationFrame)
   paginationFrame = requestAnimationFrame(() => {
@@ -136,20 +131,31 @@ function schedulePagination() {
   })
 }
 
-function resetAutomaticSpacing(root) {
-  for (const child of root.children) {
-    child.style.removeProperty('--auto-page-spacer')
-    child.classList.remove('auto-page-break-before')
+// ProseMirror restores attributes written directly to its editable children.
+// Decorations keep spacing in the view and out of the stored document.
+let spacing = DecorationSet.empty
+const pagination = Extension.create({
+  name: 'documentPagination',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      props: { decorations: state => state.doc === measuredDoc ? spacing : null }
+    })]
   }
-}
+})
+let measuredDoc = null
 
 function recalculatePagination() {
   const root = editorHost.value?.querySelector('.document-prosemirror')
   if (!root) return
 
-  resetAutomaticSpacing(root)
+  if (editor.isDestroyed || !root.clientWidth) return
+  const doc = editor.state.doc
+  const positions = []
+  doc.forEach((node, from) => positions.push([from, from + node.nodeSize]))
+  const decorations = []
+  editorHost.value.classList.add('measuring-pages')
 
-  const children = [...root.children]
+  const children = positions.map(([from]) => editor.view.nodeDOM(from))
   const gaps = []
   const paper = root.closest('.document-paper, .clinical-paper')
   const paperRect = paper?.getBoundingClientRect()
@@ -159,45 +165,50 @@ function recalculatePagination() {
   let page = 1
   let pageStart = 0
   let capacity = Math.max(80 * MM_TO_PX, PAGE_HEIGHT_PX - PAGE_BOTTOM_PADDING_PX - rootOffset)
-  let used = 0
+  const fullCapacity = PAGE_HEIGHT_PX - PAGE_TOP_PADDING_PX - PAGE_BOTTOM_PADDING_PX
+  // Adjacent margins collapse. Measure rendered bounds instead of summing margins.
+  const bounds = children.map(child => child.getBoundingClientRect())
+  editorHost.value.classList.remove('measuring-pages')
+  let shift = 0
+  let hasContent = false
+  let previousBottom = 0
 
-  const moveToNextPage = child => {
-    const remaining = Math.max(0, capacity - used)
-    const spacer = remaining + PAGE_BOTTOM_PADDING_PX + PAGE_GAP_PX + PAGE_TOP_PADDING_PX
-    child.style.setProperty('--auto-page-spacer', `${spacer}px`)
-    child.classList.add('auto-page-break-before')
-    gaps.push({ page, top: pageStart + capacity + PAGE_BOTTOM_PADDING_PX })
-    page += 1
-    pageStart += capacity + PAGE_BOTTOM_PADDING_PX + PAGE_GAP_PX + PAGE_TOP_PADDING_PX
-    capacity = PAGE_HEIGHT_PX - PAGE_TOP_PADDING_PX - PAGE_BOTTOM_PADDING_PX
-    used = 0
-  }
+  for (const [index, child] of children.entries()) {
+    const rect = bounds[index]
+    const manual = child.matches('[data-page-break]')
+    const next = bounds[index + 1]
+    const keepWithNext = child.matches('h1,h2,h3') && next &&
+      !children[index + 1].matches('[data-page-break]') && next.bottom - rect.top <= fullCapacity
+    const end = keepWithNext ? next.bottom : rect.bottom
 
-  for (let index = 0; index < children.length; index += 1) {
-    const child = children[index]
-    const isManualBreak = child.matches('[data-page-break]')
-    const blockHeight = child.getBoundingClientRect().height + verticalMargins(child)
-
-    if (isManualBreak) {
-      if (used > 0) moveToNextPage(child)
-      continue
+    if (hasContent && (manual || end - rootRect.top + shift > pageStart + capacity)) {
+      // A single oversized block may extend beyond the nominal page boundary.
+      const gapTop = Math.max(pageStart + capacity, previousBottom) + PAGE_BOTTOM_PADDING_PX
+      gaps.push({ page, top: gapTop })
+      page++
+      pageStart = gapTop + PAGE_GAP_PX + PAGE_TOP_PADDING_PX
+      capacity = fullCapacity
+      decorations.push(Decoration.node(...positions[index], {
+        class: 'auto-page-break-before',
+        style: `--auto-page-spacer:${pageStart - previousBottom}px`
+      }))
+      shift = pageStart - (rect.top - rootRect.top)
+      hasContent = false
     }
-
-    const nextChild = children[index + 1]
-    const keepWithNext = child.matches('h1,h2,h3') && nextChild && !nextChild.matches('[data-page-break]')
-      ? Math.min(nextChild.getBoundingClientRect().height + verticalMargins(nextChild), 64)
-      : 0
-    const requiredHeight = blockHeight + keepWithNext
-
-    if (used > 0 && used + requiredHeight > capacity) moveToNextPage(child)
-    used += blockHeight
+    if (!manual) {
+      previousBottom = rect.bottom - rootRect.top + shift
+      hasContent = true
+    }
   }
 
+  measuredDoc = doc
+  spacing = DecorationSet.create(doc, decorations)
+  editor.view.updateState(editor.state)
   pageGaps.value = gaps
   pageCount.value = Math.max(1, page)
-  const minHeight = pageStart + capacity + PAGE_BOTTOM_PADDING_PX
+  const minHeight = Math.max(pageStart + capacity, previousBottom) + PAGE_BOTTOM_PADDING_PX
   root.style.minHeight = `${Math.ceil(minHeight)}px`
-  finalPageNumberTop.value = Math.max(0, pageStart + capacity + PAGE_BOTTOM_PADDING_PX - 18)
+  finalPageNumberTop.value = Math.max(0, minHeight - 18)
 }
 
 // Render the signature outside the editable document model at the last caret.
@@ -241,6 +252,7 @@ const editor = new Editor({
     StarterKit.configure({
       heading: { levels: [2, 3] }
     }),
+    pagination,
     signatureWidget,
     PageBreak
   ],
@@ -328,7 +340,7 @@ onBeforeUnmount(() => {
 .document-dictation-error{margin:-.5rem 0 .75rem;font-size:11px;color:var(--state-danger)}
 .document-pagination-surface{position:relative}
 .document-editor-content{width:100%;position:relative;z-index:2;overflow:visible}
-.document-prosemirror{outline:0;font:400 10.5pt/1.4 'Noto Sans',Arial,sans-serif;color:#26343b;transition:min-height .12s ease}
+.document-prosemirror{display:flow-root;outline:0;font:400 10.5pt/1.4 'Noto Sans',Arial,sans-serif;color:#26343b;transition:min-height .12s ease}
 .document-prosemirror p{margin:0 0 .9em}
 .document-prosemirror h2{font-size:15pt;line-height:1.3;font-weight:700;color:#17242b;margin:1.4em 0 .55em}
 .document-prosemirror h3{font-size:12.5pt;line-height:1.35;font-weight:700;color:#17242b;margin:1.2em 0 .45em}
@@ -336,7 +348,7 @@ onBeforeUnmount(() => {
 .document-prosemirror li{margin:.25em 0}
 .document-prosemirror blockquote{margin:1em 0;padding:.1em 0 .1em 1rem;border-left:3px solid #cfd8dc;color:#52616b}
 .document-prosemirror hr{border:0;border-top:1px solid #dbe2e5;margin:1.5em 0}
-.document-prosemirror > .auto-page-break-before{margin-top:var(--auto-page-spacer)!important}
+@media screen { .document-rich-editor:not(.measuring-pages) .document-prosemirror > .auto-page-break-before{margin-top:var(--auto-page-spacer)!important} }
 .document-prosemirror .document-page-break{position:relative;height:0;margin:0;border:0;background:transparent;break-after:page;page-break-after:always}
 .document-prosemirror .document-page-break span{display:none}
 .document-prosemirror:empty:before{content:attr(data-placeholder);color:#9aa5aa;pointer-events:none}
@@ -348,6 +360,7 @@ onBeforeUnmount(() => {
 @media print{
   .document-editor-toolbar,.document-auto-page-gap,.document-final-page-number{display:none!important}
   .document-prosemirror{min-height:0!important}
+  .document-prosemirror :is(h1,h2,h3){break-after:avoid}
   .document-prosemirror > .auto-page-break-before{margin-top:0!important}
   .document-prosemirror .document-page-break{height:0;margin:0;border:0;background:none}
 }

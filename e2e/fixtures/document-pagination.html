@@ -1,0 +1,8 @@
+<div id="app"></div><script type=module>
+import { createApp,h } from 'vue'
+import Editor from '../../src/components/documents/RichDocumentEditor.vue'
+const text=(type,text)=>({type,attrs:type==='heading'?{level:2}:{},content:[{type:'text',text}]})
+const content=Array.from({length:24},(_,i)=>[text('heading','Section '+i),text('paragraph','A fictional paragraph to test the page boundaries. '.repeat(5))]).flat()
+content.splice(14,0,{type:'pageBreak'})
+createApp({render:()=>h(Editor,{richContent:{type:'doc',content}})}).mount('#app')
+</script>
