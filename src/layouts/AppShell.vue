@@ -92,7 +92,6 @@ import AskHeliosPanel from '../components/ui/AskHeliosPanel.vue'
 const { closeHelp } = useHelp()
 const route = useRoute()
 watch(() => route.fullPath, closeHelp)
-watch(() => route.params.clientId, refreshQuickCaptureContext, { immediate:true })
 const router = useRouter()
 const isMobileMenuOpen = ref(false)
 const accountIdentity = ref({ name: 'Signed in', subtitle: '', initials: '·', practiceName: '', practiceLogoUrl: '' })
@@ -179,19 +178,20 @@ async function refreshReminders() {
   }
 }
 
-async function refreshQuickCaptureContext() {
-  const clientId = typeof route.params.clientId === 'string' ? route.params.clientId : ''
-  if (!clientId) {
-    quickCaptureClientName.value = ''
-    return
-  }
+watch(() => route.params.clientId, async (clientId, previousId, onCleanup) => {
+  quickCaptureClientName.value = ''
+  if (typeof clientId !== 'string' || !clientId) return
+
+  // A slow lookup must never label a different client's reflection.
+  let active = true
+  onCleanup(() => { active = false })
   try {
     const current = await getClient({ clientId })
-    quickCaptureClientName.value = current?.display_name || current?.name || ''
+    if (active) quickCaptureClientName.value = current?.display_name || current?.name || ''
   } catch {
-    quickCaptureClientName.value = ''
+    // Keep the name blank when the client cannot be loaded.
   }
-}
+}, { immediate: true })
 
 async function continueReflection(reflection) {
   if (!reflection?.id) return

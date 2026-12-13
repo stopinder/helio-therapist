@@ -26,6 +26,12 @@ test('tagged landing visit sends exactly one sanitised request across SPA naviga
 test('sign-in and authenticated workspace send no PostHog traffic', async ({ page }) => {
   const requests = []
   await page.route('https://capture.example.com/**', route => { requests.push(route.request()); return route.abort() })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    window.rejections = []
+    window.addEventListener('unhandledrejection', event => window.rejections.push(String(event.reason)))
+  })
   const userId = '11111111-1111-4111-8111-111111111111'
   const email = 'therapist@example.com'
   const now = Math.floor(Date.now() / 1000)
@@ -43,10 +49,14 @@ test('sign-in and authenticated workspace send no PostHog traffic', async ({ pag
   await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/overview$/)
   await expect(page.getByTestId('workspace-shell')).toBeVisible()
+  await page.getByRole('button', { name: 'Quick capture', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Quick capture' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close quick capture' }).click()
   await page.getByRole('link', { name: 'Clients', exact: true }).first().click()
   await expect(page).toHaveURL(/\/clients$/)
   await page.waitForTimeout(500)
   expect(requests).toHaveLength(0)
+  expect([...errors, ...await page.evaluate(() => window.rejections)]).toEqual([])
 })
 
 for (const width of [1440, 1121, 390, 320]) {
