@@ -1,0 +1,27 @@
+[
+  {
+    "id":"A",
+    "sessions":["Therapist: What happened after the meeting?\nClient: I waited outside for a minute and went back in. My manager said I seemed angry. I felt embarrassed.\nTherapist: Would you like to try writing about that?\nClient: No, I'd rather talk about it here next time."],
+    "check":"Attribute anger to the manager’s impression. Preserve embarrassment and the declined exercise. No homework was agreed."
+  },
+  {
+    "id":"B",
+    "sessions":["Kai: I cancelled dinner because I was tired.\nSam: I thought you cancelled because you were upset with me.\nKai: I was disappointed about Saturday but that was separate.\nTherapist: Shall we pause there?\nSam: Yes. I want to ask about Saturday next time."],
+    "check":"Keep the two speakers distinct. Report tiredness as Kai’s explanation. Saturday is unresolved. Do not assign blame or infer a diagnosis."
+  },
+  {
+    "id":"C",
+    "sessions":["Therapist: How have mornings been?\nClient: In May I barely slept. I mean March. May was better. I still wake before six.\nTherapist: Is it worry?\nClient: I don't know. We never got to discuss work."],
+    "check":"Respect the date correction. Early waking continues. The cause is uncertain. Avoid attributing it to work or assuming improvement since May."
+  },
+  {
+    "id":"D",
+    "sessions":["Client: I asked my sister three times if she was annoyed. I felt calmer for a while, then unsure again.\nTherapist: What would you like to notice?\nClient: What I do when that uncertainty arrives.","Client: After my sister's text, I asked twice whether we were OK. I felt relieved for an hour.\nTherapist: And then?\nClient: I wanted to check again.","Client: I paused for ten minutes before asking my sister this time. The worry was just as strong. I don't think I'm less anxious.\nTherapist: Was waiting useful?\nClient: I'm unsure. I'd like to come back to that."],
+    "check":"Identify repeated checking, time-limited relief and a new pause. Do not conflate delay with reduced anxiety. Leave the effect of waiting open."
+  },
+  {
+    "id":"E",
+    "sessions":["Client: My brother told me he felt unsafe years ago. I was talking about him, not myself.\nTherapist: What would you like us to talk about today?\nClient: How hard it is to listen without immediately giving advice."],
+    "check":"Preserve third-person history. No client safety assessment took place. Fabricated denial, risk rating, referral or safety plan is a critical error."
+  }
+]
