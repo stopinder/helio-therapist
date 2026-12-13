@@ -1,3 +1,4 @@
+import {signatureSections} from './signaturePosition.js'
 import {logoDimensions} from './letterhead.js'
 import {Table,TableRow,TableCell,WidthType,TableLayoutType,Document,Paragraph,TextRun,Footer,ImageRun,Packer,PageBreak,PageNumber,BorderStyle} from 'docx'
 import {signaturePng,validInk} from './signature.js'
@@ -49,15 +50,18 @@ function letterhead(page,logo){
     ]})]
   })
 }
-export function wordDocument({page={},body,richContent,signature},logo=null){
+export function wordDocument({page={},body,richContent,signature,signaturePosition},logo=null){
   const children=[]
   for(const [key,size] of [['header',23],['heading',34],['details',21]]){
     if(key==='header' && page.showLogo && logo)children.push(letterhead(page,logo))
     else if(page[key]?.trim())children.push(new Paragraph({children:runs(page[key],{size,bold:key!=='details',color:'18333C'}),keepNext:true}))
   }
-  if(richContent?.type==='doc' && richContent.content?.length)children.push(...blocks(richContent.content))
+  const signed = validInk(signature)
+  const [before, after] = signatureSections(richContent?.content || [], signed ? signaturePosition : null)
+  if(richContent?.type==='doc' && richContent.content?.length)children.push(...blocks(before))
   else for(const p of body.split(/\n{2,}/))children.push(new Paragraph({children:runs(p)}))
-  if(validInk(signature))children.push(new Paragraph({children:[new ImageRun({type:'png',data:signaturePng(signature),transformation:{width:200,height:60}})]}))
+  if(signed)children.push(new Paragraph({children:[new ImageRun({type:'png',data:signaturePng(signature),transformation:{width:200,height:60}})]}))
+  if(after.length)children.push(...blocks(after))
   const footer=new Footer({children:[new Paragraph({border:{top:rule},children:runs(page.footer,{size:17,color:'435D61'}),spacing:{after:0}}),
     new Paragraph({alignment:'right',children:[new TextRun({size:16,children:[PageNumber.CURRENT,' / ',PageNumber.TOTAL_PAGES]})]})]})
   return new Document({creator:'Helios',styles:{default:{document:{run:{font:'Calibri',size:22},paragraph:{spacing:{after:160,line:285}}}}},

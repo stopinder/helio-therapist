@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-wrap gap-3 items-center text-body-sm">
     <button type="button" class="button-secondary" :disabled="disabled || busy || !form.body?.trim() || (form.page?.showLogo && profile?.logoError)" @click="download">{{busy?'Preparing Word…':'Export Word'}}</button>
-    <button v-if="!form.isTemplate" type="button" class="text-action-link" :disabled="disabled" @click="toggle">{{form.signature?'Remove signature':'Insert signature'}}</button>
+    <button v-if="!form.isTemplate" type="button" class="text-action-link" :disabled="disabled" @mousedown.prevent @click="toggle" title="Place the cursor in the document before inserting your signature">{{form.signature?'Remove signature':'Insert signature'}}</button>
     <span v-if="message" role="status" class="text-caption">{{message}}</span>
   </div>
 </template>
@@ -19,7 +19,7 @@ watch(()=>[props.form.body,props.form.richContent,props.form.page],()=>{
     emit('signature',null)
     message.value='Content changed. Insert your signature again after reviewing.'
   }
-},{deep:true})
+}, {deep:true, flush:'sync'})
 function toggle(){
   message.value=''
   if(props.form.signature)return emit('signature',null)

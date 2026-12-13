@@ -1,3 +1,4 @@
+import {signatureSections} from '../../src/lib/signaturePosition.js'
 import {logoDimensions} from '../../src/lib/letterhead.js'
 import {validInk} from '../../src/lib/signature.js'
 import {footerParts} from '../../src/lib/therapistFooter.js';
@@ -186,7 +187,7 @@ function renderRichNodes(pdf,nodes,pageWidth,{indent=0}={}){
       continue;
     }
     if(node.type==='bulletList'||node.type==='orderedList'){
-      let index=1;
+      let index=node.attrs?.start || 1;
       for(const item of node.content||[]){
         if(item.type!=='listItem')continue;
         const value=listItemText(item);
@@ -278,11 +279,13 @@ export async function buildDocumentPdf(draft,logo=null){
 
   }
   const richContent=draft.content?.richContent;
-  if(richContent?.type==='doc'&&Array.isArray(richContent.content))renderRichNodes(pdf,richContent.content,pageWidth);
+  const signed = validInk(draft.content?.signature)
+  const [before, after] = signatureSections(richContent?.content || [], signed ? draft.content.signaturePosition : null)
+  if(richContent?.type==='doc'&&Array.isArray(richContent.content))renderRichNodes(pdf,before,pageWidth);
   else if(isSessionSummary(draft))renderRichNodes(pdf,summaryBodyToRichContent(draft.content?.body||'').content,pageWidth);
   else renderPlainBody(pdf,text(draft.content?.body||'').trim(),pageWidth);
 
-  if(validInk(draft.content?.signature)){
+  if(signed){
     ensureSpace(pdf,54)
     pdf.save().translate(pdf.page.margins.left,pdf.y+3).scale(0.3125).lineWidth(2.5).lineCap('round').lineJoin('round')
     for(const [first,...rest] of draft.content.signature){
@@ -291,6 +294,8 @@ export async function buildDocumentPdf(draft,logo=null){
       pdf.stroke('#18333c')
     }
     pdf.restore()
+    pdf.y += 54
+    if(after.length)renderRichNodes(pdf,after,pageWidth)
   }
   addBufferedFooters(pdf,footer);
   pdf.end();
