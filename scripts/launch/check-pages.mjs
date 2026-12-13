@@ -19,6 +19,9 @@ try {
    }
    if(path==='/pilot')assert.match(await page.locator('a[href^="mailto:"]').first().getAttribute('href'),/subject=.*&body=/)
    if(path==='/'){
+    const practice=page.getByRole('region',{name:'Built by psychotherapists, for psychotherapists.'})
+    assert.ok(await practice.isVisible())
+    assert.match(await practice.innerText(), /Helios is part of Chrysalis Therapy Services/)
     const menu=page.locator('.menu-button')
     const compact=await menu.isVisible()
     assert.ok(await page.locator('header a[href="#tour"]').isVisible())

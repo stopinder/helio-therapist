@@ -41,6 +41,16 @@
       </div>
     </section>
 
+    <section class="practice-intro" aria-labelledby="practice-heading">
+      <div class="landing-container practice-inner">
+        <h2 id="practice-heading">Built by psychotherapists,<br /> for psychotherapists.</h2>
+        <div>
+          <p>Helios is part of <strong>Chrysalis Therapy Services</strong>, a practice providing therapy and psychotherapy.</p>
+          <p>We built Helios around the moments between sessions, when we’re writing up notes, thinking about what to bring to supervision or finding where we left off with a client.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="tour" aria-labelledby="tour-heading" class="landing-container tour-layout">
       <div>
         <p class="eyebrow">Two-minute tour</p>
@@ -1622,6 +1632,30 @@ const trustPrinciples = [
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.practice-intro {
+  background: #e2e8de;
+  color: var(--landing-ink);
+}
+.practice-inner {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: center;
+  gap: 6%;
+  padding-block: clamp(32px, 4vw, 60px);
+}
+.practice-inner h2 {
+  font: 500 clamp(26px, 3.2vw, 48px)/1.12 var(--font-editorial);
+  margin: 0;
+}
+.practice-inner p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.practice-inner p + p {margin-top: 10px}
+@media (max-width: 800px) {
+  .practice-inner {grid-template-columns: 1fr; gap: 18px}
 }
 .tour-layout {
   display: grid;
