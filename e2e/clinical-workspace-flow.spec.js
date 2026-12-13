@@ -19,7 +19,12 @@ async function fixture(page,{entry='inbox',assigned=false,existing=true,finalise
   return {requests,errors};
 }
 async function assertWorkspace(page,requests,{existing=true}={}) {
-  await expect(page.getByRole('heading',{name:'Prepare session summary'})).toBeVisible();
+  if (existing) {
+    await expect(page.getByRole('heading',{name:'Session summary',level:2})).toBeVisible();
+    await page.getByRole('button',{name:'Generation settings',exact:true}).click();
+  } else {
+    await expect(page.getByRole('heading',{name:'Prepare session summary'})).toBeVisible();
+  }
   await expect(page.getByRole('combobox',{name:'Summary approach',exact:true})).toBeVisible();
   const route=await page.evaluate(()=>({params:window.flowRouter.currentRoute.value.params,query:window.flowRouter.currentRoute.value.query}));
   expect(route.params).toEqual({clientId,sessionId:sessionRef});
@@ -62,7 +67,7 @@ test('fresh source opens lens preparation without generating anything',async({pa
   const {requests,errors}=await fixture(page,{entry:'client',assigned:true,existing:false});await page.getByRole('link',{name:'Open Clinical Workspace',exact:true}).click();await assertWorkspace(page,requests,{existing:false});await expect(page.getByRole('button',{name:'Generate summary',exact:true})).toBeVisible();expect(errors).toEqual([]);
 });
 test('client transcript reader fetches the original on demand',async({page})=>{
-  const {requests,errors}=await fixture(page,{entry:'client',assigned:true});await page.getByRole('button',{name:'View transcript',exact:true}).click();await expect(page.getByText('Client: I felt curious about both positions.',{exact:false})).toBeVisible();expect(requests.some(item=>item.query===`?id=${sourceId}`)).toBe(true);expect(errors).toEqual([]);
+  const {requests,errors}=await fixture(page,{entry:'client',assigned:true});await page.getByRole('button',{name:'View transcript',exact:true}).click();await expect(page.getByRole('region',{name:'Readable transcript'}).getByRole('article').filter({hasText:'Client'}).getByText('I felt curious about both positions.')).toBeVisible();expect(requests.some(item=>item.query===`?id=${sourceId}`)).toBe(true);expect(errors).toEqual([]);
 });
 test('assigned History card has the primary clinical workspace action',async({page})=>{
   const {requests}=await fixture(page,{assigned:true});await page.getByRole('button',{name:'History',exact:true}).click();await page.getByRole('button',{name:'Open Clinical Workspace',exact:true}).click();await assertWorkspace(page,requests);

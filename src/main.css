@@ -58,3 +58,17 @@ body { background:var(--surface-canvas); }
 .inbox-control.active { border-color:var(--accent); background:var(--accent); color:var(--text-on-action); font-weight:600; }
 .inbox-control:disabled { opacity:.6; cursor:wait; }
 @media (pointer:coarse) { .inbox-control { min-height:var(--control-target); } }
+
+.workspace-page {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2rem);
+  min-width: 0;
+}
+.workspace-page.workspace-settings { max-width: 48rem; }
+.workspace-page :is(a, button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--accent);
+}

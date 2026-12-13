@@ -138,10 +138,10 @@
 
 <script setup>
 import { clearInboxReturnContexts } from './lib/transcriptInboxNavigation.js'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { defineAsyncComponent, computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppShell from './layouts/AppShell.vue'
-import GlobalWhisperFallback from './components/ui/GlobalWhisperFallback.vue'
+const AppShell = defineAsyncComponent(() => import('./layouts/AppShell.vue'))
+const GlobalWhisperFallback = defineAsyncComponent(() => import('./components/ui/GlobalWhisperFallback.vue'))
 import { supabase } from './lib/supabase.js'
 
 const route = useRoute()

@@ -23,7 +23,10 @@ export function useCalendar() {
   const lastSyncedAt = ref(null)
   const abortController = ref(null)
 
-  async function loadData() {
+  let revision=0
+  async function loadData(range=null) {
+    const current=++revision
+    const sync=loadGoogleEvents(range?.start && range?.end ? range : null)
     loading.value = true
     error.value = null
     try {
@@ -32,16 +35,18 @@ export function useCalendar() {
         listScheduledAppointments(),
         listClients()
       ])
+      if(current!==revision)return
       sessions.value = sessionsData
       appointments.value = appointmentsData
       clients.value = clientsData
-      await loadGoogleEvents()
+
     } catch (e) {
-      console.error('Failed to load Helios schedule:', e)
+      if(current!==revision)return
       error.value = 'Failed to load schedule. Please try again.'
     } finally {
-      loading.value = false
+      if(current===revision)loading.value = false
     }
+    await sync
   }
 
   async function loadGoogleEvents(customRange = null) {
@@ -56,7 +61,9 @@ export function useCalendar() {
       if (!statusRes.ok) throw new Error('Status check failed')
 
       const statusData = await statusRes.json()
+      if(signal.aborted)return
       isGoogleConnected.value = !!statusData.connected
+      if(!isGoogleConnected.value)googleEvents.value=[]
       googleAccount.value = statusData.email || ''
       lastSyncedAt.value = statusData.last_synced_at || null
 
@@ -90,6 +97,7 @@ export function useCalendar() {
         const eventsRes = await authenticatedFetch(`/api/google/events?${params.toString()}`, { signal })
         if (eventsRes.ok) {
           const eventsData = await eventsRes.json()
+          if(signal.aborted)return
           const newEvents = eventsData.events || []
           
           // Merge strategy: replace events in the fetched range, keep others
@@ -104,6 +112,7 @@ export function useCalendar() {
           googleEvents.value = Array.from(merged.values())
         } else {
           const errData = await eventsRes.json().catch(() => ({}))
+          if(signal.aborted)return
           if (errData.code === 'GOOGLE_REAUTH_REQUIRED' || eventsRes.status === 403) {
             googleError.value = 'RECONNECT_REQUIRED'
             googleEvents.value = []
@@ -112,22 +121,31 @@ export function useCalendar() {
             console.error('Google Calendar events fetch failed:', errData)
           } else {
             isGoogleConnected.value = false
+            googleEvents.value = []
           }
         }
       }
     } catch (e) {
-      if (e.name === 'AbortError') return
+      if (signal.aborted || e.name === 'AbortError') return
       console.error('Failed to load Google Calendar events:', e)
       googleError.value = 'SYNC_FAILED'
     } finally {
-      googleLoading.value = false
-      abortController.value = null
+      if(abortController.value?.signal===signal){
+        googleLoading.value = false
+        abortController.value = null
+      }
     }
   }
 
   const normalizedEvents = computed(() => {
+    const byId=new Map(), byName=new Map()
+    for(const client of clients.value){
+      byId.set(String(client.id),client)
+      const name=client.display_name?.trim().toLowerCase()
+      if(name)byName.set(name,byName.has(name)?null:client.id)
+    }
     const scheduled = appointments.value.map(appointment => {
-      const client = clients.value.find(c => String(c.id) === String(appointment.client_id))
+      const client = byId.get(String(appointment.client_id))
       const startTime = new Date(appointment.starts_at)
       if (isNaN(startTime.getTime())) return null
       const explicitEnd = appointment.ends_at ? new Date(appointment.ends_at) : null
@@ -154,7 +172,7 @@ export function useCalendar() {
     const clinical = sessions.value
       .filter(session => session.startedAt && session.workflowStatus === 'completed' && session.completedAt)
       .map(session => {
-        const client = clients.value.find(c => String(c.id) === String(session.clientId))
+        const client = byId.get(String(session.clientId))
         const startTime = new Date(session.startedAt)
         if (isNaN(startTime.getTime())) return null
         const endTime = session.endedAt && !isNaN(new Date(session.endedAt).getTime())
@@ -179,6 +197,7 @@ export function useCalendar() {
       })
       .filter(Boolean)
 
+    const nativeSlots=new Set([...scheduled,...clinical].map(item=>item.clientId+'@'+item.start.getTime()))
     const external = googleEvents.value.map(event => {
       // Fix for all-day events: parse YYYY-MM-DD as local time to avoid timezone shifts
       const startTime = event.allDay && typeof event.start === 'string' && event.start.length === 10
@@ -191,17 +210,8 @@ export function useCalendar() {
       if (isNaN(startTime.getTime())) return null
 
       const title = (event.summary || '').trim()
-      const matchingClients = clients.value.filter(c =>
-        c.display_name && c.display_name.trim().toLowerCase() === title.toLowerCase()
-      )
-      const matchedClientId = matchingClients.length === 1 ? matchingClients[0].id : null
-
-      if (matchedClientId) {
-        const isDuplicate = [...scheduled, ...clinical].some(item =>
-          String(item.clientId) === String(matchedClientId) && item.start.getTime() === startTime.getTime()
-        )
-        if (isDuplicate) return null
-      }
+      const matchedClientId=byName.get(title.toLowerCase()) ?? null
+      if(matchedClientId && nativeSlots.has(matchedClientId+'@'+startTime.getTime()))return null
 
       return {
         id: `google-${event.id}`,

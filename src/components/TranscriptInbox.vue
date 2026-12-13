@@ -41,7 +41,7 @@
 
       </div>
 
-      <p v-if="errorMessage" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
+      <p v-if="errorMessage && !(navigationErrorId && navigationErrorId === lastAssignment?.id)" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
       <section v-if="lastAssignment" class="assignment-handoff notice success" data-testid="assignment-handoff" tabindex="-1" aria-label="Assignment confirmation">
         <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Encounter: {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p><p class="type-metadata">Assignment saved. Open Clinical Workspace to choose a lens and prepare your summary.</p></div>
         <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open Clinical Workspace' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
@@ -147,7 +147,7 @@
             <div v-else-if="isVerifiedMatch(transcript)" class="matched-note">
               <span class="matched-copy"><CheckCircle2 class="workspace-icon" aria-hidden="true" /> Assigned to {{ clientName(transcript.clientId) || 'client' }}</span>
               <button type="button" class="button-primary compact-button" :disabled="inboxBusy" @click="openLinkedSessionFromRow(transcript)">{{ navigationSavingId === transcript.id ? 'Opening workspace…' : 'Open Clinical Workspace' }}</button>
-              <span v-if="navigationErrorId === transcript.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</span>
+              <span v-if="navigationErrorId === transcript.id && lastAssignment?.id !== transcript.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</span>
             </div>
 
             <div v-else-if="transcript.clientId || transcript.sessionRef" class="matched-note"><span>The assignment needs an encounter check.</span><button class="button-secondary" @click="openTranscript(transcript)">Review assignment</button></div>
@@ -235,7 +235,7 @@
           </div>
         </div>
       </header>
-      <p v-if="errorMessage" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
+      <p v-if="errorMessage && !(navigationErrorId && navigationErrorId === lastAssignment?.id)" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
       <section v-if="lastAssignment" class="assignment-handoff notice success" data-testid="assignment-handoff" tabindex="-1" aria-label="Assignment confirmation">
         <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Encounter: {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p><p class="type-metadata">Assignment saved. Open Clinical Workspace to choose a lens and prepare your summary.</p></div>
         <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open Clinical Workspace' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>

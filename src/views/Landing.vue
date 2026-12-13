@@ -54,6 +54,7 @@
         <h2 id="tour-heading">See how Helio works</h2>
         <p>Follow a fictional case from session notes to the next appointment. See how to review a draft, notice changes and prepare for supervision.</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
+        <div><a href="#worked-example">Explore a fictional session →</a></div>
       </div>
       <video ref="tourVideo" aria-label="Helios two-minute walkthrough with on-screen instructions" controls playsinline preload="none" :poster="clientWorkspace" src="/helios-tour.mp4"></video>
     </section>
@@ -308,7 +309,7 @@
             <p class="eyebrow">The supporting layer</p>
             <h2>The practical tools stay in their place.</h2>
           </div>
-          <p>Useful infrastructure should support the clinical work, not become the product story.</p>
+          <p>Check your diary before a session, prepare a letter afterwards or review payments at the end of the week.</p>
         </div>
 
         <div class="tool-clusters">
@@ -322,10 +323,7 @@
           </article>
         </div>
 
-        <div class="tools-note">
-          <strong>Useful infrastructure stays quieter than the clinical work.</strong>
-          <p>The tools are grouped by what they help you do, rather than presented as six separate product features.</p>
-        </div>
+        <PracticeExample />
       </div>
     </section>
 
@@ -403,6 +401,7 @@
 </template>
 
 <script setup>
+import PracticeExample from '../components/PracticeExample.vue'
 import { onMounted, ref } from 'vue'
 
 const menuOpen = ref(false)
@@ -463,7 +462,7 @@ const toolClusters = [
     tone: 'practice',
     items: [
       { title: 'Calendar', body: 'See the clinical day alongside Google Calendar.' },
-      { title: 'Documents', body: 'Keep agreements, summaries and resources around the work.' },
+      { title: 'Documents', body: 'Draft letters on your practice letterhead and save layouts as reusable templates.' },
     ],
   },
   {

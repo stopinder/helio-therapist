@@ -1,9 +1,9 @@
 <template>
-  <div class="page-layout max-w-6xl mx-auto py-8 space-y-6">
+  <div class="workspace-page space-y-6">
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p class="type-overline text-ink-muted">Practice library</p>
-        <h1 class="type-h1 text-ink">Documents</h1>
+        <h1 class="type-page-title text-ink">Documents</h1>
 
       </div>
       <div class="flex flex-wrap items-center gap-2">

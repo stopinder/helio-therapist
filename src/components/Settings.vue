@@ -1,6 +1,6 @@
 <template>
-  <div class="max-w-3xl mx-auto py-6 sm:py-10 px-4 sm:px-6 w-full overflow-x-hidden">
-    <header class="mb-8 sm:mb-10"><h1 class="text-h2 sm:text-h1 font-semibold text-ink">Settings</h1></header>
+  <div class="workspace-page workspace-settings overflow-x-hidden">
+    <header class="mb-6"><h1 class="type-page-title text-ink">Settings</h1></header>
 
     <section class="mb-12" data-testid="settings-connections">
       <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Connections</h2>

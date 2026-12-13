@@ -1,12 +1,12 @@
 <template>
-  <div class="max-w-7xl mx-auto px-page py-8 md:py-10 space-y-9">
-    <GreetingHeader :eyebrow="eyebrow" :phrase="phrase" :display-name="therapistDisplayName" :supporting="supportingInformation" />
+  <div class="workspace-page space-y-6">
+    <GreetingHeader :eyebrow="eyebrow" :phrase="phrase" :display-name="therapistDisplayName" :supporting="scheduleStatus || supportingInformation" />
 
-    <SurfaceCard v-if="!loading && isNewWorkspace" class="border-accent/15 bg-accent/5">
+    <SurfaceCard v-if="!loading && !scheduleError && isNewWorkspace" class="border-accent/15 bg-accent/5">
       <p class="type-eyebrow text-ink-muted">Getting started</p>
       <h2 class="mt-2 type-body-medium text-ink">Explore a sample session or add your first client</h2>
-      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Open Clients and choose Add sample practice to explore a fictional session. You can also start with your own client. Calendar and Zoom can wait.</p>
-      <div class="mt-4 flex flex-wrap gap-2"><AppButton to="/clients" variant="primary">Go to clients</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
+      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Choose Add sample practice in Clients, then open Daniel Reed to compare a fictional transcript with the reviewed session summary. You can start without connecting Zoom or Calendar.</p>
+      <div class="mt-4 flex flex-wrap gap-2"><AppButton to="/clients" variant="primary" aria-label="Go to clients to explore a sample practice">Explore sample practice</AppButton><AppButton to="/clients?start=new">Add first client</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
     </SurfaceCard>
 
     <!-- Importing Zoom notes is a frequent entry point: keep it above the schedule, not below the fold. -->
@@ -54,11 +54,17 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-9 items-start">
       <section class="lg:col-span-2 space-y-4">
         <SectionHeader title="Today’s schedule"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
-        <SurfaceCard v-if="loading" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
-        <SurfaceCard v-else-if="todayEvents.length === 0" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
+        <p v-if="googleError && !scheduleError" role="alert" class="type-ui text-ink-secondary">
+          Google Calendar may be incomplete.
+          <router-link v-if="googleError === 'RECONNECT_REQUIRED'" to="/settings" class="underline">Reconnect in Settings</router-link>
+          <button v-else class="underline" @click="loadData()">Retry sync</button>
+        </p>
+        <SurfaceCard v-if="scheduleError" role="alert">{{ scheduleError }} <AppButton @click="loadData()">Retry schedule</AppButton></SurfaceCard>
+        <SurfaceCard v-else-if="loading || (googleLoading && !todayEvents.length)" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
+        <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
         <div v-else class="space-y-2.5">
           <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap md:flex-nowrap items-center justify-between gap-4 group">
-            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div class="type-metadata text-ink-muted mt-1">60 min</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
+            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div v-if="event.allDay || event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
             <div class="flex items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Clinical Workspace' }}</AppButton></div>
             <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open the session workspace. Please try again.</p>
           </SurfaceCard>
@@ -83,7 +89,8 @@
               </SurfaceCard>
             </router-link>
 
-            <SurfaceCard v-if="pendingWork.length === 0 && unmatchedCount === 0" tone="base" compact class="text-center">
+            <p v-if="countFailed" role="alert">Couldn’t check unmatched notes. <button class="underline" @click="updateUnmatchedCount">Retry</button></p>
+            <SurfaceCard v-if="!loading && !scheduleError && !checkingCount && !countFailed && pendingWork.length === 0 && unmatchedCount === 0" tone="base" compact class="text-center">
               <p class="type-metadata text-ink-subtle">No pending drafts or reviews.</p>
             </SurfaceCard>
             
@@ -95,8 +102,8 @@
             </router-link>
           </div>
         </section>
-        <section class="space-y-3"><p class="type-eyebrow text-ink-muted">Practice focus</p><SurfaceCard tone="base" compact class="bg-accent/5 border-accent/10"><p class="type-ui leading-6 text-ink-secondary">{{ practiceFocusObservation }}</p></SurfaceCard></section>
-        <section class="space-y-3"><p class="type-eyebrow text-ink-muted">Development</p><SurfaceCard tone="base" compact class="bg-reflection border-border-reflection"><div class="type-ui font-semibold text-ink">Supervision prep</div><p class="type-metadata text-ink-muted mt-1">{{ reflectionsCount }} reflections are waiting for review.</p><router-link to="/supervision" class="inline-flex mt-2.5 type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">Go to supervision →</router-link></SurfaceCard></section>
+        <section v-if="practiceFocusObservation && !isNewWorkspace" class="space-y-3"><p class="type-eyebrow text-ink-muted">Practice focus</p><SurfaceCard tone="base" compact class="bg-accent/5 border-accent/10"><p class="type-ui leading-6 text-ink-secondary">{{ practiceFocusObservation }}</p></SurfaceCard></section>
+        <section class="space-y-3"><p class="type-eyebrow text-ink-muted">Development</p><SurfaceCard tone="base" compact class="bg-reflection border-border-reflection"><div class="type-ui font-semibold text-ink">Supervision prep</div><p class="type-metadata text-ink-muted mt-1">{{ reflectionsCount ? 'Marked for supervision in recent reflections · ' + reflectionsCount : 'Review your reflections before supervision.' }}</p><router-link to="/supervision" class="inline-flex mt-2.5 type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">Go to supervision →</router-link></SurfaceCard></section>
         <section class="space-y-3"><p class="type-eyebrow text-ink-muted">Recent activity</p><SurfaceCard v-if="recentActivity.length === 0" tone="muted" compact class="text-center"><p class="type-metadata text-ink-subtle">No recent activity to show.</p></SurfaceCard><div v-else class="border-y border-border-muted divide-y divide-border-muted"><component v-for="item in recentActivity" :key="item.id" :is="item.route ? 'router-link' : 'div'" :to="item.route || undefined" class="block py-3 first:pt-2 last:pb-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-focus-ring focus-visible:rounded-control"><div class="type-ui font-medium text-ink group-hover:text-action-link">{{ item.title }}</div><div class="flex flex-wrap items-center gap-x-2 mt-1 type-metadata text-ink-muted"><span v-if="item.detail">{{ item.detail }}</span><span v-if="item.detail" aria-hidden="true">·</span><time :datetime="item.occurredAt.toISOString()">{{ formatActivityTime(item.occurredAt) }}</time></div></component></div></section>
       </aside>
     </div>
@@ -123,7 +130,14 @@ import SurfaceCard from '../components/ui/SurfaceCard.vue'
 import StatusIndicator from '../components/ui/StatusIndicator.vue'
 
 const router = useRouter()
-const { loading, todayEvents, loadData, sessions, clients } = useCalendar()
+const countFailed = ref(false), checkingCount = ref(true)
+const { error: scheduleError = ref(null), googleLoading = ref(false), googleError = ref(null), loading, todayEvents, loadData, sessions, clients } = useCalendar()
+const scheduleStatus = computed(() => {
+  if (scheduleError.value) return 'Schedule unavailable'
+  if (loading.value || googleLoading.value) return 'Checking your schedule…'
+  if (googleError.value) return 'Google Calendar may be incomplete'
+  return ''
+})
 const { displayName, loadTherapistIdentity } = useTherapistIdentity()
 const { eyebrow, phrase, therapistDisplayName, supportingInformation } = useGreeting({ displayName, appointmentCount: computed(() => todayEvents.value.length) })
 const reflections = ref([]), startingEventId = ref(null), sessionOpenErrorId = ref(null)
@@ -131,16 +145,23 @@ const isCheckingZoom = ref(false), zoomImportResult = ref(null), unmatchedCount 
 const isNewWorkspace = computed(() => clients.value.length === 0 && sessions.value.length === 0)
 
 onMounted(async () => { 
-  await Promise.all([loadData(), loadTherapistIdentity(), updateUnmatchedCount()]); 
+  void loadData()
+  void loadTherapistIdentity()
+  void updateUnmatchedCount()
   try { reflections.value = await getAllPrivateReflections({ limit: 50 }) } catch (e) { console.error('Failed to load reflections', e) } 
 })
 
 async function updateUnmatchedCount() {
+  checkingCount.value = true
+  countFailed.value = false
   try {
     const { count, error } = await supabase.from('zoom_transcripts').select('*', { count: 'exact', head: true }).is('session_id', null)
-    if (!error) unmatchedCount.value = count || 0
+    if (error) throw error
+    unmatchedCount.value = count || 0
   } catch (e) {
-    console.error('Failed to update unmatched count', e)
+    countFailed.value = true
+  } finally {
+    checkingCount.value = false
   }
 }
 
@@ -157,7 +178,8 @@ async function checkZoomNotes() {
         count: data.imported || 0,
         imports: data.imports || []
       }
-      await Promise.all([loadData(), updateUnmatchedCount()])
+      void loadData()
+      await updateUnmatchedCount()
     } else {
       zoomImportResult.value = { success: false, error: data.error || 'Failed to check Zoom notes' }
     }
@@ -174,5 +196,5 @@ function formatActivityTime(value) { const date=value instanceof Date?value:new 
 const pendingWork = computed(() => { const items=[];sessions.value.filter(s=>s.notesStatus==='draft').slice(0,3).forEach(s=>items.push({id:`session-${s.id}`,title:'Finish session notes',subtitle:`Draft started on ${new Date(s.startedAt).toLocaleDateString()}`,route:`/clients/${s.clientId}/sessions/${s.id}`}));return items })
 const recentActivity = computed(() => buildRecentActivity({ sessions:sessions.value,clients:clients.value,reflections:reflections.value },{limit:5}))
 const reflectionsCount = computed(() => reflections.value.filter(r=>r.included_in_supervision).length)
-const practiceFocusObservation = computed(() => { if(isNewWorkspace.value)return 'Start by adding a client when you are ready.';const draftNotes=sessions.value.filter(s=>s.notesStatus==='draft').length;if(draftNotes>0)return `${draftNotes} session note${draftNotes===1?'':'s'} remain${draftNotes===1?'s':''} in draft.`;const pendingReflections=reflections.value.filter(r=>r.included_in_supervision).length;if(pendingReflections>0)return `${pendingReflections} reflection${pendingReflections===1?'':'s'} are waiting for review.`;return 'Your clinical documentation is up to date.' })
+const practiceFocusObservation = computed(() => { if(loading.value || scheduleError.value)return '';if(isNewWorkspace.value)return 'Start by adding a client when you are ready.';const draftNotes=sessions.value.filter(s=>s.notesStatus==='draft').length;if(draftNotes>0)return `${draftNotes} session note${draftNotes===1?'':'s'} remain${draftNotes===1?'s':''} in draft.`;const pendingReflections=reflections.value.filter(r=>r.included_in_supervision).length;if(pendingReflections>0)return `${pendingReflections} reflection${pendingReflections===1?'':'s'} are waiting for review.`;return 'No draft session notes found.' })
 </script>
