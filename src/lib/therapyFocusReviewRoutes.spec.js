@@ -82,3 +82,25 @@ describe('Therapy Focus history API',()=>{
   const r=await invoke();expect(r.code).toBe(200);expect(r.payload.reviewGoal).toBe('review_updates');expect(runTextAI.mock.calls[0][0].messages[1].content).toContain('Existing therapist formulation');
  });
 });
+
+describe('Therapy Focus single suggestion refinement',()=>{
+  const request = {sourceMode:'refine',input:'Draft wording',steering:'Make this tentative'}
+  it('uses only the draft and guidance and returns no model-supplied evidence',async()=>{
+    output={body:'Possible pattern',sourceIds:['invented']}
+    const r=await invoke(request)
+    expect(r.code).toBe(200)
+    expect(r.payload).toEqual({success:true,body:'Possible pattern',promptVersion:'therapy-focus-refine-v1'})
+    expect(JSON.parse(runTextAI.mock.calls[0][0].messages[1].content)).toEqual({draft:request.input,therapistGuidance:request.steering})
+  })
+  it('requires client ownership and valid guidance',async()=>{
+    expect((await invoke({...request,steering:' '})).code).toBe(400)
+    tables.clients=[]
+    expect((await invoke(request)).code).toBe(404)
+    expect(runTextAI).not.toHaveBeenCalled()
+  })
+  it('rejects truncated output',async()=>{
+    finish='length'
+    output={body:'Partial'}
+    expect((await invoke(request)).code).toBe(502)
+  })
+})

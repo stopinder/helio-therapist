@@ -63,7 +63,7 @@ test('history suggestions carry bounded evidence metadata and recurrence needs t
 })
 
 test('nothing is persisted until the therapist accepts and saves', () => {
-  assert.match(panel, /Suggestions remain provisional until you accept, edit and save them/)
+  assert.match(panel, /Accept the wording, then save selected changes/)
   assert.match(panel, /reviewSuggestion\(suggestion,'accepted'\)/)
   assert.match(panel, /reviewSuggestion\(suggestion,'declined'\)/)
   assert.match(panel, /@click="saveAccepted"/)

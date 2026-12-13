@@ -19,3 +19,14 @@ export async function saveReviewedCareItem({clientId,kind,body,aiPromptVersion,e
   if(error)throw careError(error)
   return mapCareItem(data[0])
 }
+
+export async function refineCareSuggestion({clientId, body, guidance}) {
+  const response = await fetch('/api/ai/care-suggestions', {
+    method: 'POST',
+    headers: await authenticatedHeaders(),
+    body: JSON.stringify({clientId, sourceMode:'refine', input:body, steering:guidance})
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok || !payload.body?.trim()) throw new Error('Could not regenerate this suggestion.')
+  return payload
+}
