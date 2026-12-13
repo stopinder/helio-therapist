@@ -56,7 +56,7 @@
             <span v-if="formSaved" role="status" class="text-caption">Form saved in Resources → My resources. Nothing sent.</span>
             <SaveTemplate :profile="profile" v-if="!form.isTemplate" :form="form" @saved="refresh" />
             <button class="button-secondary" :disabled="busy || !form.title.trim()" @click="save">{{ form.isTemplate?'Save template':'Save Draft' }}</button>
-            <button class="button-primary" :disabled="busy || !form.title.trim() || !form.body.trim()" data-testid="document-export" @click="exportPdf">Export / Print PDF</button>
+            <button class="button-primary" :disabled="busy || !form.title.trim() || !form.body.trim() || (form.page?.showLogo && profile.logoError)" data-testid="document-export" @click="exportPdf">Export / Print PDF</button>
             <button class="button-secondary" @click="requestClose">Close</button>
           </div>
         </header>
@@ -75,7 +75,7 @@
 
             <article class="document-paper mx-auto text-ink" data-testid="document-canvas">
               <TemplateFields v-if="form.isTemplate" />
-              <PageFields v-model:page="form.page" />
+              <PageFields v-model:page="form.page" :profile="profile" />
               <RichDocumentEditor :template-mode="form.isTemplate" v-model="form.body" v-model:rich-content="form.richContent" />
               <SignatureInk :lines="form.signature" /><PageFields v-model:page="form.page" footer :profile="profile" />
             </article>

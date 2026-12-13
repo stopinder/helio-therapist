@@ -13,7 +13,7 @@
       <p v-if="importing" class="text-body-sm">Only editable text is imported. Check the reading order, spacing and any tables. Images and original styling are omitted. The original file stays on this device.</p>
       <TemplateFields />
       <label class="block">Template name<input v-model="name" class="block border border-border rounded-control p-2 w-full" maxlength="120" /></label>
-      <PageFields v-model:page="copy.page" />
+      <PageFields v-model:page="copy.page" :profile="profile" />
       <RichDocumentEditor template-mode v-model="copy.body" v-model:rich-content="copy.richContent" />
       <PageFields v-model:page="copy.page" footer :profile="profile" />
       <label class="block"><input type="checkbox" v-model="confirmed" /> I’ve checked the wording and removed client information.</label>

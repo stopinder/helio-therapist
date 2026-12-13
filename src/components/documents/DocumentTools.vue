@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-wrap gap-3 items-center text-body-sm">
-    <button type="button" class="button-secondary" :disabled="disabled || busy || !form.body?.trim()" @click="download">{{busy?'Preparing Word…':'Export Word'}}</button>
+    <button type="button" class="button-secondary" :disabled="disabled || busy || !form.body?.trim() || (form.page?.showLogo && profile?.logoError)" @click="download">{{busy?'Preparing Word…':'Export Word'}}</button>
     <button v-if="!form.isTemplate" type="button" class="text-action-link" :disabled="disabled" @click="toggle">{{form.signature?'Remove signature':'Insert signature'}}</button>
     <span v-if="message" role="status" class="text-caption">{{message}}</span>
   </div>
@@ -34,7 +34,7 @@ async function download(){
   message.value=''
   try{
     const {downloadWord}=await import('../../lib/wordDocument.js')
-    if(!props.disabled)await downloadWord(snapshot)
+    if(!props.disabled)await downloadWord(snapshot,props.profile?.logo)
   }catch{message.value='Could not export Word. Your draft is unchanged.'}
   finally{busy.value=false}
 }

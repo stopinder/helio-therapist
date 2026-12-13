@@ -18,19 +18,34 @@
         </div>
       </div>
     </template>
-    <label v-for="field in fields" :key="field.key" :class="field.key">
+    <div v-if="!footer && (profile?.logo || profile?.logoError)" class="brand-controls">
+      <label><input type="checkbox" :checked="page.showLogo" @change="setLogo({showLogo:$event.target.checked})"/> Show practice logo</label>
+      <select v-if="page.showLogo && profile.logo" aria-label="Practice logo size" :value="page.logoSize" @change="setLogo({logoSize:$event.target.value})">
+        <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
+      </select>
+      <span v-if="profile.logoError && page.showLogo" role="alert">Logo unavailable. Check Settings or hide the logo before exporting.</span>
+    </div>
+    <div v-for="field in fields" :key="field.key" :class="field.key">
+      <img v-if="field.key==='header' && logo" :src="'data:image/png;base64,'+logo.png" alt="Practice logo" :width="dimensions.width" :height="dimensions.height" @load="fit"/>
+      <label>
       <span class="sr-only">{{ field.label }}</span>
       <textarea :aria-label="field.label" :placeholder="field.label + ' (optional)'"
         :maxlength="field.max" :rows="1" :value="page[field.key]" @input="update(field.key,$event)" />
       <span class="printed" v-if="page[field.key]">{{ page[field.key] }}</span>
-    </label>
+      </label>
+    </div>
   </div>
 </template>
 <script setup>
+import {logoDimensions} from '../../lib/letterhead.js'
 import {therapistFooter,footerParts} from '../../lib/therapistFooter.js'
 import {computed, onMounted, onBeforeUnmount, ref, watch, nextTick} from 'vue'
 const props=defineProps({page:{type:Object,required:true},footer:Boolean,profile:Object})
 const emit=defineEmits(['update:page'])
+const logo=computed(()=>props.page.showLogo && props.profile?.logo)
+const dimensions=computed(()=>logo.value && logoDimensions(logo.value,props.page.logoSize))
+function setLogo(change){emit('update:page',{...props.page,...change})}
+watch(logo,()=>nextTick(fit))
 const editing=ref(false),editor=ref(null),trigger=ref(null)
 const parts=computed(()=>footerParts(props.page.footer,props.page.linkedFooter))
 async function edit(){
@@ -68,7 +83,7 @@ watch(()=>props.page,()=>nextTick(fit))
 onBeforeUnmount(()=>window.removeEventListener('resize',fit))
 </script>
 <style scoped>
-.page-fields {margin-bottom:1rem}
+.page-fields {margin-bottom:1rem;font-size:14px}
 .bottom {margin-top:auto;margin-bottom:0;padding-top:2rem;break-inside:avoid}
 .bottom {container-type:inline-size}
 .signature {
@@ -90,8 +105,15 @@ onBeforeUnmount(()=>window.removeEventListener('resize',fit))
   .signature.editing {display:none}
   .signature:hover,.signature:focus-visible {border-color:#38665f;background:#f5f9f8}
 }
-label {display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55}
-.header {font-weight:600;color:#254951}
+label {display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:inherit;line-height:1.55}
+.header {display:flex;align-items:flex-start;gap:16px;font-weight:600;color:#254951}
+.header img {flex:none;max-width:35%;height:auto;object-fit:contain}
+.header label {flex:1;min-width:0}
+.brand-controls {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;color:#395958}
+.brand-controls label,.brand-controls select {font:13px system-ui}
+.brand-controls select {border:1px solid #b5c8c6;border-radius:6px;padding:4px 8px}
+.brand-controls input {accent-color:#17554f;vertical-align:middle}
+@media print {.brand-controls{display:none}}
 .heading {font:500 24px/1.35 Georgia,serif;margin:8px 0}
 
 textarea {display:block;width:100%;font:inherit;color:inherit;background:transparent;resize:none;overflow:hidden;padding:4px 0;border:1px solid transparent}
