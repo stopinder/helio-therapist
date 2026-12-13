@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import Overview from '../Overview.vue'
 import { ref, computed } from 'vue'
@@ -6,7 +6,7 @@ import { ref, computed } from 'vue'
 // Mock dependencies
 const mockLoadData = vi.fn().mockResolvedValue({})
 const mockLoadTherapistIdentity = vi.fn().mockResolvedValue({})
-const mockUpdateUnmatchedCount = vi.fn().mockResolvedValue({})
+const { checkCount, reconcile } = vi.hoisted(() => ({ checkCount: vi.fn(), reconcile: vi.fn() }))
 
 vi.mock('../../composables/useCalendar', () => ({
   useCalendar: vi.fn(() => ({
@@ -39,17 +39,8 @@ vi.mock('../../lib/reflections', () => ({
 }))
 
 vi.mock('../../lib/api', () => ({
-  authenticatedFetch: vi.fn(),
-}))
-
-vi.mock('../../lib/supabase', () => ({
-  supabase: {
-    from: vi.fn(() => ({
-      select: vi.fn(() => ({
-        is: vi.fn(() => Promise.resolve({ count: 0, error: null })),
-      })),
-    })),
-  },
+  authenticatedFetch: (url, options) => url === '/api/zoom/transcripts?count=unassigned'
+    ? checkCount() : reconcile(url, options)
 }))
 
 vi.mock('vue-router', () => ({
@@ -61,6 +52,7 @@ vi.mock('vue-router', () => ({
 describe('OverviewZoomNotes.spec.js', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    checkCount.mockResolvedValue({ ok: true, json: async () => ({ count: 0 }) })
   })
 
   const mountOverview = () => {
@@ -100,8 +92,7 @@ describe('OverviewZoomNotes.spec.js', () => {
       resolveRequest = resolve
     })
 
-    const api = await import('../../lib/api')
-    vi.mocked(api.authenticatedFetch).mockReturnValue(deferredPromise)
+    reconcile.mockReturnValue(deferredPromise)
 
     const wrapper = mountOverview()
     const zoomButton = wrapper.findAll('button').find(b => b.text().includes('Check for new notes'))
@@ -125,8 +116,7 @@ describe('OverviewZoomNotes.spec.js', () => {
   })
 
   it('successful completion: resets button and shows success message', async () => {
-    const api = await import('../../lib/api')
-    vi.mocked(api.authenticatedFetch).mockResolvedValue({
+    reconcile.mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ imported: 0, imports: [] })
     })
@@ -144,12 +134,11 @@ describe('OverviewZoomNotes.spec.js', () => {
   })
 
   it('request deduplication: calls authenticatedFetch only once if clicked twice', async () => {
-    const api = await import('../../lib/api')
     let resolveRequest
     const deferredPromise = new Promise(resolve => {
       resolveRequest = resolve
     })
-    vi.mocked(api.authenticatedFetch).mockReturnValue(deferredPromise)
+    reconcile.mockReturnValue(deferredPromise)
 
     const wrapper = mountOverview()
     const zoomButton = wrapper.findAll('button').find(b => b.text().includes('Check for new notes'))
@@ -159,7 +148,7 @@ describe('OverviewZoomNotes.spec.js', () => {
     // Second click while pending
     await zoomButton.trigger('click')
 
-    expect(api.authenticatedFetch).toHaveBeenCalledTimes(1)
+    expect(reconcile).toHaveBeenCalledTimes(1)
 
     resolveRequest({
       ok: true,
@@ -169,8 +158,7 @@ describe('OverviewZoomNotes.spec.js', () => {
   })
 
   it('error state: shows error message when request fails', async () => {
-    const api = await import('../../lib/api')
-    vi.mocked(api.authenticatedFetch).mockResolvedValue({
+    reconcile.mockResolvedValue({
       ok: false,
       json: () => Promise.resolve({ error: 'Failed to check Zoom notes' })
     })
@@ -185,5 +173,23 @@ describe('OverviewZoomNotes.spec.js', () => {
     expect(zoomButton.text()).toBe('Check for new notes')
     expect(zoomButton.element.disabled).toBe(false)
     expect(wrapper.text()).toContain('Failed to check Zoom notes')
+  })
+  it('only links to Unassigned when the inbox count is positive', async () => {
+    checkCount.mockResolvedValueOnce({ ok: true, json: async () => ({ count: 2 }) })
+    const wrapper = mountOverview()
+    await flushPromises()
+    expect(wrapper.html()).toContain('/transcripts?filter=unassigned')
+    reconcile.mockResolvedValueOnce({ ok: true, json: async () => ({ imported: 0 }) })
+    await wrapper.findAll('button').find(b => b.text().includes('Check for new notes')).trigger('click')
+    await flushPromises()
+    expect(checkCount).toHaveBeenCalledTimes(2)
+    expect(wrapper.html()).not.toContain('/transcripts?filter=unassigned')
+  })
+
+  it('keeps failed background counts quiet without claiming the inbox is empty', async () => {
+    checkCount.mockRejectedValueOnce(new Error('offline'))
+    const wrapper = mountOverview()
+    await flushPromises()
+    expect(wrapper.text()).not.toMatch(/Retry|unmatched notes|No pending drafts/)
   })
 })

@@ -72,12 +72,12 @@
       </section>
 
       <aside class="space-y-6">
-        <section class="space-y-3">
+        <section v-if="pendingWork.length || unmatchedCount !== null" class="space-y-3">
           <p class="type-eyebrow text-ink-muted">Continue working</p>
           <div class="space-y-2.5">
             
 
-            <router-link v-if="unmatchedCount > 0" to="/transcripts" class="block focus-visible:rounded-panel">
+            <router-link v-if="unmatchedCount > 0" to="/transcripts?filter=unassigned" class="block focus-visible:rounded-panel">
               <SurfaceCard tone="warning" compact class="border-state-warning-subtle/30 bg-state-warning-subtle/10">
                 <div class="flex items-center justify-between gap-4">
                   <div>
@@ -89,8 +89,7 @@
               </SurfaceCard>
             </router-link>
 
-            <p v-if="countFailed" role="alert">Couldn’t check unmatched notes. <button class="underline" @click="updateUnmatchedCount">Retry</button></p>
-            <SurfaceCard v-if="!loading && !scheduleError && !checkingCount && !countFailed && pendingWork.length === 0 && unmatchedCount === 0" tone="base" compact class="text-center">
+            <SurfaceCard v-if="!loading && !scheduleError && pendingWork.length === 0 && unmatchedCount === 0" tone="base" compact class="text-center">
               <p class="type-metadata text-ink-subtle">No pending drafts or reviews.</p>
             </SurfaceCard>
             
@@ -122,7 +121,6 @@ import { getAllPrivateReflections } from '../lib/reflections'
 import { createOrResumeSession } from '../lib/sessions.js'
 import { buildRecentActivity } from '../lib/activityFeed.js'
 import { authenticatedFetch } from '../lib/api.js'
-import { supabase } from '../lib/supabase.js'
 import GreetingHeader from '../components/ui/GreetingHeader.vue'
 import SectionHeader from '../components/ui/SectionHeader.vue'
 import AppButton from '../components/ui/AppButton.vue'
@@ -130,7 +128,7 @@ import SurfaceCard from '../components/ui/SurfaceCard.vue'
 import StatusIndicator from '../components/ui/StatusIndicator.vue'
 
 const router = useRouter()
-const countFailed = ref(false), checkingCount = ref(true)
+let countRequest = 0
 const { error: scheduleError = ref(null), googleLoading = ref(false), googleError = ref(null), loading, todayEvents, loadData, sessions, clients } = useCalendar()
 const scheduleStatus = computed(() => {
   if (scheduleError.value) return 'Schedule unavailable'
@@ -141,7 +139,7 @@ const scheduleStatus = computed(() => {
 const { displayName, loadTherapistIdentity } = useTherapistIdentity()
 const { eyebrow, phrase, therapistDisplayName, supportingInformation } = useGreeting({ displayName, appointmentCount: computed(() => todayEvents.value.length) })
 const reflections = ref([]), startingEventId = ref(null), sessionOpenErrorId = ref(null)
-const isCheckingZoom = ref(false), zoomImportResult = ref(null), unmatchedCount = ref(0)
+const isCheckingZoom = ref(false), zoomImportResult = ref(null), unmatchedCount = ref(null)
 const isNewWorkspace = computed(() => clients.value.length === 0 && sessions.value.length === 0)
 
 onMounted(async () => { 
@@ -152,16 +150,17 @@ onMounted(async () => {
 })
 
 async function updateUnmatchedCount() {
-  checkingCount.value = true
-  countFailed.value = false
+  const request = ++countRequest
+  unmatchedCount.value = null
   try {
-    const { count, error } = await supabase.from('zoom_transcripts').select('*', { count: 'exact', head: true }).is('session_id', null)
-    if (error) throw error
-    unmatchedCount.value = count || 0
-  } catch (e) {
-    countFailed.value = true
-  } finally {
-    checkingCount.value = false
+    const response = await authenticatedFetch('/api/zoom/transcripts?count=unassigned')
+    if (!response.ok) return
+    const { count } = await response.json()
+    if (request === countRequest && Number.isSafeInteger(count) && count >= 0) {
+      unmatchedCount.value = count
+    }
+  } catch {
+    // Unknown counts stay hidden. A failed check must never imply an empty inbox.
   }
 }
 

@@ -320,6 +320,7 @@
   </section>
 </template>
 <script setup>
+import { isUnassignedTranscript } from '../lib/unassignedTranscript.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Archive, ArrowLeft, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronUp, Eye, FileText, Inbox, Search, Sparkles, Trash2, UserPlus, UserRound, UsersRound } from '@lucide/vue'
@@ -385,7 +386,7 @@ const inboxRoot = ref(null), lastAssignment = ref(null), lastAssignmentLabel = r
 let listScrollPosition = null
 const inboxBusy = computed(() => refreshing.value || saving.value || !!assignmentSavingId.value || !!encounterDateSavingId.value || !!rowActionSavingId.value || !!navigationSavingId.value)
 const transcripts = ref([]), selected = ref(null), selectedClientId = ref(''), selectedLens = ref(''), sourceRetention = ref('keep_until_review'), transcriptSearch = ref('')
-const editingClient = ref(false), editingChoices = ref(false), searchQuery = ref(''), filterMode = ref('attention'), showRaw = ref(false), expandedRows = ref(new Set()), expandedNoteIds = ref(new Set()), previewLoadingId = ref(null), assignmentDrafts = ref({}), encounterDateDrafts = ref({}), assignmentSavingId = ref(null), encounterDateSavingId = ref(null), rowActionSavingId = ref(null), rowActionSavingMode = ref(''), detailReturnId = ref(null)
+const editingClient = ref(false), editingChoices = ref(false), searchQuery = ref(''), filterMode = ref(route.query?.filter === 'unassigned' ? 'unassigned' : 'attention'), showRaw = ref(false), expandedRows = ref(new Set()), expandedNoteIds = ref(new Set()), previewLoadingId = ref(null), assignmentDrafts = ref({}), encounterDateDrafts = ref({}), assignmentSavingId = ref(null), encounterDateSavingId = ref(null), rowActionSavingId = ref(null), rowActionSavingMode = ref(''), detailReturnId = ref(null)
 const loading = ref(true), saving = ref(false), errorMessage = ref(''), successMessage = ref('')
 const showAddClient = ref(false), addingClient = ref(false), addClientError = ref(''), addClientTranscriptId = ref(null), addClientInitialName = ref('')
 const lastClearedBatch = ref([])
@@ -408,7 +409,7 @@ const matchingTranscripts = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
   return transcripts.value.filter(item => {
     if (filterMode.value === 'attention' && !needsAttention(item)) return false;
-    if (filterMode.value === 'unassigned' && (item.clientId || item.sessionRef || item.inboxArchivedAt || item.attentionClearedAt || item.completedAt || item.sourceReview?.state === 'separated')) return false;
+    if (filterMode.value === 'unassigned' && !isUnassignedTranscript(item)) return false;
     if (filterMode.value === 'history' && (needsAttention(item) || item.inboxArchivedAt)) return false;
     if (filterMode.value === 'archived' && !item.inboxArchivedAt) return false;
     if (!query) return true;

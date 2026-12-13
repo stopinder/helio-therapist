@@ -1,3 +1,4 @@
+import { isUnassignedTranscript } from '../../src/lib/unassignedTranscript.js';
 import { visibleInboxTranscripts } from '../_lib/sample-transcript-visibility.js';
 import { createHash } from 'node:crypto';
 import { getSupabaseUserClient, requireAuthenticatedUser } from '../_lib/supabase.js';
@@ -98,7 +99,10 @@ export default async function handler(req, res) {
         return res.status(200).json({ transcript: serialiseTranscript(data), capabilities: { assignmentRecovery: archiveSupportAvailable } });
       }
 
-      const fields = hasSessionFilter ? transcriptFields : transcriptListFields;
+      const countOnly = !hasSessionFilter && req.query?.count === 'unassigned';
+      const fields = countOnly
+        ? 'source, zoom_note_id, client_id, session_ref, inbox_archived_at, attention_cleared_at, completed_at, source_review'
+        : hasSessionFilter ? transcriptFields : transcriptListFields;
       const { data, error, archiveSupportAvailable } = await readWithArchiveCompatibility(fields, selectedFields => {
         let query = supabase.from('zoom_transcripts').select(selectedFields).eq('therapist_user_id', user.id).is('deleted_at', null);
         if (hasSessionFilter) query = query.eq('session_ref', sessionRef).eq('client_id', clientId);
@@ -106,6 +110,10 @@ export default async function handler(req, res) {
       });
       if (error) throw error;
       const visibleRows = hasSessionFilter ? (data || []) : await visibleInboxTranscripts({ supabase, userId: user.id, rows: data || [] });
+      if (countOnly) {
+        const count = visibleRows.filter(row => isUnassignedTranscript(serialiseTranscript(row, { list: true }))).length;
+        return res.status(200).json({ count });
+      }
       return res.status(200).json({ transcripts: visibleRows.map((row) => serialiseTranscript(row, { list: !hasSessionFilter })), capabilities: { assignmentRecovery: archiveSupportAvailable } });
     }
 
