@@ -16,7 +16,7 @@ export async function readCompletedResourceEvidence(supabase, userId, clientId, 
     const version = one(row.resource_versions)
     const response = one(row.client_resource_responses)
     if (!version || !response?.submitted_at) return []
-    const answers = formItems(version.form_definition).map(item => ({
+    const answers = formItems(version.form_definition).filter(item=>item.type!=='signature').map(item => ({
       question: item.label,
       answer: displayAnswer(item, response.structured_answers?.[item.id]).slice(0, 1000)
     }))

@@ -1,3 +1,5 @@
+import {logoDimensions} from '../../src/lib/letterhead.js'
+import {validInk} from '../../src/lib/signature.js'
 import {footerParts} from '../../src/lib/therapistFooter.js';
 import { SUMMARY_HEADINGS, summaryBodyToRichContent, safeResourceUrl } from '../../src/lib/summaryAuthoring.js';
 import fs from 'node:fs';
@@ -228,7 +230,7 @@ function renderPlainBody(pdf,body,pageWidth){
   }
 }
 
-export async function buildDocumentPdf(draft){
+export async function buildDocumentPdf(draft,logo=null){
   const chunks=[];
   const fallback=isSessionSummary(draft)?'Session summary':isClientDocument(draft)?'Client document':'Document';
   const page=draft.content?.page?.version===1 ? draft.content.page : null
@@ -243,6 +245,15 @@ export async function buildDocumentPdf(draft){
   if(page){
     for(const [key,limit,size,font] of [['header',500,11,'NotoSansBold'],['heading',160,16,'NotoSans'],['details',600,10.5,'NotoSans']]){
       const value=text(page[key]).slice(0,limit).trim()
+      if(key==='header' && page.showLogo && logo){
+        const dims=logoDimensions(logo,page.logoSize)
+        const width=dims.width*.75,height=dims.height*.75,left=pdf.page.margins.left,top=pdf.y
+        pdf.image(Buffer.from(logo.png,'base64'),left,top,{width,height})
+        if(value)pdf.font(font).fontSize(size).fillColor('#18333c').text(value,left+width+12,top,{width:pageWidth-width-12,lineGap:2})
+        pdf.x=left
+        pdf.y=Math.max(pdf.y,top+height)+14
+        continue
+      }
       if(!value)continue
       pdf.font(font).fontSize(size).fillColor('#18333c').text(value,{width:pageWidth,lineGap:2})
       pdf.moveDown(0.9)
@@ -271,6 +282,16 @@ export async function buildDocumentPdf(draft){
   else if(isSessionSummary(draft))renderRichNodes(pdf,summaryBodyToRichContent(draft.content?.body||'').content,pageWidth);
   else renderPlainBody(pdf,text(draft.content?.body||'').trim(),pageWidth);
 
+  if(validInk(draft.content?.signature)){
+    ensureSpace(pdf,54)
+    pdf.save().translate(pdf.page.margins.left,pdf.y+3).scale(0.3125).lineWidth(2.5).lineCap('round').lineJoin('round')
+    for(const [first,...rest] of draft.content.signature){
+      pdf.moveTo(...first)
+      for(const point of rest)pdf.lineTo(...point)
+      pdf.stroke('#18333c')
+    }
+    pdf.restore()
+  }
   addBufferedFooters(pdf,footer);
   pdf.end();
   return done;

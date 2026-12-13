@@ -16,12 +16,29 @@ export function choiceEntries(item) {
     : { value: String(choice?.value ?? ''), label: String(choice?.label ?? choice?.value ?? '') }) : []
 }
 
+export const signatureStatement='I have read this form and agree to sign it electronically using the name entered above.'
+export function signedAnswers(definition,answers,submittedAt,versionId){
+  const copy={...answers}
+  for(const field of formItems(definition)){
+    if(itemType(field)!=='signature')continue
+    copy[field.id]={name:answers[field.id].name.trim(),accepted:true,statement:signatureStatement,signedAt:submittedAt,versionId}
+  }
+  return copy
+}
+
 export function validateStructuredAnswers(definition, answers = {}) {
   const errors = {}
   for (const item of formItems(definition)) {
     const type = itemType(item)
     const value = answers?.[item.id]
     const required = item.required !== false
+
+    if (type === 'signature') {
+      if(typeof value?.name!=='string' || !value.name.trim() || value.name.length>150 || /[\x00-\x1f]/.test(value.name))
+        errors[item.id]='Enter your name to sign.'
+      else if(value.accepted!==true)errors[item.id]='Confirm that you agree to sign electronically.'
+      continue
+    }
 
     if (type === 'single_choice') {
       const choices = choiceEntries(item)
@@ -58,6 +75,8 @@ export function validateStructuredAnswers(definition, answers = {}) {
 
 export function displayAnswer(item, value) {
   const type = itemType(item)
+  if(type==='signature')return value?.accepted===true && value.signedAt ?
+    ['Signed electronically by '+value.name,new Date(value.signedAt).toLocaleString('en-GB',{timeZone:'UTC'})+' UTC',value.statement].join('\n') : 'Not signed'
   if (type === 'single_choice') return choiceEntries(item).find(choice => choice.value === String(value))?.label || 'Not answered'
   if (type === 'checkboxes') {
     const values = Array.isArray(value) ? value.map(String) : []

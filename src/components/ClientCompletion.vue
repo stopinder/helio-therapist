@@ -29,7 +29,9 @@
         <p v-if="assignment.download" class="mb-4"><a class="button-secondary" :href="assignment.download.url" referrerpolicy="no-referrer">Download {{ assignment.download.name }}</a></p>
 
         <form v-if="assignment.completionMode !== 'read_only'" @submit.prevent="submit">
-          <ResourceFormRenderer v-model="answers" :definition="assignment.formDefinition" :errors="fieldErrors" />
+          <fieldset :disabled="submitting" class="min-w-0">
+            <ResourceFormRenderer v-model="answers" :definition="assignment.formDefinition" :errors="fieldErrors" />
+          </fieldset>
 
           <section v-if="needsUrgentSupport" class="urgent" role="alert">
             <strong>Please do not wait for your therapist to review this form.</strong>

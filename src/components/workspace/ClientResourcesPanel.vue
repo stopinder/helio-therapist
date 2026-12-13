@@ -67,7 +67,8 @@
       <dialog ref="responseDialog" class="m-auto max-h-[85vh] w-[min(36rem,calc(100%-2rem))] overflow-auto rounded-panel border border-border bg-surface-elevated p-5 text-ink backdrop:bg-black/40">
         <h3 class="text-h3 font-semibold">{{ response?.title }}</h3>
         <p v-if="response?.score != null" class="text-body-sm mt-2">Total score {{ response.score }}</p>
-        <dl v-if="response?.answers.length" class="space-y-3 my-4">
+        <details v-if="response?.text" class="my-3"><summary>View original form text</summary><p class="whitespace-pre-wrap break-words">{{response.text}}</p></details>
+        <dl v-if="response?.answers.length"  class="space-y-3 my-4">
           <div v-for="answer in response.answers" :key="answer.id">
             <dt class="font-medium">{{ answer.label }}</dt>
             <dd class="whitespace-pre-wrap break-words">{{ answer.value }}</dd>
@@ -117,6 +118,7 @@ async function openResponse(item) {
     const measure = Array.isArray(assignment.outcome_measure_results) ? assignment.outcome_measure_results[0] : assignment.outcome_measure_results
     response.value = {
       title: item.title,
+      text: assignment.resource_versions?.form_definition?.contentText,
       score: measure?.scores?.total,
       answers: submitted ? formItems(assignment.resource_versions?.form_definition).map(field => ({
         id: field.id,

@@ -6,16 +6,10 @@
         :class="view===tab.toLowerCase()?'border-action-link text-action-link font-semibold':'border-transparent text-ink-muted'"
         @click="view=tab.toLowerCase(); query=''">{{ tab }}</button>
     </div>
-    <div v-if="view==='templates'" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+    <TemplateGallery v-if="view==='templates'" :items="documentChoices(documents)" @choose="emit('start',$event)" @edit="item=>emit('edit',documents.find(d=>d.id===item.key))">
+      <SaveTemplate importing :profile="profile" @saved="emit('refresh')" />
       <button class="button-primary" @click="emit('custom')">+ Custom template</button>
-      <div v-for="item in documentChoices(documents)" :key="item.key" class="flex items-center rounded-control bg-surface border border-border p-3 gap-2">
-        <button class="text-left flex-1 min-w-0 break-words" @click="emit('start',item)">
-          <strong>{{ item.label }}</strong>
-          <span class="block text-caption text-ink-muted">{{ item.clientOnly?'Client document':item.custom?'My template':'Practice or client' }}</span>
-        </button>
-        <button v-if="item.custom" class="button-secondary" @click="emit('edit',documents.find(d=>d.id===item.key))">Edit</button>
-      </div>
-    </div>
+    </TemplateGallery>
     <template v-else-if="view==='resources'">
       <section class="overflow-hidden rounded-[26px] border border-[#dde4dc] bg-[#f5f2e9]">
         <div class="px-6 py-7 sm:px-8 sm:py-9">
@@ -218,6 +212,8 @@
 </template>
 
 <script setup>
+import TemplateGallery from './TemplateGallery.vue'
+import SaveTemplate from './SaveTemplate.vue'
 import { computed, ref } from 'vue'
 import { documentChoices, isCustomTemplate } from '../../lib/documentTemplates.js'
 import ClientResourceAction from '../resources/ClientResourceAction.vue'
@@ -225,12 +221,12 @@ import ResourceFormRenderer from '../resources/ResourceFormRenderer.vue'
 import { phq9Definition } from '../../lib/phq9.js'
 import { thoughtRecordDefinition } from '../../lib/resourceTemplates.js'
 
-const props = defineProps({
+const props = defineProps({profile:Object,
   documents: { type: Array, default: () => [] },
   resources: { type: Array, default: () => [] },
   resourcesLoading: { type: Boolean, default: false }
 })
-const emit = defineEmits(['start','custom','edit', 'download', 'resource-ready', 'edit-resource', 'create-resource'])
+const emit = defineEmits(['refresh','start','custom','edit', 'download', 'resource-ready', 'edit-resource', 'create-resource'])
 
 const view = ref('documents')
 const query = ref('')
