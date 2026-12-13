@@ -89,7 +89,7 @@ describe('Therapy Focus single suggestion refinement',()=>{
     output={body:'Possible pattern',sourceIds:['invented']}
     const r=await invoke(request)
     expect(r.code).toBe(200)
-    expect(r.payload).toEqual({success:true,body:'Possible pattern',promptVersion:'therapy-focus-refine-v1'})
+    expect(r.payload).toEqual({success:true,body:'Possible pattern',promptVersion:'therapy-focus-refine-v2'})
     expect(JSON.parse(runTextAI.mock.calls[0][0].messages[1].content)).toEqual({draft:request.input,therapistGuidance:request.steering})
   })
   it('requires client ownership and valid guidance',async()=>{
@@ -102,5 +102,33 @@ describe('Therapy Focus single suggestion refinement',()=>{
     finish='length'
     output={body:'Partial'}
     expect((await invoke(request)).code).toBe(502)
+  })
+})
+
+describe('Therapy Focus reinterpretation',()=>{
+  const request={sourceMode:'reinterpret',lensId:'gentle_cbt'}
+  beforeEach(()=>{
+    const row={id:'one',body:'Saved',kind:'learning',status:'current',client_id:clientId,therapist_id:userId}
+    tables.client_care_items=[row,{...row,status:'paused'},{...row,status:'historical'},{...row,client_id:'other'},{...row,therapist_id:'other'}]
+    output={suggestions:[{targetItemId:'one',body:'Possible cycle',kind:'trying',action:'add'}]}
+  })
+  it('uses only owned active entries and keeps the original target and section',async()=>{
+    const r=await invoke(request)
+    expect(r.code).toBe(200)
+    expect(r.payload.suggestions[0]).toMatchObject({action:'update',targetItemId:'one',savedBody:'Saved',kind:'learning'})
+    const messages=runTextAI.mock.calls[0][0].messages
+    expect(messages[0].content).toContain('collaborative CBT formulation')
+    expect(JSON.parse(messages[1].content)).toEqual([{id:'one',kind:'learning',body:'Saved'}])
+  })
+  it('rejects unknown perspectives and unmatched targets',async()=>{
+    expect((await invoke({...request,lensId:'unknown'})).code).toBe(400)
+    expect(runTextAI).not.toHaveBeenCalled()
+    output.suggestions[0].targetItemId='foreign'
+    expect((await invoke(request)).code).toBe(502)
+  })
+  it('regenerates one draft with the chosen framing',async()=>{
+    output={body:'Revised'}
+    await invoke({...request,sourceMode:'refine',input:'Draft',steering:'Make tentative'})
+    expect(runTextAI.mock.calls[0][0].messages[0].content).toContain('collaborative CBT formulation')
   })
 })
