@@ -8,3 +8,27 @@ export const DOCUMENT_TEMPLATES = [
 export function getDocumentTemplate(id){return DOCUMENT_TEMPLATES.find(template=>template.id===id)||DOCUMENT_TEMPLATES[DOCUMENT_TEMPLATES.length-1]}
 export function templateBody(template){return [template.intro,...template.sections.flatMap(([heading,body])=>[heading,body])].filter(Boolean).join('\n\n')}
 export function bodyBlocks(body=''){return String(body).split(/\n{2,}/).map(value=>value.trim()).filter(Boolean)}
+
+const correspondence = [
+  ['gp', 'GP letter', 'Reason for writing\n\nRelevant information\n\nRequest for the GP'],
+  ['referral', 'Referral letter', 'Reason for referral\n\nRelevant history\n\nSupport requested'],
+  ['progress', 'Progress report', 'Period covered\n\nAgreed aims\n\nProgress and remaining concerns\n\nNext steps'],
+  ['attendance', 'Attendance confirmation', 'Dates attended\n\nNumber of appointments'],
+  ['correspondence', 'Client correspondence', 'Dear [name],\n\n[Message]\n\nKind regards,'],
+].map(([key,label,body]) => ({key,label,body,title:label,id:'other',clientOnly:true}))
+
+export function documentChoices(documents = []) {
+  return [
+    ...correspondence,
+    {key:'session_summary',id:'session_summary',label:'Session summary',clientOnly:true},
+    {key:'across_session_review',id:'across_session_review',label:'Longitudinal clinical record',clientOnly:true},
+    ...DOCUMENT_TEMPLATES.map(t => ({...t,key:t.id,body:templateBody(t)})),
+    ...documents.filter(isCustomTemplate).map(d => ({
+      key:d.id,id:'other',label:d.title,title:d.title,body:d.content.body,
+      richContent:d.content.richContent,purpose:d.purpose,custom:true
+    }))
+  ]
+}
+export function isCustomTemplate(d) {
+  return d.scope === 'practice' && !d.clientId && d.content?.isTemplate === true
+}

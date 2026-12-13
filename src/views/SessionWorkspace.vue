@@ -10,7 +10,10 @@
     <div v-else-if="error" class="flex-1 flex items-center justify-center p-inline-lg"><div class="max-w-md w-full bg-surface p-inline-lg py-stack-lg rounded-card shadow-sm border border-state-danger/20 text-center"><h2 class="text-h2 font-semibold text-state-danger mb-2">Error</h2><p class="text-ink-secondary mb-6">{{ error }}</p><button @click="loadSession" class="button-primary">Try Again</button></div></div>
     <template v-else-if="session">
       <SessionWorkspaceHeader :session="workspaceSession" />
-      <div class="flex justify-end px-inline-lg"><HelpLink topic="session-material" label="How summaries and Clinical Records work" /></div>
+      <NewDocument v-if="choosingDocument && client && !client.archived" :key="session.id" :client="client" :anchor-id="session.id" @close="choosingDocument=false" />
+      <div class="flex flex-wrap items-center justify-between gap-2 px-inline-lg">
+        <button v-if="client && !client.archived" class="button-secondary" @click="choosingDocument=true">Create document</button>
+        <HelpLink topic="session-material" label="How summaries and Clinical Records work" /></div>
 
       <div class="border-b border-border bg-surface px-inline-lg">
         <div class="max-w-4xl mx-auto flex gap-2 py-2" role="tablist" aria-label="Session workspace views">
@@ -303,6 +306,8 @@
 </template>
 
 <script setup>
+import NewDocument from '../components/documents/NewDocument.vue'
+const choosingDocument=ref(false)
 import {listSummaryMessagePeriod} from '../lib/clientDocuments.js'
 import CompletedResourceEvidencePicker from '../components/resources/CompletedResourceEvidencePicker.vue'
 import MessageSelector from '../components/workspace/MessageSelector.vue'

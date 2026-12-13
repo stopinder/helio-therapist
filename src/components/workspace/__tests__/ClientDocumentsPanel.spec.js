@@ -47,11 +47,11 @@ describe('ClientDocumentsPanel', () => {
         archived: false
       }
     })
-    expect(wrapper.find('button.button-primary').text()).toBe('Create Document')
-    expect(wrapper.find('button.button-secondary').text()).toBe('Create session summary')
+    const actions = wrapper.findAll('button').map(button => button.text())
+    expect(actions).toEqual(expect.arrayContaining(['Create Document','Create session summary','Prepare longitudinal record']))
 
     await wrapper.setProps({ archived: true })
-    expect(wrapper.find('button.button-primary').exists()).toBe(false)
+    expect(wrapper.text()).not.toMatch(/Create Document|Create session summary|Prepare longitudinal record/)
   })
 
   it('restricts draft editing for archived clients but allows finalised download', () => {

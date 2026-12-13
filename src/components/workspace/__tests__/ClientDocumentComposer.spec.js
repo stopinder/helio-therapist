@@ -9,7 +9,7 @@ vi.mock('../../../lib/clientDocuments.js', () => ({
   downloadClientDocument: vi.fn(),
   finaliseClientDocument: vi.fn(),
   generateClientSessionSummary: vi.fn(),
-  listClientSummaryEvidence: vi.fn(() => Promise.resolve([])),
+  listClientSummaryEvidence: vi.fn(() => Promise.resolve([{sessionId:'s1',occurredAt:'2026-01-02'}])),
   listDocumentSourceSessions: vi.fn(() => Promise.resolve([])),
   saveClientDocumentDraft: vi.fn()
 }))
@@ -119,7 +119,7 @@ describe('ClientDocumentComposer', () => {
 
     expect(wrapper.find('[data-testid="summary-generation-placeholder"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Generating a new Internal Family Systems (IFS) summary')
-    expect(wrapper.text()).toContain('Your current summary is being kept unchanged until the new draft is ready.')
+    expect(wrapper.text()).toContain('Your current draft stays unchanged until the new draft is ready.')
     expect(wrapper.find('[data-testid="rich-document-editor-stub"]').exists()).toBe(false)
 
     rejectGeneration(new Error('AI failed'))
@@ -127,7 +127,7 @@ describe('ClientDocumentComposer', () => {
 
     expect(wrapper.find('[data-testid="summary-generation-placeholder"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="rich-document-editor-stub"]').element.value).toBe('Previous summary text')
-    expect(wrapper.text()).toContain('Generation failed — previous summary unchanged. AI failed')
+    expect(wrapper.text()).toContain('AI failed The current draft is unchanged.')
   })
 
   it('preserves text on generation failure', async () => {
@@ -149,7 +149,7 @@ describe('ClientDocumentComposer', () => {
     await flushPromises()
 
     expect(clientDocs.generateClientSessionSummary).toHaveBeenCalledTimes(1)
-    expect(wrapper.text()).toContain('Generation failed — previous summary unchanged. AI failed')
+    expect(wrapper.text()).toContain('AI failed The current draft is unchanged.')
     expect(wrapper.find('[data-testid="rich-document-editor-stub"]').element.value).toBe('Original Text')
   })
 })
