@@ -63,11 +63,12 @@
         <img src="/brand/helios-logo.png" alt="Helios" class="h-11 w-auto" />
       </router-link>
       <h1 class="sr-only">Helios</h1>
-      <p class="mt-6 text-body text-ink-muted">{{ mode === 'signup' ? 'Start Free: up to five active clients. No payment card required.' : 'Sign in to your therapist workspace.' }}</p>
+      <p v-if="trialEntry" class="mt-6 text-body text-ink-muted">Your 14-day Professional trial starts only when you choose Start my 14-day trial in Settings → Subscription. No card required.</p>
+      <p v-else class="mt-6 text-body text-ink-muted">{{ mode === 'signup' ? 'Start Free: up to five active clients. No payment card required.' : 'Sign in to your therapist workspace.' }}</p>
 
       <div class="mt-6 grid grid-cols-2 rounded-panel bg-surface-muted p-1" role="tablist" aria-label="Account access">
-        <router-link to="/sign-in" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signin' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Sign in</router-link>
-        <router-link to="/get-started" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signup' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Create account</router-link>
+        <router-link :to="trialSignIn" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signin' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Sign in</router-link>
+        <router-link :to="trialEntry ? '/get-started?redirect=%2Fsettings%23subscription' : '/get-started'" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signup' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Create account</router-link>
       </div>
 
       <form class="mt-6 space-y-4" @submit.prevent="submit">
@@ -137,7 +138,7 @@
 
 <script setup>
 import { clearInboxReturnContexts } from './lib/transcriptInboxNavigation.js'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from './layouts/AppShell.vue'
 import GlobalWhisperFallback from './components/ui/GlobalWhisperFallback.vue'
@@ -150,6 +151,8 @@ const authLoading = ref(true)
 const recovering = ref(false)
 const newPassword = ref('')
 const showNewPassword = ref(false)
+const trialEntry = computed(() => route.query.redirect === '/settings#subscription')
+const trialSignIn = computed(() => trialEntry.value ? '/sign-in?redirect=%2Fsettings%23subscription' : '/sign-in')
 const mode = ref(route.meta.authEntry === 'signup' ? 'signup' : 'signin')
 const fullName = ref('')
 const email = ref('')
@@ -180,7 +183,9 @@ const clearFeedback = () => {
 
 // Return to the same deployed site (Preview or Production) after email confirmation.
 // Supabase Auth must allowlist preview callback URLs before live preview signup tests.
-const authEmailRedirectUrl = () => new URL('/sign-in', window.location.origin).toString()
+const authEmailRedirectUrl = () => mode.value === 'signup' && trialEntry.value
+  ? new URL(trialSignIn.value, window.location.origin).toString()
+  : new URL('/sign-in', window.location.origin).toString()
 
 const authRedirectTarget = () => {
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
@@ -331,7 +336,8 @@ const submit = async () => {
       if (!data.session) {
         password.value = ''
         marketingEmailConsent.value = false
-        await router.replace('/sign-in')
+        if (trialEntry.value) await router.replace(trialSignIn.value)
+        else await router.replace('/sign-in')
         message.value = 'If this email can be used to create an account, you’ll receive a confirmation link. Check your inbox before signing in. If you already have a Helios account, use your existing password or reset it below.'
       }
     } else {

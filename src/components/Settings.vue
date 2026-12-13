@@ -52,8 +52,9 @@
       </form>
     </section>
 
-    <section class="mb-12" id="subscription" data-testid="settings-subscription">
+    <section class="mb-12" ref="subscriptionPanel" id="subscription" style="scroll-margin-top:100px" data-testid="settings-subscription">
       <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Subscription</h2>
+      <p v-if="!isLoadingSubscription && !billingError && !pass && !subscription && !legacyAccess" class="mb-3">The 14-day Professional trial is unavailable in this workspace. Your Free plan is unchanged.</p>
       <div v-if="pass?.available" class="mb-4 rounded-panel bg-brand-sage-soft p-5">
         <h3 class="font-semibold">Try Professional for 14 days</h3>
         <p class="my-3 text-body-sm">Explore unlimited active clients, 60 text AI actions and Professional dictation limits. No card or automatic charge. Your records stay available when Free limits resume.</p>
@@ -108,6 +109,7 @@ const profile=ref(emptyProfile()),isLoadingProfile=ref(true),isSavingProfile=ref
 const logoPreviewUrl=ref(''),logoError=ref(''),isUpdatingLogo=ref(false)
 const googleStatus=ref('Not connected'),googleEmail=ref(''),lastSyncedGoogle=ref('Not synced yet'),isConnectingGoogle=ref(false),isLoadingStatus=ref(true)
 const zoomStatus=ref('Not connected'),isConnectingZoom=ref(false),isLoadingZoomStatus=ref(true)
+const subscriptionPanel = ref(null)
 const pass = ref(null)
 async function startPass() {
   if (isBillingBusy.value) return
@@ -172,5 +174,10 @@ async function cancelTrial(){
   finally{isBillingBusy.value=false}
 }
 const signOut=async()=>{await supabase.auth.signOut()}
-onMounted(async()=>{await Promise.all([loadProfile(),fetchGoogleStatus(),fetchZoomStatus(),fetchSubscription()])})
+onMounted(async () => {
+  await Promise.all([loadProfile(), fetchGoogleStatus(), fetchZoomStatus(), fetchSubscription()])
+  if (window.location.hash === '#subscription') {
+    subscriptionPanel.value?.scrollIntoView?.({ block: 'start' })
+  }
+})
 </script>

@@ -18,6 +18,21 @@ try {
     await page.waitForFunction(()=>document.querySelector('video').currentTime>=50,null,{timeout:5000})
    }
    if(path==='/pilot')assert.match(await page.locator('a[href^="mailto:"]').first().getAttribute('href'),/subject=.*&body=/)
+   if(path==='/'){
+    for(const target of ['/security','/help/stripe','#tour','#pricing-cta']){
+      assert.ok(await page.locator('header a[href="'+target+'"]').isVisible(),target)
+    }
+    await page.locator('header a[href="#tour"]').click()
+    const video=page.locator('#tour video')
+    await video.scrollIntoViewIfNeeded()
+    await video.evaluate(el=>el.play())
+    await page.waitForFunction(()=>document.querySelector('#tour video').currentTime>0)
+    await video.evaluate(el=>el.pause())
+    await page.locator('header a[href="#pricing-cta"]').click()
+    await page.locator('.trial-plan a').click()
+    await page.waitForURL('**/get-started?**')
+    assert.equal(new URL(page.url()).searchParams.get('redirect'),'/settings#subscription')
+   }
    console.log(width,path,'ok')
   }
   assert.deepEqual(errors,[])
