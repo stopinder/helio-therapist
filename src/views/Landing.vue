@@ -1,13 +1,15 @@
 <template>
   <main class="landing-shell">
-    <header class="landing-header">
+    <header class="landing-header" @keydown.esc="menuOpen = false; menuButton?.focus()" @focusout="closeOnExit">
       <div class="landing-container header-inner">
         <router-link to="/" class="brand" aria-label="Helios home">
           <img src="/brand/helios-logo.png" alt="Helios" class="brand-logo" />
         </router-link>
 
+        <a class="tour-link" href="#tour" @click.prevent="playTour">See how Helio works</a>
+        <button ref="menuButton" class="menu-button" :aria-expanded="menuOpen" aria-controls="landing-menu" @click="menuOpen = !menuOpen">Menu</button>
+        <div id="landing-menu" :class="{ expanded: menuOpen }" @click="menuOpen = false">
         <nav class="header-nav" aria-label="Landing page sections">
-          <a href="#tour">See how Helio works</a>
           <router-link to="/security">Security &amp; confidentiality</router-link>
           <router-link to="/help/stripe">Stripe connection guide</router-link>
         </nav>
@@ -17,6 +19,7 @@
           <router-link to="/sign-in" class="sign-in-link">Sign in</router-link>
           <router-link to="/get-started" class="header-cta">Create your workspace →</router-link>
         </nav>
+        </div>
       </div>
     </header>
 
@@ -31,7 +34,7 @@
           <p class="hero-lede">Clients, sessions, clinical thinking, documents, reflection and research — connected without turning your practice into administration.</p>
           <div class="hero-actions">
             <router-link to="/get-started" class="button button-light">Create your workspace →</router-link>
-            <a href="#tour" class="button button-ghost">▶ &nbsp; Watch the 2-minute tour</a>
+            <a href="#tour" @click.prevent="playTour" class="button button-ghost">▶ &nbsp; Watch the 2-minute tour</a>
           </div>
           <a class="trial-link" href="#pricing-cta">Try Professional for 14 days · No card required →</a>
         </div>
@@ -45,7 +48,7 @@
         <p>Follow a fictional case from session notes to the next appointment. See how to review a draft, notice changes and prepare for supervision.</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
       </div>
-      <video aria-label="Helios two-minute walkthrough with on-screen instructions" controls playsinline preload="none" :poster="clientWorkspace" src="/helios-tour.mp4"></video>
+      <video ref="tourVideo" aria-label="Helios two-minute walkthrough with on-screen instructions" controls playsinline preload="none" :poster="clientWorkspace" src="/helios-tour.mp4"></video>
     </section>
 
     <nav class="landing-container feature-links" aria-label="Explore features">
@@ -393,7 +396,22 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+
+const menuOpen = ref(false)
+const menuButton = ref(null)
+const tourVideo = ref(null)
+
+function closeOnExit(event) {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) menuOpen.value = false
+}
+
+function playTour() {
+  menuOpen.value = false
+  const video = tourVideo.value
+  video.play().catch(() => video.focus({ preventScroll: true }))
+  video.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
 import { captureLandingPageView } from '../lib/landingAnalytics.js'
 import openingImage from '../assets/helios-opening-light.webp'
 import clientWorkspace from '../assets/client-workspace-final/index.js'
@@ -534,6 +552,11 @@ const trustPrinciples = [
   margin-left: auto;
 }
 
+.menu-button {display:none}
+#landing-menu {display:flex; align-items:center; gap:24px}
+.header-inner {white-space:nowrap; position:relative}
+.tour-link {margin-left:auto}
+.tour-link,
 .header-nav a,
 .pricing-nav-link,
 .sign-in-link {
@@ -1693,11 +1716,17 @@ const trustPrinciples = [
     width: min(100% - 48px, 960px);
   }
 
-  .landing-header {height:auto}
-  .header-inner {flex-wrap:wrap; gap:12px; padding-block:15px}
-  .header-nav {order:3; width:100%; justify-content:space-between; gap:10px; flex-wrap:wrap}
-  .header-nav a {padding-block:5px}
-  .account-nav {margin-left:auto}
+  .landing-header {height:68px}
+  .header-inner {gap:12px}
+  .menu-button {display:block; padding:10px; border-radius:8px; background:var(--landing-ink); color:var(--landing-cream); font-size:13px}
+  #landing-menu {display:none}
+  #landing-menu.expanded {
+    display:block; position:absolute; top:100%; right:0; z-index:20;
+    background:var(--landing-cream); padding:12px 20px; border-radius:0 0 12px 12px;
+    box-shadow:0 10px 24px #102f3826;
+  }
+  #landing-menu nav {flex-direction:column; gap:0; align-items:stretch; margin:0}
+  #landing-menu a {padding-block:12px; font-size:14px}
 
   .ask-layout,
   .reflect-layout,
@@ -1768,13 +1797,9 @@ const trustPrinciples = [
   }
 
   .tour-layout {grid-template-columns:1fr; gap:22px}
-  .header-nav a:first-child {width:100%; text-align:center; background:#e2e8de; border-radius:8px; padding:10px}
-  .header-nav a {font-size:clamp(11px,3vw,13px)}
-  .header-inner {column-gap:4px}
-
-  .brand-logo {
-    height: 31px;
-  }
+  .header-inner {gap:6px}
+  .brand-logo {height:clamp(21px,7vw,31px)}
+  .tour-link {margin-inline:auto; padding-block:12px}
 
   .account-nav {
     gap: 14px;

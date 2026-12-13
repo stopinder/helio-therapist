@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 const browser = await chromium.launch({executablePath:process.env.CHROME || undefined,args:['--no-sandbox']})
 try {
  const origin=process.env.TOUR_ORIGIN||'http://localhost:5181'
- for (const width of [375,1440]) {
+ for (const width of [375,1024,1440]) {
   const page=await browser.newPage({viewport:{width,height:900}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -19,15 +19,25 @@ try {
    }
    if(path==='/pilot')assert.match(await page.locator('a[href^="mailto:"]').first().getAttribute('href'),/subject=.*&body=/)
    if(path==='/'){
+    const menu=page.locator('.menu-button')
+    const compact=await menu.isVisible()
+    assert.ok(await page.locator('header a[href="#tour"]').isVisible())
+    assert.ok(await page.locator('.landing-header').evaluate(el=>el.offsetHeight<=82))
+    if(compact) await menu.click()
     for(const target of ['/security','/help/stripe','#tour','#pricing-cta']){
       assert.ok(await page.locator('header a[href="'+target+'"]').isVisible(),target)
     }
+    if(compact) await menu.click()
     await page.locator('header a[href="#tour"]').click()
     const video=page.locator('#tour video')
-    await video.scrollIntoViewIfNeeded()
-    await video.evaluate(el=>el.play())
+
     await page.waitForFunction(()=>document.querySelector('#tour video').currentTime>0)
+    assert.ok(await video.evaluate(el=>el.getBoundingClientRect().top>=0 && el.getBoundingClientRect().bottom<=innerHeight))
     await video.evaluate(el=>el.pause())
+    await page.locator('.hero-section a[href="#tour"]').click()
+    await page.waitForFunction(()=>!document.querySelector('#tour video').paused)
+    await video.evaluate(el=>el.pause())
+    if(compact) await menu.click()
     await page.locator('header a[href="#pricing-cta"]').click()
     await page.locator('.trial-plan a').click()
     await page.waitForURL('**/get-started?**')
