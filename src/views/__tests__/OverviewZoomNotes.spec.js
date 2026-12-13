@@ -69,12 +69,28 @@ describe('OverviewZoomNotes.spec.js', () => {
             template: '<button><slot /></button>'
           },
           StatusIndicator: true,
-          'router-link': true,
+          'router-link': { props: ['to'], template: '<a :href="to"><slot /></a>' },
           'router-view': true
         }
       }
     })
   }
+
+  it('matches each same-day draft to its client and session link', async () => {
+    const { useCalendar } = await import('../../composables/useCalendar')
+    const draft = { notesStatus: 'draft', startedAt: '2026-12-12T12:00:00Z' }
+    useCalendar.mockReturnValueOnce({
+      ...useCalendar(),
+      clients: ref([{ id: 'b', display_name: 'Jamie Example' }, { id: 'a', display_name: 'Sam Example' }]),
+      sessions: ref(['a', 'b', 'c'].map((clientId, id) => ({ ...draft, clientId, id })))
+    })
+    const wrapper = mountOverview()
+    for (const [index, clientId, name] of [[0, 'a', 'Sam Example'], [1, 'b', 'Jamie Example'], [2, 'c', 'Client name unavailable']]) {
+      const card = wrapper.get(`a[href="/clients/${clientId}/sessions/${index}"]`)
+      expect(card.text()).toContain(name)
+      expect(card.text()).toContain('Finish session notes')
+    }
+  })
 
   it('initial state: "Check for new notes" button is visible and enabled', () => {
     const wrapper = mountOverview()
