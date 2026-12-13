@@ -14,6 +14,7 @@ test('tagged landing visit sends exactly one sanitised request across SPA naviga
   expect(request.postDataJSON()).toEqual({ api_key: 'test-only', event: '$pageview', distinct_id: expect.any(String),
     properties: { $pathname: '/', $process_person_profile: false, $geoip_disable: true,
       utm_source: 'apollo', utm_medium: 'email', utm_campaign: 'helios_test' } })
+  await page.evaluate(() => scrollTo(0, 0))
   await page.getByRole('link', { name: 'Sign in', exact: true }).first().click()
   await expect(page).toHaveURL(/sign-in/)
   await page.getByRole('link', { name: /Helios home/ }).first().click()
@@ -47,3 +48,42 @@ test('sign-in and authenticated workspace send no PostHog traffic', async ({ pag
   await page.waitForTimeout(500)
   expect(requests).toHaveLength(0)
 })
+
+for (const width of [1440, 1121, 390, 320]) {
+  test(`landing header follows scroll direction at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:800})
+    await page.route('https://**/*', route => route.abort())
+    await page.goto('/')
+    const header = page.locator('.landing-header')
+    const brand = header.locator('.brand')
+    const tour = header.locator('.tour-link')
+    const mobile = width < 1121
+    await expect(header).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(await header.evaluate(el => el.scrollWidth <= innerWidth)).toBe(true)
+    const bottom = () => header.evaluate(el => el.getBoundingClientRect().bottom)
+    await page.evaluate(() => scrollTo(0, 900))
+    await expect.poll(bottom).toBeLessThanOrEqual(0)
+    await page.evaluate(() => scrollBy(0, -20))
+    await expect.poll(() => header.evaluate(el => el.getBoundingClientRect().top)).toBe(0)
+    if (mobile) {
+      await header.getByRole('button', {name:'Menu'}).click()
+      await page.evaluate(() => scrollBy(0, 150))
+      await expect(header.locator('.header-cta')).toBeInViewport()
+    }
+    await header.locator('.pricing-nav-link').click()
+    await expect(page.locator('#pricing-cta')).toBeInViewport()
+    await page.evaluate(() => scrollBy(0, -20))
+    await expect(brand).toBeInViewport()
+    await brand.click()
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+    await tour.click()
+    await expect(page.locator('#tour video')).toBeInViewport()
+    await expect.poll(() => page.locator('#tour video').evaluate(el => !el.paused)).toBe(true)
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await brand.focus()
+    await expect(brand).toBeInViewport()
+    await brand.press('Enter')
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  })
+}
