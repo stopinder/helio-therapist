@@ -43,11 +43,7 @@
 
     <section class="practice-intro" aria-labelledby="practice-heading">
       <div class="landing-container practice-inner">
-        <div class="practice-mark" aria-hidden="true">
-          <img src="/brand/helios-mark.png" width="56" height="56" alt="" />
-        </div>
-        <h2 id="practice-heading">Built by psychotherapists,<br /> <em>for psychotherapists.</em></h2>
-        <p class="practice-story">Sometimes the most important thing a client says comes just as they’re leaving. We built Helios to help us come back to that moment, even weeks later.</p>
+        <h2 id="practice-heading">Built by psychotherapists, <em>for psychotherapists.</em></h2>
         <p class="practice-credit">Helios is part of <strong>Chrysalis Therapy Services</strong>, a practice providing therapy and psychotherapy.</p>
       </div>
     </section>
@@ -1635,50 +1631,30 @@ const trustPrinciples = [
   text-underline-offset: 4px;
 }
 .practice-intro {
-  background: radial-gradient(ellipse at 50% 0%, #234b50, #102e37 80%);
-  color: var(--landing-cream);
+  background: #e6ece9;
+  color: var(--landing-ink);
   text-align: center;
 }
 .practice-inner {
-  padding-block: clamp(36px, 4vw, 64px) clamp(42px, 5vw, 76px);
-}
-.practice-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-}
-.practice-mark::before,
-.practice-mark::after {
-  content: "";
-  width: 76px;
-  height: 1px;
-  background: #e9b17980;
+  padding-block: clamp(32px, 3.6vw, 52px);
+  text-wrap: balance;
 }
 .practice-inner h2 {
-  font: 500 clamp(26px, 7.5vw, 76px)/1.04 var(--font-editorial);
-  letter-spacing: -.035em;
-  margin: 20px 0 26px;
+  font: 400 clamp(25px, 3.2vw, 42px)/1.18 var(--font-editorial);
+  letter-spacing: -.02em;
+  margin: 0;
 }
 .practice-inner em {
-  color: #ffc288;
+  color: #38635f;
   font-style: italic;
 }
-.practice-story {
-  max-width: 640px;
-  margin: 0 auto;
-  font-size: clamp(17px, 1.65vw, 21px);
-  line-height: 1.55;
-  text-wrap: balance;
-}
 .practice-credit {
-  margin: 28px auto 0;
-  color: #c1d5d4;
+  margin: 14px auto 0;
+  color: #40575a;
   font-size: 15px;
   line-height: 1.6;
-  text-wrap: balance;
 }
-.practice-credit strong {color: var(--landing-cream)}
+.practice-credit strong {font-weight: 600}
 .tour-layout {
   display: grid;
   grid-template-columns: 1fr 1.8fr;
