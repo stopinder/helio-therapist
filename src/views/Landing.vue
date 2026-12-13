@@ -1,16 +1,17 @@
 <template>
   <main class="landing-shell">
-    <header class="landing-header">
+    <header class="landing-header" @keydown.esc="menuOpen = false; menuButton?.focus()" @focusout="closeOnExit">
       <div class="landing-container header-inner">
         <router-link to="/" class="brand" aria-label="Helios home">
           <img src="/brand/helios-logo.png" alt="Helios" class="brand-logo" />
         </router-link>
 
+        <a class="tour-link" href="#tour" @click.prevent="playTour">See how Helio works</a>
+        <button ref="menuButton" class="menu-button" :aria-expanded="menuOpen" aria-controls="landing-menu" @click="menuOpen = !menuOpen">Menu</button>
+        <div id="landing-menu" :class="{ expanded: menuOpen }" @click="menuOpen = false">
         <nav class="header-nav" aria-label="Landing page sections">
-          <a href="#workspace">Workspace</a>
-          <a href="#ask-helios">Ask Helios</a>
-          <a href="#reflect">Reflect</a>
-          <a href="#capture">Session Capture</a>
+          <router-link to="/security">Security &amp; confidentiality</router-link>
+          <router-link to="/help/stripe">Stripe connection guide</router-link>
         </nav>
 
         <nav class="account-nav" aria-label="Primary navigation">
@@ -18,6 +19,7 @@
           <router-link to="/sign-in" class="sign-in-link">Sign in</router-link>
           <router-link to="/get-started" class="header-cta">Create your workspace →</router-link>
         </nav>
+        </div>
       </div>
     </header>
 
@@ -32,12 +34,36 @@
           <p class="hero-lede">Clients, sessions, clinical thinking, documents, reflection and research — connected without turning your practice into administration.</p>
           <div class="hero-actions">
             <router-link to="/get-started" class="button button-light">Create your workspace →</router-link>
-            <a href="#workspace" class="button button-ghost">See how Helios works ↓</a>
+            <a href="#tour" @click.prevent="playTour" class="button button-ghost">▶ &nbsp; Watch the 2-minute tour</a>
           </div>
+          <a class="trial-link" href="#pricing-cta">Try Professional for 14 days · No card required →</a>
         </div>
       </div>
     </section>
 
+    <section class="practice-intro" aria-labelledby="practice-heading">
+      <div class="landing-container practice-inner">
+        <h2 id="practice-heading">Built by psychotherapists, <em>for psychotherapists.</em></h2>
+        <p class="practice-credit">Helios is part of <strong>Chrysalis Therapy Services</strong>, a practice providing therapy and psychotherapy.</p>
+      </div>
+    </section>
+
+    <section id="tour" aria-labelledby="tour-heading" class="landing-container tour-layout">
+      <div>
+        <p class="eyebrow">Two-minute tour</p>
+        <h2 id="tour-heading">See how Helio works</h2>
+        <p>Follow a fictional case from session notes to the next appointment. See how to review a draft, notice changes and prepare for supervision.</p>
+        <router-link to="/tour">Chapters and transcript →</router-link>
+      </div>
+      <video ref="tourVideo" aria-label="Helios two-minute walkthrough with on-screen instructions" controls playsinline preload="none" :poster="clientWorkspace" src="/helios-tour.mp4"></video>
+    </section>
+
+    <nav class="landing-container feature-links" aria-label="Explore features">
+      <a href="#workspace">Workspace</a>
+      <a href="#ask-helios">Ask Helios</a>
+      <a href="#reflect">Reflect</a>
+      <a href="#capture">Session Capture</a>
+    </nav>
     <section id="workspace" class="workspace-section">
       <div class="landing-container workspace-intro">
         <div>
@@ -321,12 +347,30 @@
         </div>
 
         <div id="pricing-cta" class="pricing-cta">
-          <div>
-            <p class="eyebrow eyebrow-light">Simple pricing</p>
-            <h3>Free forever. Professional when you need it.</h3>
-            <p>Free: five active clients and five short text-AI actions monthly, with no payment card required. Professional is optional at £29/month or £290/year paid upfront, with unlimited active clients. Dictation is available across plans subject to fair use.</p>
+          <h2>Pricing</h2>
+          <div class="plans">
+            <article>
+              <h3>Free forever</h3>
+              <strong>£0</strong>
+              <p>Keep up to five active clients with no payment card required. Includes five short text AI actions and up to 60 minutes of dictation each month.</p>
+              <router-link to="/get-started" class="button button-light">Start Free — no card required →</router-link>
+            </article>
+            <article class="trial-plan">
+              <h3>Professional trial</h3>
+              <strong>14 days free</strong>
+              <p>Unlimited active clients, 60 text AI actions across the trial and Professional dictation limits.</p>
+              <p>No card or automatic charge. Your records stay available when you return to Free.</p>
+              <router-link to="/get-started?redirect=%2Fsettings%23subscription" class="button">Try Professional for 14 days →</router-link>
+            </article>
+            <article>
+              <h3>Professional</h3>
+              <strong>£29/month</strong>
+              <p>Or £290/year paid upfront. Save £58 a year.</p>
+              <p>Unlimited active clients, extended AI access and up to 1,000 minutes of dictation each month.</p>
+              <router-link to="/settings#subscription" class="button button-ghost">View subscription options →</router-link>
+            </article>
           </div>
-          <router-link to="/get-started" class="button button-light pricing-button">Start Free — no card required →</router-link>
+          <p class="start-note">Already on Free? <router-link to="/settings#subscription">Open Settings → Subscription</router-link> and select <b>Start my 14-day trial</b>. One trial per verified Free account with no previous subscription. Dictation is available across plans subject to fair use.</p>
         </div>
       </div>
     </section>
@@ -337,9 +381,12 @@
           <router-link to="/" class="footer-brand" aria-label="Helios home">
             <img src="/brand/helios-logo.png" alt="Helios" class="footer-brand-logo" />
           </router-link>
-          <p>A calmer place for the work around therapy.</p>
+          <p>Clinical workspace software for therapists.</p>
         </div>
         <nav aria-label="Legal, data and support">
+          <router-link to="/security">Security &amp; confidentiality</router-link>
+          <router-link to="/help/stripe">Stripe connection guide</router-link>
+          <router-link to="/pilot">Practitioner pilot</router-link>
           <router-link to="/privacy">Privacy</router-link>
           <router-link to="/ai-data">AI &amp; data</router-link>
           <router-link to="/cookies">Cookies</router-link>
@@ -356,7 +403,22 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+
+const menuOpen = ref(false)
+const menuButton = ref(null)
+const tourVideo = ref(null)
+
+function closeOnExit(event) {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) menuOpen.value = false
+}
+
+function playTour() {
+  menuOpen.value = false
+  const video = tourVideo.value
+  video.play().catch(() => video.focus({ preventScroll: true }))
+  video.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
 import { captureLandingPageView } from '../lib/landingAnalytics.js'
 import openingImage from '../assets/helios-opening-light.webp'
 import clientWorkspace from '../assets/client-workspace-final/index.js'
@@ -497,6 +559,11 @@ const trustPrinciples = [
   margin-left: auto;
 }
 
+.menu-button {display:none}
+#landing-menu {display:flex; align-items:center; gap:24px}
+.header-inner {white-space:nowrap; position:relative}
+.tour-link {margin-left:auto}
+.tour-link,
 .header-nav a,
 .pricing-nav-link,
 .sign-in-link {
@@ -1553,44 +1620,86 @@ const trustPrinciples = [
   text-align: right;
 }
 
-.pricing-cta {
-  scroll-margin-top: 24px;
-  display: flex;
+.feature-links {display:flex;justify-content:center;flex-wrap:wrap;gap:12px 30px;padding-bottom:24px;font-size:14px;font-weight:600}
+.trial-link {
+  display: inline-block;
+  margin-top: 18px;
+  color: var(--landing-cream);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.practice-intro {
+  background: #e6ece9;
+  color: var(--landing-ink);
+  text-align: center;
+}
+.practice-inner {
+  padding-block: clamp(32px, 3.6vw, 52px);
+  text-wrap: balance;
+}
+.practice-inner h2 {
+  font: 400 clamp(25px, 3.2vw, 42px)/1.18 var(--font-editorial);
+  letter-spacing: -.02em;
+  margin: 0;
+}
+.practice-inner em {
+  color: #38635f;
+  font-style: italic;
+}
+.practice-credit {
+  margin: 14px auto 0;
+  color: #40575a;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.practice-credit strong {font-weight: 600}
+.tour-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr;
+  gap: 6%;
   align-items: center;
-  justify-content: space-between;
-  gap: 34px;
-  min-height: 200px;
-  margin-top: 0;
-  padding: 28px;
-  border: 1.4px solid #5e7872;
+  padding-block: clamp(36px, 5vw, 72px);
+}
+.tour-layout h2, .pricing-cta h2 {
+  font: 500 clamp(36px, 4vw, 54px)/1.06 var(--font-editorial);
+  margin: 14px 0 24px;
+}
+.tour-layout p:not(.eyebrow), .plans p, .start-note {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.tour-layout a, .start-note a {
+  display: inline-block;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-weight: 600;
+}
+.tour-layout a {margin-top: 18px}
+.tour-layout video {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 16px;
+  background: var(--landing-ink);
+  box-shadow: 0 12px 32px #18333c24;
+}
+.pricing-cta {scroll-margin-top: 26px}
+.plans {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px}
+.plans article {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(20px, 2.2vw, 32px);
+  border: 1px solid #76908b;
   border-radius: 18px;
-  background: #28484f;
 }
-
-.pricing-cta > div {
-  max-width: 760px;
-}
-
-.pricing-cta h3 {
-  margin-top: 8px;
-  font-family: var(--font-editorial);
-  font-size: 34px;
-  font-weight: 500;
-  line-height: 1.05;
-}
-
-.pricing-cta > div > p:last-child {
-  max-width: 700px;
-  margin-top: 8px;
-  color: #c2cec9;
-  font-size: 11px;
-  line-height: 1.65;
-}
-
-.pricing-button {
-  flex: none;
-}
-
+.plans h3 {font-weight: 600; font-size: 17px}
+.plans strong {font: 500 clamp(30px, 3vw, 44px)/1.15 var(--font-editorial)}
+.plans .button {margin-top:auto; font-size:14px; text-align:center; line-height:1.35}
+.trial-plan {background:var(--landing-cream);color:var(--landing-ink)}
+.trial-plan .button {color:white;background:#155b58}
+.start-note {margin-top:22px;max-width:90ch;color:#dde8e3}
 .landing-footer {
   background: #ddd7cc;
   color: var(--landing-muted);
@@ -1639,9 +1748,17 @@ const trustPrinciples = [
     width: min(100% - 48px, 960px);
   }
 
-  .header-nav {
-    display: none;
+  .landing-header {height:68px}
+  .header-inner {gap:12px}
+  .menu-button {display:block; padding:10px; border-radius:8px; background:var(--landing-ink); color:var(--landing-cream); font-size:13px}
+  #landing-menu {display:none}
+  #landing-menu.expanded {
+    display:block; position:absolute; top:100%; right:0; z-index:20;
+    background:var(--landing-cream); padding:12px 20px; border-radius:0 0 12px 12px;
+    box-shadow:0 10px 24px #102f3826;
   }
+  #landing-menu nav {flex-direction:column; gap:0; align-items:stretch; margin:0}
+  #landing-menu a {padding-block:12px; font-size:14px}
 
   .ask-layout,
   .reflect-layout,
@@ -1702,18 +1819,19 @@ const trustPrinciples = [
   }
 }
 
+@media (max-width: 900px) {
+  .plans {grid-template-columns:1fr}
+}
+
 @media (max-width: 720px) {
   .landing-container {
     width: calc(100% - 36px);
   }
 
-  .landing-header {
-    height: 72px;
-  }
-
-  .brand-logo {
-    height: 31px;
-  }
+  .tour-layout {grid-template-columns:1fr; gap:22px}
+  .header-inner {gap:6px}
+  .brand-logo {height:clamp(21px,7vw,31px)}
+  .tour-link {margin-inline:auto; padding-block:12px}
 
   .account-nav {
     gap: 14px;
@@ -1835,16 +1953,6 @@ const trustPrinciples = [
 
   .tools-note {
     grid-template-columns: 1fr;
-  }
-
-  .pricing-cta {
-    align-items: flex-start;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .pricing-button {
-    width: 100%;
   }
 
   .footer-inner,

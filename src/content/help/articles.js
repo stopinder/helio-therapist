@@ -155,6 +155,10 @@ export const HELP_ARTICLES = [
     summary: 'Prepare a separate therapist-facing record from a chosen number of sessions or the full available history. The selected anchor sets the end of the evidence window.',
     keywords: ['longitudinal clinical record', 'last 3 sessions', 'last three sessions', 'last 5 sessions', 'choose number of sessions', 'entire history', 'available history', 'continuity', 'anchor', 'evidence window', 'create session summary', 'regenerate summary', 'generation failed', 'pdf', 'finalise', 'email'],
     sections: [
+      { heading: 'Write a letter or report', paragraphs: [
+        'Choose Create document in a session or Therapy Focus. From Documents, choose New document, select a letter or report and choose the client. To reuse your own wording, choose Templates and Custom template. Keep identifying details out of templates.',
+        'Write directly or choose Draft with Helios. Add completed notes or a final longitudinal record, then remove anything unnecessary. Only the title, reviewed notes and instructions are sent to the AI. Check the suggested wording before replacing your editor text. Save a draft or finalise the PDF separately. Neither action emails it.'
+      ] },
       { heading: 'Prepare a longitudinal clinical record', paragraphs: [
         'Choose Prepare longitudinal record in the client Documents area, or use Choose sessions and prepare record from the session Clinical Record tab. Helios opens a separate therapist-facing document; it does not change an individual session record.',
         'Choose a Perspective, then select the last 3 sessions, last 5 sessions, a custom number of 2–200 sessions, or the entire available history. Select the latest anchor session to set the end of the period. The displayed session dates show exactly what will be included. Therapist additions are optional and remain identified as therapist-authored context.'

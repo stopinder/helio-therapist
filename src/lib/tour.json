@@ -1,0 +1,74 @@
+[
+  [
+    "Before a session",
+    "Where did we leave things?",
+    "Open the client workspace. Read the current focus and the last agreed step before you look through older notes.",
+    "#workspace img"
+  ],
+  [
+    "After a session",
+    "Bring in your notes.",
+    "Open Transcript Inbox. Paste a transcript or choose an import. Check the source before assigning it to a client.",
+    ".session-workspace"
+  ],
+  [
+    "Client selection",
+    "Check the match.",
+    "If a meeting title is unclear, check the preview. Assign the material yourself, then open Session Capture.",
+    ".transcript-queue"
+  ],
+  [
+    "Session Capture",
+    "Choose a perspective.",
+    "Select a therapeutic approach and how much history to include. Here we use an integrative lens and three recent sessions.",
+    ".session-capture-card"
+  ],
+  [
+    "Clinical review",
+    "Read the draft closely.",
+    "Check the wording against the source. Correct errors and remove unsupported interpretations before approving a record.",
+    ".session-capture-card"
+  ],
+  [
+    "Across sessions",
+    "Look for a pattern.",
+    "In Ask Helios, choose Workspace and ask a focused question about recent sessions. Read the answer as a possibility.",
+    ".ask-panel"
+  ],
+  [
+    "Clinical judgement",
+    "What has changed?",
+    "Here the client paused a little longer before seeking reassurance. That difference may matter more than the pattern.",
+    ".ask-answer"
+  ],
+  [
+    "Private reflection",
+    "What did I notice in myself?",
+    "Open Reflect. Write down what you felt during the exchange, keeping your personal reflection separate from the client record.",
+    ".latest-reflection"
+  ],
+  [
+    "Supervision",
+    "Choose what to take forward.",
+    "Review themes across reflections. Pick one question to bring to supervision and decide what belongs in your development notes.",
+    ".reflect-workspace-grid"
+  ],
+  [
+    "Between sessions",
+    "Keep practical work together.",
+    "From Documents, open a template or add a resource. Check the content and intended recipient before sharing anything.",
+    "docs"
+  ],
+  [
+    "Next appointment",
+    "Return to the client.",
+    "Revisit Therapy Focus. Check what the client wanted to explore and what you agreed to come back to.",
+    "#workspace img"
+  ],
+  [
+    "Try it yourself",
+    "Start with fictional clients.",
+    "Go to Clients and choose Add sample practice in an empty workspace. Explore a session without entering any client information.",
+    "end"
+  ]
+]

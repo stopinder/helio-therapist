@@ -4,9 +4,9 @@
 
     <SurfaceCard v-if="!loading && isNewWorkspace" class="border-accent/15 bg-accent/5">
       <p class="type-eyebrow text-ink-muted">Getting started</p>
-      <h2 class="mt-2 type-body-medium text-ink">Add your first client to begin using your practice workspace.</h2>
-      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Client records give Helios the context needed for appointments, sessions, notes and documents. You can add only the details you need now.</p>
-      <div class="mt-4 flex flex-wrap gap-2"><AppButton to="/clients" variant="primary">Go to clients</AppButton><AppButton to="/settings">Complete practice details</AppButton></div>
+      <h2 class="mt-2 type-body-medium text-ink">Explore a sample session or add your first client</h2>
+      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Open Clients and choose Add sample practice to explore a fictional session. You can also start with your own client. Calendar and Zoom can wait.</p>
+      <div class="mt-4 flex flex-wrap gap-2"><AppButton to="/clients" variant="primary">Go to clients</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
     </SurfaceCard>
 
     <!-- Importing Zoom notes is a frequent entry point: keep it above the schedule, not below the fold. -->

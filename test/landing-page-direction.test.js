@@ -18,7 +18,7 @@ describe('Landing Page Direction', () => {
   })
 
   test('prioritizes pricing in the primary navigation and lands directly on the pricing block', () => {
-    assert.match(landingSource, /<nav class="header-nav"[^>]*>\s*<a href="#pricing-cta">Pricing<\/a>/)
+    assert.match(landingSource, /<nav class="account-nav"[^>]*>\s*<a href="#pricing-cta"[^>]*>Pricing<\/a>/)
     assert.match(landingSource, /<section id="pricing" class="trust-section">/)
     assert.match(landingSource, /<div id="pricing-cta" class="pricing-cta">/)
   })
@@ -115,8 +115,9 @@ describe('Landing Page Direction', () => {
     assert.match(landingSource, /Nothing silently becomes a Clinical Record/)
     assert.match(landingSource, /Research stays separate from client context/)
     assert.match(landingSource, /Reflection stays therapist-owned/)
-    assert.match(landingSource, /Free: five active clients and five short text-AI actions monthly, with no payment card required/)
-    assert.match(landingSource, /Professional is optional at £29\/month or £290\/year paid upfront/)
+    assert.match(landingSource, /five active clients.*five short text AI actions/)
+    assert.match(landingSource, /14 days free/)
+    assert.match(landingSource, /£29\/month[\s\S]*£290\/year paid upfront/)
     assert.match(landingSource, /Dictation is available across plans subject to fair use/)
   })
 

@@ -4,18 +4,18 @@
       <div>
         <p class="type-overline text-ink-muted">Practice library</p>
         <h1 class="type-h1 text-ink">Documents</h1>
-        <p class="type-body text-ink-secondary mt-2">Create polished therapist-owned documents and keep reusable practice material in one place.</p>
+
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <label class="button-secondary cursor-pointer" :class="uploading ? 'opacity-60 pointer-events-none' : ''">
           <input class="sr-only" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" :disabled="uploading" @change="uploadDocument" />
           {{ uploading ? 'Uploading…' : 'Upload Document' }}
         </label>
-        <button type="button" class="button-primary" @click="startCreate">Create Document</button>
+        <button type="button" class="button-primary" @click="openPicker()">+ New document</button>
       </div>
     </header>
 
-    <PracticeIdentityEditor @updated="profile = $event" />
+    <NewDocument v-if="picking" :initial="preset" :documents="docs" @close="picking=false" @practice="startCreate" @custom="startCreate(null,true)" @saved="refresh" />
     <div v-if="loading" class="py-12 text-center text-ink-muted">Loading documents…</div>
     <DocumentLibrary
       v-else
@@ -23,11 +23,14 @@
       :resources="resources"
       :resources-loading="resourcesLoading"
       @edit="edit"
+      @start="openPicker"
+      @custom="startCreate(null,true)"
       @download="download"
       @resource-ready="updateResource"
       @edit-resource="openResourceEditor"
       @create-resource="createResource"
     />
+    <PracticeIdentityEditor @updated="profile = $event" />
     <div v-if="error" class="rounded-control bg-state-danger/10 text-state-danger p-4">{{ error }}</div>
   </div>
 
@@ -44,7 +47,7 @@
         <header class="px-5 py-3 border-b border-border bg-surface-elevated flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div>
             <p class="type-overline text-ink-muted">Practice document</p>
-            <h2 id="document-composer-title" class="text-h3 font-semibold">{{ current ? 'Edit document' : 'Create document' }}</h2>
+            <h2 id="document-composer-title" class="text-h3 font-semibold">{{ form.isTemplate ? 'Custom template' : current ? 'Edit document' : 'Create document' }}</h2>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span>
@@ -56,17 +59,8 @@
 
         <div class="flex-1 min-h-0 overflow-auto">
           <div class="max-w-5xl mx-auto px-4 sm:px-8 py-5 space-y-5">
-            <section class="rounded-panel border border-border bg-surface-elevated p-4 sm:p-5" aria-labelledby="practice-document-details-heading">
-              <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-                <div>
-                  <h3 id="practice-document-details-heading" class="text-body font-semibold text-ink">Document details</h3>
-                  <p class="text-caption text-ink-muted mt-1">Start from a reusable structure, then edit the document directly below.</p>
-                </div>
-                <div v-if="!current" class="flex flex-wrap gap-2" aria-label="Document templates">
-                  <button v-for="template in templates" :key="template.id" type="button" class="button-secondary" :class="form.documentType === template.id ? 'border-action-link bg-state-selected' : ''" @click="applyTemplate(template)">{{ template.label }}</button>
-                </div>
-              </div>
-
+            <section class="rounded-control bg-surface-elevated p-3" aria-label="Document details">
+              <p v-if="form.isTemplate" class="mb-2 text-body-sm">Reusable template · Leave out client details. Save a draft to use it from Templates.</p>
               <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <label class="block"><span class="text-caption font-semibold">Title</span><input v-model="form.title" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" /></label>
                 <label class="block"><span class="text-caption font-semibold">Recipient</span><input v-model="form.recipient" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label>
@@ -95,7 +89,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createUnscopedDocumentDraft, downloadDocument, listDocuments, saveDocumentDraft, uploadPracticeDocument } from '../lib/documents.js'
-import { DOCUMENT_TEMPLATES, getDocumentTemplate, templateBody } from '../lib/documentTemplates.js'
+import NewDocument from '../components/documents/NewDocument.vue'
+import { getDocumentTemplate } from '../lib/documentTemplates.js'
 import PracticeIdentityEditor from '../components/documents/PracticeIdentityEditor.vue'
 import DocumentLibrary from '../components/documents/DocumentLibrary.vue'
 import ResourceEditor from '../components/resources/ResourceEditor.vue'
@@ -107,7 +102,8 @@ const router = useRouter()
 const linkedDocument = ref(null)
 const docs = ref([]), resources = ref([]), loading = ref(true), resourcesLoading = ref(false), resourceEditorOpen = ref(false), editingResource = ref(null), error = ref(''), composerOpen = ref(false), current = ref(null), busy = ref(false), uploading = ref(false), modalError = ref(''), saveMessage = ref('Not saved yet'), baseline = ref('')
 const profile = ref({ fullName: '', practiceName: '', professionalTitle: '', email: '', phone: '', website: '', address: '', footer: '' })
-const templates = DOCUMENT_TEMPLATES
+const picking = ref(false), preset = ref(null)
+function openPicker(item=null) { preset.value=item; picking.value=true }
 const form = reactive({ scope: 'practice', documentType: 'agreement', title: '', recipient: '', purpose: '', body: '', richContent: null })
 const selectedTemplate = computed(() => getDocumentTemplate(form.documentType))
 const snapshot = () => JSON.stringify(form)
@@ -198,19 +194,12 @@ async function uploadDocument(event) {
   try { await uploadPracticeDocument(file); await refresh() } catch (e) { error.value = e.message || 'Could not upload this practice document.' } finally { uploading.value = false }
 }
 
-function applyTemplate(template) {
-  form.scope = template.scope
-  form.documentType = template.id
-  form.title = template.title
-  form.purpose = template.purpose
-  form.body = templateBody(template)
-  form.richContent = null
-}
-
-function startCreate() {
+function startCreate(item, isTemplate=false) {
+  picking.value=false
   current.value = null
-  Object.assign(form, { scope: 'practice', documentType: 'agreement', title: '', recipient: '', purpose: '', body: '', richContent: null })
-  applyTemplate(getDocumentTemplate('agreement'))
+  Object.assign(form, {isTemplate, scope:item?.scope || 'practice',documentType:item?.id || 'other',
+    title:item?.title || '', recipient:'', purpose:item?.purpose || '', body:item?.body || '',
+    richContent:item?.richContent ? JSON.parse(JSON.stringify(item.richContent)) : null})
   baseline.value = snapshot()
   saveMessage.value = 'Not saved yet'
   modalError.value = ''
@@ -218,6 +207,8 @@ function startCreate() {
 }
 
 function edit(document) {
+  if(document.clientId) return router.push({name:'ClientWorkspace',params:{clientId:document.clientId},query:{document:document.id}})
+  form.isTemplate=!!document.content?.isTemplate
   current.value = document
   Object.assign(form, { scope: document.scope, documentType: document.documentType, title: document.title, recipient: document.recipient, purpose: document.purpose, body: document.content?.body || '', richContent: document.content?.richContent || null })
   baseline.value = snapshot()
@@ -226,7 +217,7 @@ function edit(document) {
   composerOpen.value = true
 }
 
-function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { body: form.body, richContent: form.richContent } } }
+function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
 async function persist() { current.value = current.value ? await saveDocumentDraft(current.value, changes()) : await createUnscopedDocumentDraft({ scope: form.scope, ...changes() }); baseline.value = snapshot(); saveMessage.value = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} to Documents`; await refresh(); return current.value }
 async function save() { if (busy.value || !form.title.trim()) return; busy.value = true; modalError.value = ''; try { await persist() } catch (e) { modalError.value = e.message || 'Could not save this document draft.' } finally { busy.value = false } }
 async function exportPdf() { if (busy.value) return; busy.value = true; modalError.value = ''; try { await persist(); window.print() } catch (e) { modalError.value = e.message || 'Could not prepare this document for export.' } finally { busy.value = false } }

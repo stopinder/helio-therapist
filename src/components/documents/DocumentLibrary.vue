@@ -1,25 +1,22 @@
 <template>
   <section class="space-y-6" data-testid="document-library">
-    <div class="inline-flex rounded-full border border-[#d9e1da] bg-[#eef2ed] p-1" aria-label="Library view">
-      <button
-        type="button"
-        class="rounded-full px-5 py-2 text-body-sm transition"
-        :class="view==='documents' ? 'bg-[#fffdf8] text-[#284548] shadow-[0_1px_2px_rgba(40,69,72,0.06)] font-semibold' : 'text-ink-muted hover:text-ink'"
-        @click="view='documents'"
-      >
-        Documents
-      </button>
-      <button
-        type="button"
-        class="rounded-full px-5 py-2 text-body-sm transition"
-        :class="view==='resources' ? 'bg-[#fffdf8] text-[#284548] shadow-[0_1px_2px_rgba(40,69,72,0.06)] font-semibold' : 'text-ink-muted hover:text-ink'"
-        @click="view='resources'"
-      >
-        Practice Resources
-      </button>
+    <div class="flex flex-wrap gap-1 border-b border-border" aria-label="Library view">
+      <button v-for="tab in ['Documents','Templates','Resources']" :key="tab"
+        :aria-pressed="view===tab.toLowerCase()" class="px-3 py-2 text-body-sm border-b-2"
+        :class="view===tab.toLowerCase()?'border-action-link text-action-link font-semibold':'border-transparent text-ink-muted'"
+        @click="view=tab.toLowerCase(); query=''">{{ tab }}</button>
     </div>
-
-    <template v-if="view==='resources'">
+    <div v-if="view==='templates'" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <button class="button-primary" @click="emit('custom')">+ Custom template</button>
+      <div v-for="item in documentChoices(documents)" :key="item.key" class="flex items-center rounded-control bg-surface border border-border p-3 gap-2">
+        <button class="text-left flex-1 min-w-0 break-words" @click="emit('start',item)">
+          <strong>{{ item.label }}</strong>
+          <span class="block text-caption text-ink-muted">{{ item.clientOnly?'Client document':item.custom?'My template':'Practice or client' }}</span>
+        </button>
+        <button v-if="item.custom" class="button-secondary" @click="emit('edit',documents.find(d=>d.id===item.key))">Edit</button>
+      </div>
+    </div>
+    <template v-else-if="view==='resources'">
       <section class="overflow-hidden rounded-[26px] border border-[#dde4dc] bg-[#f5f2e9]">
         <div class="px-6 py-7 sm:px-8 sm:py-9">
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8c6b48]">Practice resources</p>
@@ -178,44 +175,20 @@
         </div>
       </div>
 
-      <div v-if="visibleDocuments.length===0" class="rounded-[24px] border border-border bg-surface p-10 text-center">
-        <h2 class="font-serif text-[28px] text-[#284548]">No documents here yet</h2>
-        <p class="mt-2 text-body-sm text-ink-muted">{{ query ? 'Try a different search or filter.' : 'Create a professional practice document, or manage retained client documents from the relevant client record.' }}</p>
+      <p v-if="filter==='all'" class="text-caption text-ink-muted">Search by client or document to include client records.</p>
+      <p v-if="!rows.length" class="p-6 text-center text-ink-muted">{{ query?'No matches. Try another search.':'No documents here yet.' }}</p>
+      <div v-else class="overflow-x-auto border border-border rounded-panel">
+        <table class="w-full text-left text-body-sm bg-surface">
+          <thead class="bg-surface-subtle"><tr><th v-for="label in ['Document','Client','Status','Modified','Actions']" :key="label" scope="col" class="p-3">{{ label }}</th></tr></thead>
+          <tbody><tr v-for="doc in rows" :key="doc.id" class="border-t border-border-muted hover:bg-surface-subtle">
+            <td class="p-3 min-w-40"><button class="font-semibold text-left text-action-link break-words" @click="openRow(doc)">{{ doc.title }}</button></td>
+            <td class="p-3">{{ doc.clientId ? doc.clientName || 'Client' : doc.scope==='prospect'?'Prospect':'Practice' }}</td>
+            <td class="p-3">{{ doc.status==='completed'?'Final': 'Draft' }}</td>
+            <td class="p-3">{{ formatDate(doc.updatedAt) }}</td>
+            <td class="p-3"><button class="button-secondary" @click="openRow(doc)">{{ doc.status==='completed'?'Download':'Edit' }}</button></td>
+          </tr></tbody>
+        </table>
       </div>
-
-      <div v-else class="space-y-3">
-        <section v-for="section in documentSections" v-show="section.documents.length" :key="section.scope" class="overflow-hidden rounded-[22px] border border-border bg-surface">
-          <button type="button" class="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-surface-subtle" :aria-expanded="isOpen(section.key)" @click="toggle(section.key)">
-            <span>
-              <strong class="text-body font-semibold">{{ section.label }}</strong>
-              <span class="ml-2 text-caption text-ink-muted">{{ section.documents.length }} {{ section.documents.length===1?'document':'documents' }}</span>
-            </span>
-            <span class="text-ink-muted" aria-hidden="true">{{ isOpen(section.key)?'▾':'▸' }}</span>
-          </button>
-          <div v-if="isOpen(section.key)" class="border-t border-border-muted">
-            <div v-for="group in groupTypes(section.documents,'practice')" :key="group.key" class="border-b border-border-muted last:border-b-0">
-              <button type="button" class="flex w-full items-center justify-between gap-4 bg-surface-subtle/40 px-4 py-3 text-left hover:bg-surface-subtle" :aria-expanded="isOpen(group.key)" @click="toggle(group.key)">
-                <span>
-                  <strong class="text-body-sm">{{ group.label }}</strong>
-                  <span class="ml-2 text-caption text-ink-muted">{{ group.documents.length }}</span>
-                </span>
-                <span class="text-ink-muted" aria-hidden="true">{{ isOpen(group.key)?'▾':'▸' }}</span>
-              </button>
-              <div v-if="isOpen(group.key)">
-                <DocumentRow v-for="doc in group.documents" :key="doc.id" :doc="doc" @edit="$emit('edit',$event)" @download="$emit('download',$event)" />
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section v-if="clientSearchResults.length" class="overflow-hidden rounded-[22px] border border-border bg-surface" aria-label="Client document search results">
-        <div class="border-b border-border-muted p-4">
-          <strong class="text-body font-semibold">Client document matches</strong>
-          <p class="mt-1 text-caption text-ink-muted">Client documents remain part of the client record and appear here only when you search for them.</p>
-        </div>
-        <DocumentRow v-for="doc in clientSearchResults" :key="doc.id" :doc="doc" @edit="$emit('edit',$event)" @download="$emit('download',$event)" />
-      </section>
     </template>
       <teleport to="body">
         <div v-if="previewTemplate" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/35 p-4" @mousedown.self="closeTemplatePreview">
@@ -245,7 +218,8 @@
 </template>
 
 <script setup>
-import { computed, defineComponent, h, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { documentChoices, isCustomTemplate } from '../../lib/documentTemplates.js'
 import ClientResourceAction from '../resources/ClientResourceAction.vue'
 import ResourceFormRenderer from '../resources/ResourceFormRenderer.vue'
 import { phq9Definition } from '../../lib/phq9.js'
@@ -256,7 +230,7 @@ const props = defineProps({
   resources: { type: Array, default: () => [] },
   resourcesLoading: { type: Boolean, default: false }
 })
-const emit = defineEmits(['edit', 'download', 'resource-ready', 'edit-resource', 'create-resource'])
+const emit = defineEmits(['start','custom','edit', 'download', 'resource-ready', 'edit-resource', 'create-resource'])
 
 const view = ref('documents')
 const query = ref('')
@@ -266,7 +240,7 @@ const resourceCategory = ref('All')
 const previewTemplate = ref(null)
 const clientAction = ref(null)
 const previewAnswers = ref({})
-const open = ref(new Set(['scope:practice']))
+
 
 const documentFilters = [
   { value: 'practice', label: 'Practice Documents' },
@@ -327,7 +301,7 @@ const myResourceCards = computed(() => {
 const visibleDocuments = computed(() => {
   const q = query.value.trim().toLowerCase()
   return props.documents
-    .filter(doc => doc.scope !== 'client' && doc.scope !== 'prospect')
+    .filter(doc => doc.scope !== 'client' && !doc.clientId && !isCustomTemplate(doc))
     .filter(doc => (filter.value === 'all' || doc.scope === filter.value) && (!q || matchesQuery(doc, q)))
 })
 
@@ -337,24 +311,13 @@ const clientSearchResults = computed(() => {
   return props.documents.filter(doc => doc.scope === 'client' && matchesQuery(doc, q))
 })
 
-const documentSections = computed(() => [
-  { scope: 'practice', key: 'scope:practice', label: 'Practice Documents' },
-].map(section => ({ ...section, documents: visibleDocuments.value.filter(doc => doc.scope === section.scope) })))
+const rows = computed(() => [...visibleDocuments.value, ...clientSearchResults.value]
+  .sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt)))
+function openRow(doc) { emit(doc.status==='completed'?'download':'edit',doc) }
 
 function matchesQuery(doc, q) {
   return [doc.title, doc.clientName, typeLabel(doc.documentType), doc.status]
     .some(value => String(value || '').toLowerCase().includes(q))
-}
-
-function groupTypes(documents, prefix) {
-  const groups = new Map()
-  for (const doc of documents) {
-    const label = typeLabel(doc.documentType)
-    const key = `${prefix}:type:${doc.documentType || 'other'}`
-    if (!groups.has(key)) groups.set(key, { key, label, documents: [] })
-    groups.get(key).documents.push(doc)
-  }
-  return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label))
 }
 
 function resourceDescription(doc) {
@@ -403,36 +366,4 @@ function completionLabel(value) {
   })[value] || 'Reusable resource'
 }
 
-function isOpen(key) {
-  return open.value.has(key)
-}
-
-function toggle(key) {
-  const next = new Set(open.value)
-  next.has(key) ? next.delete(key) : next.add(key)
-  open.value = next
-}
-
-const DocumentRow = defineComponent({
-  props: { doc: { type: Object, required: true } },
-  emits: ['edit', 'download'],
-  setup(componentProps, { emit }) {
-    return () => h('div', {
-      class: 'px-4 py-3 border-t first:border-t-0 border-border-muted flex items-center justify-between gap-4',
-    }, [
-      h('div', { class: 'min-w-0' }, [
-        h('strong', { class: 'block truncate text-body-sm' }, componentProps.doc.title),
-        h('p', { class: 'text-caption text-ink-muted mt-1' }, `${typeLabel(componentProps.doc.documentType)} · ${componentProps.doc.status === 'completed' ? 'Final PDF' : 'Draft'} · Updated ${formatDate(componentProps.doc.updatedAt)}`),
-      ]),
-      h('div', { class: 'flex gap-2 shrink-0' }, [
-        componentProps.doc.status === 'draft'
-          ? h('button', { type: 'button', class: 'button-secondary', onClick: () => emit('edit', componentProps.doc) }, 'Edit')
-          : null,
-        componentProps.doc.status === 'completed'
-          ? h('button', { type: 'button', class: 'button-secondary', onClick: () => emit('download', componentProps.doc) }, 'Download')
-          : null,
-      ]),
-    ])
-  },
-})
 </script>

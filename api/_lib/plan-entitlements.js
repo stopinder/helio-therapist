@@ -5,7 +5,7 @@ import { hasLegacyAccess } from './billing-access.js';
 export const FREE_ACTIVE_CLIENT_LIMIT = 5;
 const PAID_ACCESS_STATUSES = new Set(['active', 'trialing']);
 
-export function resolvePlanEntitlements({ user, subscription = null } = {}) {
+export function resolvePlanEntitlements({ user, subscription = null, pass = null } = {}) {
   if (!user?.id) {
     return { plan: 'unauthenticated', workspaceAccess: false, activeClientLimit: 0 };
   }
@@ -16,7 +16,7 @@ export function resolvePlanEntitlements({ user, subscription = null } = {}) {
   }
 
   // An existing paid subscription or valid historical trial keeps its access.
-  if (PAID_ACCESS_STATUSES.has(subscription?.status)) {
+  if (PAID_ACCESS_STATUSES.has(subscription?.status) || (!subscription && pass?.active === true)) {
     return { plan: 'professional', workspaceAccess: true, activeClientLimit: null };
   }
 

@@ -76,6 +76,7 @@
           </section>
 
           <section v-show="activeWorkspaceSection === 'therapy'" id="section-therapy" aria-label="Therapy Focus">
+            <div v-if="!client.archived" class="flex justify-end mb-2"><button class="button-secondary" @click="choosingDocument=true">Create document</button></div>
             <ClientCarePanel v-if="therapyOpen" :key="String(route.params.clientId)" :client-id="String(route.params.clientId)" :initial-lens-id="client.preferred_summary_lens || DEFAULT_LENS_ID" @lens-change="selectedLensId=$event" @changed="careRefreshKey++" />
           </section>
 
@@ -195,6 +196,7 @@
         </div>
       </div>
 
+      <NewDocument v-if="choosingDocument && !client.archived" :key="client.id" :client="client" @close="choosingDocument=false" @show-documents="showDocuments" @saved="documentSaved" />
       <ClientDocumentComposer
         v-if="documentComposerOpen"
         :client="client"
@@ -211,6 +213,8 @@
 </template>
 
 <script setup>
+import NewDocument from '../components/documents/NewDocument.vue'
+const choosingDocument=ref(false)
 import {useStripeStatus} from '../lib/payments.js'
 const stripeStatus=useStripeStatus()
 import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
@@ -285,6 +289,7 @@ async function loadClient(){
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})
     if(route.query.tab==='Therapy Focus')await openWorkspaceSection('therapy', false)
     await openRequestedDocument()
+    if(route.hash==='#section-documents') await openWorkspaceSection('record',false)
     if(['1','history'].includes(route.query.prepareClinicalRecord)&&!client.value?.archived){
       newDocument('across_session_review')
       startWithEntireHistory.value=route.query.prepareClinicalRecord==='history'
@@ -358,7 +363,10 @@ async function openRequestedDocument(){
   newDocumentType.value=requested.documentType||'other'
   documentComposerOpen.value=true
 }
-function newDocument(documentType='other'){if(client.value?.archived)return;editingDocument.value=null;startWithEntireHistory.value=false;newDocumentType.value=documentType||'other';documentComposerOpen.value=true}
+function newDocument(documentType){
+  if(client.value?.archived)return
+  if(!documentType){choosingDocument.value=true;return}
+  editingDocument.value=null;startWithEntireHistory.value=false;newDocumentType.value=documentType||'other';documentComposerOpen.value=true}
 function editDocument(document){if(client.value?.archived)return;editingDocument.value=document;newDocumentType.value=document.documentType||'other';documentComposerOpen.value=true}
 async function downloadDocument(document){try{await downloadClientDocument(document)}catch{documentsError.value='Could not download this document.'}}
 function closeDocumentComposer(){documentComposerOpen.value=false;editingDocument.value=null;newDocumentType.value='other'}

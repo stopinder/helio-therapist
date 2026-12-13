@@ -7,8 +7,8 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 test('ClientDocumentsPanel implements the refined hierarchy and archived boundaries', async () => {
   const panel = await read('../src/components/workspace/ClientDocumentsPanel.vue');
 
-  assert.match(panel, /Letters, reports and client-facing documents created for this client\./);
-  assert.match(panel, /Create a client session summary, letter, report or clinical summary when you need one\./);
+  assert.match(panel, /Session summaries, longitudinal records, letters and reports for this client\./);
+  assert.match(panel, /Prepare a longitudinal clinical record, session summary, letter or report when you need one\./);
 
   assert.match(panel, /visibleDocuments=computed\(\(\)=>props\.documents\.filter\(document=>!deletedIds\.value\.has\(document\.id\)\)\)/);
   assert.match(panel, /draftDocuments=computed\(\(\)=>visibleDocuments\.value\.filter\(document=>document\.status!==['"]completed['"]\)\)/);
@@ -20,7 +20,7 @@ test('ClientDocumentsPanel implements the refined hierarchy and archived boundar
   assert.match(panel, /Read-only documents saved for this client\./);
 
   assert.match(panel, /Continue editing/);
-  assert.match(panel, /Delete draft/);
+  assert.match(panel, /'Delete'/);
   assert.match(panel, /removeDraft\(document\)/);
   assert.match(panel, /Download/);
   assert.match(panel, /v-if="document\.storagePath"/);
@@ -32,6 +32,6 @@ test('ClientDocumentsPanel implements the refined hierarchy and archived boundar
 test('ClientWorkspace provides the correct archived state to Documents panel', async () => {
   const workspace = await read('../src/views/ClientWorkspace.vue');
   assert.match(workspace, /<ClientDocumentsPanel[^>]*:archived="client\.archived"/);
-  assert.match(workspace, /function newDocument\(documentType='other'\)\{if\(client\.value\?\.archived\)return/);
+  assert.match(workspace, /function newDocument\(documentType\)\{\s*if\(client\.value\?\.archived\)return/);
   assert.match(workspace, /function editDocument\(document\)\{if\(client\.value\?\.archived\)return/);
 });
