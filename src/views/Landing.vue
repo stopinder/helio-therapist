@@ -1,8 +1,9 @@
 <template>
   <main class="landing-shell">
-    <header class="landing-header" @keydown.esc="menuOpen = false; menuButton?.focus()" @focusout="closeOnExit">
+    <header ref="header" class="landing-header" :class="{ 'is-hidden': headerHidden && !menuOpen, 'is-raised': scrolled }"
+      @focusin="headerHidden = false" @keydown.esc="menuOpen = false; menuButton?.focus()" @focusout="closeOnExit">
       <div class="landing-container header-inner">
-        <router-link to="/" class="brand" aria-label="Helios home">
+        <router-link to="/" class="brand" aria-label="Helios home" @click="menuOpen = false">
           <img src="/brand/helios-logo.png" alt="Helios" class="brand-logo" />
         </router-link>
 
@@ -402,11 +403,45 @@
 
 <script setup>
 import PracticeExample from '../components/PracticeExample.vue'
-import { onMounted, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
 
 const menuOpen = ref(false)
 const menuButton = ref(null)
 const tourVideo = ref(null)
+
+const header = ref(null)
+const scrolled = ref(false)
+const headerHidden = ref(false)
+let lastY = 0
+
+function followScroll() {
+  // Ignore elastic overscroll and tiny trackpad movements.
+  const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - window.innerHeight))
+  scrolled.value = y > 0
+  if (y <= header.value.offsetHeight || menuOpen.value || header.value.querySelector(':focus-visible')) {
+    headerHidden.value = false
+  } else if (y < lastY - 2) {
+    headerHidden.value = false
+  } else if (y > lastY + 10) {
+    headerHidden.value = true
+  } else return
+  lastY = y
+}
+
+function closeOutsideMenu(event) {
+  if (!header.value.contains(event.target)) menuOpen.value = false
+}
+
+onMounted(() => {
+  lastY = window.scrollY
+  followScroll()
+  window.addEventListener('scroll', followScroll, { passive: true })
+  document.addEventListener('pointerdown', closeOutsideMenu)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', followScroll)
+  document.removeEventListener('pointerdown', closeOutsideMenu)
+})
 
 function closeOnExit(event) {
   if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) menuOpen.value = false
@@ -504,7 +539,8 @@ const trustPrinciples = [
   --landing-copper: #a47756;
   --landing-muted: #5f6d67;
   --landing-muted-2: #77817c;
-  overflow: hidden;
+  overflow-x: clip;
+  --header-height: 82px;
   background: var(--landing-paper);
   color: var(--landing-ink);
   font-family: var(--font-ui);
@@ -516,8 +552,22 @@ const trustPrinciples = [
 }
 
 .landing-header {
-  height: 82px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--header-height);
   background: var(--landing-cream);
+  border-bottom: 1px solid transparent;
+  transition: transform 180ms ease-out, border-color 180ms ease;
+}
+.landing-header.is-raised { border-bottom-color: #18333c22 }
+.landing-header.is-hidden { transform: translateY(-100%) }
+.landing-header:focus-within:not(.is-hidden) { transform: none }
+.landing-shell :is(section[id], #pricing-cta) {
+  scroll-margin-top: calc(var(--header-height) + 12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-header { transition: none }
 }
 
 .header-inner {
@@ -1683,7 +1733,7 @@ const trustPrinciples = [
   background: var(--landing-ink);
   box-shadow: 0 12px 32px #18333c24;
 }
-.pricing-cta {scroll-margin-top: 26px}
+
 .plans {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px}
 .plans article {
   display: flex;
@@ -1747,12 +1797,13 @@ const trustPrinciples = [
     width: min(100% - 48px, 960px);
   }
 
-  .landing-header {height:68px}
+  .landing-shell {--header-height:68px}
   .header-inner {gap:12px}
   .menu-button {display:block; padding:10px; border-radius:8px; background:var(--landing-ink); color:var(--landing-cream); font-size:13px}
   #landing-menu {display:none}
   #landing-menu.expanded {
     display:block; position:absolute; top:100%; right:0; z-index:20;
+    max-height:calc(100dvh - var(--header-height)); overflow-y:auto; overscroll-behavior:contain;
     background:var(--landing-cream); padding:12px 20px; border-radius:0 0 12px 12px;
     box-shadow:0 10px 24px #102f3826;
   }
@@ -1843,9 +1894,7 @@ const trustPrinciples = [
     white-space: nowrap;
   }
 
-  .header-cta {
-    display: none;
-  }
+  #landing-menu .header-cta {display: block; text-align:center}
 
   .workspace-section,
   .ask-section,

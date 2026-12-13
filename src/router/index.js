@@ -76,6 +76,9 @@ const router = createRouter({
     if (savedPosition) return savedPosition
     if (to.hash === '#subscription') return { el: '#subscription', top: 100 }
     if (to.hash) return { el: to.hash }
+    if (to.name === 'Landing' && from.name === 'Landing' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return { top: 0, behavior: 'smooth' }
+    }
     return { top: 0 }
   }
 })
