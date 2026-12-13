@@ -3,15 +3,18 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import Clients from './Clients.vue'
 
 const mocks = vi.hoisted(() => ({
+  appointments: vi.fn(),
+  route: { value: { query: {} } },
+  replace: vi.fn(),
   list: vi.fn(),
   archive: vi.fn(),
   push: vi.fn()
 }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push, currentRoute: mocks.route, replace: mocks.replace }) }))
 vi.mock('../lib/clients.js', () => ({
   listClients: mocks.list,
   setClientArchived: mocks.archive,
-  listUpcomingClientAppointments: async () => [],
+  listUpcomingClientAppointments: mocks.appointments,
   createClient: vi.fn()
 }))
 vi.mock('../lib/sampleWorkspace.js', () => ({
@@ -27,6 +30,8 @@ const clickButton = async (page, label) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.appointments.mockResolvedValue([])
+  mocks.route.value.query = {}
   mocks.list.mockResolvedValue([{ ...client }])
   mocks.archive.mockImplementation(async ({ archived }) => ({ ...client, archived }))
 })
@@ -87,4 +92,24 @@ it('opens the linked session or explicitly archives while preserving the session
   await clickButton(page, 'Archive anyway')
   expect(mocks.archive).toHaveBeenLastCalledWith({ clientId: client.id, archived: true, allowOpenSession: true })
   expect(page.get('[role="status"]').text()).toContain('archived')
+})
+
+it('keeps the directory available when appointments fail and supports retry', async () => {
+  mocks.appointments.mockRejectedValueOnce(new Error())
+  const page = mount(Clients)
+  await flushPromises()
+  expect(page.text()).toContain(client.display_name)
+  expect(page.text()).toContain('Unavailable')
+  await page.get('[role="alert"] button').trigger('click')
+  await flushPromises()
+  expect(page.text()).toContain('Not scheduled')
+})
+
+it('opens the first client form once without submitting it', async () => {
+  mocks.route.value.query = {start:'new'}
+  mocks.list.mockResolvedValueOnce([])
+  const page = mount(Clients, {global:{stubs:{AddClientModal:true}}})
+  await flushPromises()
+  expect(page.findComponent({name:'AddClientModal'}).exists()).toBe(true)
+  expect(mocks.replace).toHaveBeenCalledWith({query:{}})
 })

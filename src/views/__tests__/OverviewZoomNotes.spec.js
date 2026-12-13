@@ -67,6 +67,7 @@ describe('OverviewZoomNotes.spec.js', () => {
     return mount(Overview, {
       global: {
         stubs: {
+          TodayPayments: true,
           GreetingHeader: true,
           SectionHeader: true,
           SurfaceCard: {

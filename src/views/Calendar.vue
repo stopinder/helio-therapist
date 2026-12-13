@@ -815,7 +815,6 @@ const {
   todayEvents,
   upcomingEvents,
   loadData,
-  loadGoogleEvents,
   isGoogleConnected,
   googleLoading,
   googleError,
@@ -1417,8 +1416,7 @@ async function refreshEvents() {
           viewMode.value
       )
 
-  await loadData()
-  await loadGoogleEvents(range)
+  await loadData(range)
 }
 
 function selectAppointment(

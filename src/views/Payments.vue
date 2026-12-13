@@ -208,9 +208,9 @@ function download() {
 }
 </script>
 <template>
-  <main class="mx-auto max-w-6xl px-5 py-8 text-ink space-y-6">
+  <main class="workspace-page text-ink space-y-6">
     <header class="flex justify-between items-center">
-      <h1 class="text-h1 font-semibold">Payments</h1>
+      <h1 class="type-page-title">Payments</h1>
       <RouterLink class="text-action-link" to="/settings"
         >Connection settings</RouterLink
       >
