@@ -37,7 +37,7 @@
     "fflate": "^0.8.4",
     "music-metadata": "^12.2.3",
     "openai": "^6.15.0",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.19.1",
     "pinia": "^2.1.7",
     "serialize-javascript": "7.1.4",
