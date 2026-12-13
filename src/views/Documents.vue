@@ -51,7 +51,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span>
-            <DocumentTools :form="form" :profile="profile" :disabled="busy" @signature="form.signature=$event" />
+            <DocumentTools :form="form" :profile="profile" :disabled="busy" @signature="setDocumentSignature(form, signingEditor, $event)" />
             <button class="text-action-link text-body-sm" :disabled="!form.body.trim() || busy" @click="makeForm">Create client form</button>
             <span v-if="formSaved" role="status" class="text-caption">Form saved in Resources → My resources. Nothing sent.</span>
             <SaveTemplate :profile="profile" v-if="!form.isTemplate" :form="form" @saved="refresh" />
@@ -76,8 +76,8 @@
             <article class="document-paper mx-auto text-ink" data-testid="document-canvas">
               <TemplateFields v-if="form.isTemplate" />
               <PageFields v-model:page="form.page" :profile="profile" />
-              <RichDocumentEditor :template-mode="form.isTemplate" v-model="form.body" v-model:rich-content="form.richContent" />
-              <SignatureInk :lines="form.signature" /><PageFields v-model:page="form.page" footer :profile="profile" />
+              <RichDocumentEditor ref="signingEditor" :signature="form.signature" :signature-position="form.signaturePosition" :template-mode="form.isTemplate" v-model="form.body" v-model:rich-content="form.richContent" />
+              <SignatureInk v-if="!form.signaturePosition" :lines="form.signature" /><PageFields v-model:page="form.page" footer :profile="profile" />
             </article>
           </div>
         </div>
@@ -87,6 +87,8 @@
 </template>
 
 <script setup>
+import { setDocumentSignature } from '../lib/signaturePosition.js'
+const signingEditor = ref(null)
 import DocumentTools from '../components/documents/DocumentTools.vue'
 import SignatureInk from '../components/documents/SignatureInk.vue'
 import {populate} from '../lib/templateFields.js'
@@ -220,7 +222,7 @@ async function uploadDocument(event) {
 function startCreate(item, isTemplate=false) {
   picking.value=false
   current.value = null
-  Object.assign(form, {signature:null,isTemplate, scope:item?.scope || 'practice',documentType:item?.id || 'other',
+  Object.assign(form, {signature:null,signaturePosition:null,isTemplate, scope:item?.scope || 'practice',documentType:item?.id || 'other',
     title:item?.title || '', recipient:'', purpose:item?.purpose || '', body:item?.body || '',
     richContent:item?.richContent ? JSON.parse(JSON.stringify(item.richContent)) : null})
   form.page=pageFor({saved:item?.page,kind:form.documentType,profile:profile.value,title:form.title})
@@ -236,7 +238,7 @@ function edit(document) {
   if(document.clientId) return router.push({name:'ClientWorkspace',params:{clientId:document.clientId},query:{document:document.id}})
   form.isTemplate=!!document.content?.isTemplate
   current.value = document
-  Object.assign(form, { signature:document.content?.signature || null, scope: document.scope, documentType: document.documentType, title: document.title, recipient: document.recipient, purpose: document.purpose, body: document.content?.body || '', richContent: document.content?.richContent || null })
+  Object.assign(form, { signaturePosition:document.content?.signaturePosition ?? null, signature:document.content?.signature || null, scope: document.scope, documentType: document.documentType, title: document.title, recipient: document.recipient, purpose: document.purpose, body: document.content?.body || '', richContent: document.content?.richContent || null })
   form.page=pageFor({saved:document.content?.page,kind:form.documentType,profile:profile.value,title:form.title,recipient:form.recipient})
   baseline.value = snapshot()
   saveMessage.value = 'Saved'
@@ -245,7 +247,7 @@ function edit(document) {
   composerOpen.value = true
 }
 
-function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { page:form.page, ...(form.signature?{signature:form.signature}:{}), isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
+function changes() { return { title: form.title, documentType: form.documentType, recipient: form.recipient, purpose: form.purpose, content: { page:form.page, ...(form.signature?{signature:form.signature,signaturePosition:form.signaturePosition}:{}), isTemplate:form.isTemplate, body: form.body, richContent: form.richContent } } }
 async function persist() { current.value = current.value ? await saveDocumentDraft(current.value, changes()) : await createUnscopedDocumentDraft({ scope: form.scope, ...changes() }); baseline.value = snapshot(); saveMessage.value = `Saved ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} to Documents`; await refresh(); return current.value }
 async function save() { if (busy.value || !form.title.trim()) return; busy.value = true; modalError.value = ''; try { await persist() } catch (e) { modalError.value = e.message || 'Could not save this document draft.' } finally { busy.value = false } }
 async function exportPdf() { if (busy.value) return; busy.value = true; modalError.value = ''; try { await persist(); window.print() } catch (e) { modalError.value = e.message || 'Could not prepare this document for export.' } finally { busy.value = false } }

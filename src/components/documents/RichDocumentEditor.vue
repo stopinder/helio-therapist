@@ -45,9 +45,13 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { h, render, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Editor, EditorContent } from '@tiptap/vue-3'
-import { Node } from '@tiptap/core'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Plugin } from '@tiptap/pm/state'
+import SignatureInk from './SignatureInk.vue'
+import { validInk } from '../../lib/signature.js'
+import { Extension, Node } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { useWhisperDictation } from '../../composables/useWhisperDictation.js'
 import WhisperMicButton from '../ui/WhisperMicButton.vue'
@@ -60,6 +64,8 @@ function insertField(event){
   event.target.value=''
 }
 const props = defineProps({
+  signature: Array,
+  signaturePosition: Number,
   templateMode:Boolean,
   modelValue: { type: String, default: '' },
   richContent: { type: Object, default: null },
@@ -194,11 +200,48 @@ function recalculatePagination() {
   finalPageNumberTop.value = Math.max(0, pageStart + capacity + PAGE_BOTTOM_PADDING_PX - 18)
 }
 
+// Render the signature outside the editable document model at the last caret.
+const signatureWidget = Extension.create({
+  name: 'signatureWidget',
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      props: {
+        decorations(state) {
+          const pos = props.signaturePosition
+          if (!Number.isSafeInteger(pos) || pos < 1 || pos > state.doc.content.size ||
+              !state.doc.resolve(pos).parent.inlineContent || !validInk(props.signature)) return null
+          return DecorationSet.create(state.doc, [Decoration.widget(pos, () => {
+            const holder = document.createElement('span')
+            holder.style.cssText = 'display:block;break-inside:avoid;max-width:100%'
+            render(h(SignatureInk, {lines:props.signature}), holder)
+            return holder
+          }, {side:-1, destroy: element => render(null, element)})])
+        }
+      }
+    })]
+  }
+})
+
+let placedCursor = false
+function signatureSnapshot() {
+  const { doc, selection } = editor.state
+  let position = placedCursor ? selection.head : doc.content.size
+  if (!doc.resolve(position).parent.inlineContent) {
+    position = null
+    doc.descendants((node, start) => {
+      if (node.inlineContent) position = start + 1 + node.content.size
+    })
+  }
+  return { position, content:editor.getJSON() }
+}
+defineExpose({ signatureSnapshot })
+
 const editor = new Editor({
   extensions: [
     StarterKit.configure({
       heading: { levels: [2, 3] }
     }),
+    signatureWidget,
     PageBreak
   ],
   content: props.richContent || plainTextToHtml(props.modelValue),
@@ -210,6 +253,7 @@ const editor = new Editor({
       ...(props.placeholder ? { 'data-placeholder': props.placeholder } : {})
     }
   },
+  onFocus: () => { placedCursor = true },
   onCreate: schedulePagination,
   onUpdate: ({ editor: instance }) => {
     emit('update:modelValue', editorPlainText(instance))
@@ -217,6 +261,11 @@ const editor = new Editor({
     schedulePagination()
   }
 })
+
+watch(() => [props.signature, props.signaturePosition], () => {
+  editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false))
+  schedulePagination()
+}, {flush:'post'})
 
 const dictation = useWhisperDictation({
   onText: (text, position) => {
