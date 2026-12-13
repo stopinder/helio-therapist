@@ -13,6 +13,10 @@
       <span class="toolbar-divider"></span>
       <button type="button" aria-label="Insert page break" title="Start the following content on a new PDF page" @click="insertPageBreak">Page break</button>
       <span class="toolbar-divider"></span>
+      <select v-if="templateMode" aria-label="Insert automatic field" class="rounded-control bg-surface p-1 text-body-sm max-w-full" @change="insertField">
+        <option value="">Insert field</option>
+        <option v-for="field in fields" :key="field" :value="field">{{ field }}</option>
+      </select>
       <WhisperMicButton :recording="dictation.recording.value" :transcribing="dictation.transcribing.value" label="Dictate into document" @toggle="toggleDictation" />
       <span class="toolbar-spacer"></span>
       <span v-if="pageCount > 1" class="document-page-count">{{ pageCount }} pages</span>
@@ -48,7 +52,15 @@ import StarterKit from '@tiptap/starter-kit'
 import { useWhisperDictation } from '../../composables/useWhisperDictation.js'
 import WhisperMicButton from '../ui/WhisperMicButton.vue'
 
+import {fieldValues} from '../../lib/templateFields.js'
+const fields=Object.keys(fieldValues())
+function insertField(event){
+  const field=event.target.value
+  if(field)editor.chain().focus().insertContent('['+field+']').run()
+  event.target.value=''
+}
 const props = defineProps({
+  templateMode:Boolean,
   modelValue: { type: String, default: '' },
   richContent: { type: Object, default: null },
   placeholder: { type: String, default: '' },

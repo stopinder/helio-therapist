@@ -19,7 +19,7 @@
     <div v-if="loading" class="py-12 text-center text-ink-muted">Loading documents…</div>
     <DocumentLibrary
       v-else
-      :documents="docs"
+      :documents="docs" :profile="profile" @refresh="refreshTemplates"
       :resources="resources"
       :resources-loading="resourcesLoading"
       @edit="edit"
@@ -51,7 +51,7 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span>
-            <SaveTemplate v-if="!form.isTemplate" :form="form" @saved="refresh" />
+            <SaveTemplate :profile="profile" v-if="!form.isTemplate" :form="form" @saved="refresh" />
             <button class="button-secondary" :disabled="busy || !form.title.trim()" @click="save">{{ form.isTemplate?'Save template':'Save Draft' }}</button>
             <button class="button-primary" :disabled="busy || !form.title.trim() || !form.body.trim()" data-testid="document-export" @click="exportPdf">Export / Print PDF</button>
             <button class="button-secondary" @click="requestClose">Close</button>
@@ -71,8 +71,9 @@
             </section>
 
             <article class="document-paper mx-auto text-ink" data-testid="document-canvas">
+              <TemplateFields v-if="form.isTemplate" />
               <PageFields v-model:page="form.page" />
-              <RichDocumentEditor v-model="form.body" v-model:rich-content="form.richContent" />
+              <RichDocumentEditor :template-mode="form.isTemplate" v-model="form.body" v-model:rich-content="form.richContent" />
               <PageFields v-model:page="form.page" footer :profile="profile" />
             </article>
           </div>
@@ -83,6 +84,8 @@
 </template>
 
 <script setup>
+import {populate} from '../lib/templateFields.js'
+import TemplateFields from '../components/documents/TemplateFields.vue'
 import PageFields from '../components/documents/PageFields.vue'
 import SaveTemplate from '../components/documents/SaveTemplate.vue'
 import {pageFor} from '../lib/documentPage.js'
@@ -112,6 +115,10 @@ const snapshot = () => JSON.stringify(form)
 const dirty = computed(() => baseline.value !== snapshot())
 
 onMounted(refresh)
+async function refreshTemplates() {
+  try { docs.value=await listDocuments() }
+  catch { error.value="Template saved. Reload Documents to see your new template." }
+}
 
 async function refresh() {
   loading.value = true
@@ -203,6 +210,7 @@ function startCreate(item, isTemplate=false) {
     title:item?.title || '', recipient:'', purpose:item?.purpose || '', body:item?.body || '',
     richContent:item?.richContent ? JSON.parse(JSON.stringify(item.richContent)) : null})
   form.page=pageFor({saved:item?.page,kind:form.documentType,profile:profile.value,title:form.title})
+  if(!isTemplate && item?.custom)Object.assign(form,populate(form,{},profile.value))
   baseline.value = snapshot()
   saveMessage.value = 'Not saved yet'
   modalError.value = ''

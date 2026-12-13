@@ -22,7 +22,7 @@ beforeEach(()=>{
   HTMLDialogElement.prototype.close=vi.fn()
 })
 const click=async(w,text)=>{
-  await w.findAll('button').find(b=>b.text()===text).trigger('click')
+  await w.findAll('button').find(b=>(b.attributes("aria-label") || b.text())===text).trigger('click')
   await flushPromises()
 }
 it('requires a client for letters and opens a populated editor',async()=>{

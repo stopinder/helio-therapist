@@ -4,7 +4,7 @@
       <section class="relative w-full h-full bg-surface-subtle flex flex-col" role="dialog" aria-modal="true" data-testid="client-document-composer">
         <header class="px-5 py-3 border-b border-border bg-surface-elevated flex flex-wrap items-center justify-between gap-3 shrink-0 max-h-[40dvh] overflow-auto">
           <div><p class="type-overline text-ink-muted">{{ isLongitudinalClinicalRecord ? 'Therapist-facing clinical record' : isSessionSummary ? 'Client-facing summary' : 'Client document' }}</p><h2 class="text-h3 font-semibold">{{ finalised ? (isLongitudinalClinicalRecord ? 'Clinical Record Finalised' : isSessionSummary ? 'Session Summary Finalised' : 'Document Finalised') : (document ? (isLongitudinalClinicalRecord ? 'Edit longitudinal clinical record' : isSessionSummary ? 'Edit session summary' : 'Edit client document') : (isLongitudinalClinicalRecord ? 'Prepare longitudinal clinical record' : isSessionSummary ? 'Create session summary' : 'Create client document')) }}</h2></div>
-          <div v-if="!finalised" class="flex flex-wrap items-center gap-2"><SaveTemplate v-if="!loading && !isSessionSummary && form.page" :form="form" @saved="$emit('saved')" />
+          <div v-if="!finalised" class="flex flex-wrap items-center gap-2"><SaveTemplate :profile="profile" :client="client" v-if="!loading && !isSessionSummary && form.page" :form="form" @saved="$emit('saved')" />
             <HelpLink v-if="isSessionSummary" topic="client-summary" label="How client summaries work" /><span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span><button v-if="!isSessionSummary" class="button-secondary" type="button" @click="sourcePanelOpen = true">Add from clinical notes</button>
             <button v-if="!isSessionSummary" class="button-primary" :disabled="loading || saving || !form.title.trim()" @click="drafting=true">Draft with Helios</button><button class="button-secondary" :disabled="saving || !form.title.trim()" @click="saveDraft">{{ saving && action === 'save' ? 'Saving…' : 'Save Draft' }}</button><button class="button-primary" :disabled="saving || !form.title.trim() || !form.body.trim() || !!sourceReview || summaryUnsafe || sourceSafetyChecking" @click="finaliseDocument">{{ saving && action === 'finalise' ? 'Finalising…' : 'Finalise PDF' }}</button><button class="button-secondary" :disabled="saving" @click="requestClose">Close</button></div>
         </header>
@@ -160,6 +160,7 @@
 <script setup>
 import PageFields from '../documents/PageFields.vue'
 import SaveTemplate from '../documents/SaveTemplate.vue'
+import {populate} from '../../lib/templateFields.js'
 import {pageFor} from '../../lib/documentPage.js'
 import DraftAssistant from '../documents/DraftAssistant.vue'
 import CompletedResourceEvidencePicker from '../resources/CompletedResourceEvidencePicker.vue'
@@ -351,6 +352,9 @@ async function loadWorkspace() {
     form.page=pageFor({saved:props.document?.content?.page || props.starter?.page,
       kind:props.starter?.key || initialType,profile:p,title:form.title,client:props.client.display_name,
       recipient:form.recipient,period:periodLabel.value})
+    if(!props.document && props.starter && !isSessionSummary.value){
+      Object.assign(form,populate(form,props.client,p))
+    }
     baseline.value = snapshot()
   } catch (e) {
     error.value = e.message || 'Could not load document workspace.'

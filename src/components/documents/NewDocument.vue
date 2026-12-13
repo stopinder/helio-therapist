@@ -1,16 +1,17 @@
 <template>
-  <dialog ref="picker" class="m-auto rounded-panel bg-surface text-ink p-5 w-[94vw] max-w-2xl backdrop:bg-black/40" aria-labelledby="new-document-heading" @cancel.prevent="emit('close')">
+  <dialog ref="picker" class="m-auto rounded-panel bg-surface text-ink p-5 w-[94vw] max-w-4xl backdrop:bg-black/40" aria-labelledby="new-document-heading" @cancel.prevent="emit('close')">
     <div class="flex justify-between items-center mb-4">
       <h2 class="text-h2" id="new-document-heading">New document</h2>
       <button class="button-secondary" @click="emit('close')">Cancel</button>
     </div>
-    <div class="grid grid-cols-2 gap-2 max-h-[48dvh] overflow-y-auto">
-      <button v-for="item in choices" :key="item.key" :aria-pressed="item.key===choice?.key"
-        class="border rounded-control p-2 sm:p-3 text-left text-body-sm break-words"
-        :class="item.key===choice?.key?'bg-state-selected border-action-link font-semibold':'border-border hover:bg-surface-subtle'"
-        @click="choice=item">{{ item.label }}<span v-if="item.custom" class="text-caption"> · My template</span></button>
-      <button v-if="!client" class="button-secondary" @click="emit('custom')">+ Custom template</button>
+    <div v-if="compact" class="rounded-control bg-surface-subtle p-4">
+      <button class="text-action-link text-body-sm" @click="compact=false">Change template</button>
+      <p class="mt-2 whitespace-pre-line break-words max-h-[30dvh] overflow-auto text-body-sm">{{ choice.body }}</p>
     </div>
+    <TemplateGallery v-else picker :items="choices" :selected="choice" @choose="choice=$event">
+      <button v-if="!client" class="button-secondary" @click="emit('custom')">+ Custom template</button>
+    </TemplateGallery>
+    <p v-if="choice" class="mt-2 text-body-sm font-semibold">Selected · {{ choice.label }}</p>
     <p v-if="client" class="mt-4 font-semibold">{{ client.display_name || client.name }}</p>
     <label v-else-if="choice" class="block mt-4">Save to
       <select v-model="clientId" class="w-full border border-border rounded-control p-3 bg-surface">
@@ -27,6 +28,7 @@
     @saved="emit('saved',$event)" @close="emit('close')" @show-documents="showDocuments" />
 </template>
 <script setup>
+import TemplateGallery from './TemplateGallery.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { listClients } from '../../lib/clients.js'
@@ -37,6 +39,7 @@ const props=defineProps({client:Object, documents:Array, initial:Object, anchorI
 const emit=defineEmits(['close','saved','custom','practice','show-documents'])
 const router=useRouter()
 const picker=ref(null), writing=ref(null), clients=ref([]), clientId=ref(''), error=ref('')
+const compact=ref(!!props.initial)
 const choice=ref(props.initial), library=ref(props.documents || [])
 const choices=computed(()=>documentChoices(library.value))
 const clientType=computed(()=> {
