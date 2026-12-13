@@ -10,11 +10,11 @@ export function templateBody(template){return [template.intro,...template.sectio
 export function bodyBlocks(body=''){return String(body).split(/\n{2,}/).map(value=>value.trim()).filter(Boolean)}
 
 const correspondence = [
-  ['gp', 'GP letter', 'Reason for writing\n\nRelevant information\n\nRequest for the GP'],
-  ['referral', 'Referral letter', 'Reason for referral\n\nRelevant history\n\nSupport requested'],
-  ['progress', 'Progress report', 'Period covered\n\nAgreed aims\n\nProgress and remaining concerns\n\nNext steps'],
-  ['attendance', 'Attendance confirmation', 'Dates attended\n\nNumber of appointments'],
-  ['correspondence', 'Client correspondence', 'Dear [name],\n\n[Message]\n\nKind regards,'],
+  ['gp', 'GP letter', 'Dear Dr [surname],\n\nRe: [client reference]\n\nI am writing to you about [reason for writing].\n\n[Relevant information and request]\n\nYours sincerely,\n[Name]'],
+  ['referral', 'Referral letter', 'Dear [service or clinician],\n\nI would like to refer [name] for [support requested].\n\nReason for referral\n\n[Current concerns and relevant history]\n\n[Agreed next steps and contact arrangements]\n\nYours sincerely,\n[Name]'],
+  ['progress', 'Progress report', 'Agreed aims\n\n[What we set out to work on]\n\nProgress\n\n[Changes and remaining concerns]\n\nNext steps\n\n[Agreed plan and review date]'],
+  ['attendance', 'Attendance confirmation', 'To whom it may concern,\n\nI confirm that [name] attended [number] appointment(s) on [dates].\n\nYours faithfully,\n[Name]'],
+  ['correspondence', 'Client correspondence', 'Dear [name],\n\n[Message]\n\nWarm regards,\n[Name]'],
 ].map(([key,label,body]) => ({key,label,body,title:label,id:'other',clientOnly:true}))
 
 export function documentChoices(documents = []) {
@@ -25,7 +25,7 @@ export function documentChoices(documents = []) {
     ...DOCUMENT_TEMPLATES.map(t => ({...t,key:t.id,body:templateBody(t)})),
     ...documents.filter(isCustomTemplate).map(d => ({
       key:d.id,id:'other',label:d.title,title:d.title,body:d.content.body,
-      richContent:d.content.richContent,purpose:d.purpose,custom:true
+      page:d.content.page,richContent:d.content.richContent,purpose:d.purpose,custom:true
     }))
   ]
 }

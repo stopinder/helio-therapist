@@ -1,3 +1,4 @@
+import {footerParts} from '../../src/lib/therapistFooter.js';
 import { SUMMARY_HEADINGS, summaryBodyToRichContent, safeResourceUrl } from '../../src/lib/summaryAuthoring.js';
 import fs from 'node:fs';
 import PDFDocument from 'pdfkit';
@@ -33,21 +34,56 @@ function renderPlainParagraph(pdf,value,pageWidth){
   pdf.moveDown(0.8);
 }
 
-function addBufferedFooters(pdf,draft){
-  const range=pdf.bufferedPageRange();
+function footerLayout(pdf,draft) {
+  const page=draft.content?.page
+  const label=page?.version===1 ? text(page.footer).trim()
+    : isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document'
+  const width=pdf.page.width-pdf.page.margins.left-pdf.page.margins.right
+  const {name,role,details}=footerParts(label,page?.linkedFooter)
+  const leftWidth=name && details ? Math.floor(width*0.45) : width
+  const gap=18
+  const rightWidth=name ? width-leftWidth-gap : width
+  const lines=[]
+  function block(value,x,y,w,font,size,align='left'){
+    if(!value)return 0
+    const options={width:w,align,lineGap:1.5}
+    pdf.font(font).fontSize(size)
+    lines.push({value,x,y,font,size,options})
+    return pdf.heightOfString(value,options)
+  }
+  const nameHeight=block(name,0,0,leftWidth,'NotoSansBold',10)
+  const leftHeight=nameHeight+block(role,0,nameHeight,leftWidth,'NotoSans',8.5)
+  const rightHeight=block(details,width-rightWidth,0,rightWidth,'NotoSans',8.5,name?'right':'left')
+  const height=Math.max(leftHeight,rightHeight)
+  if(rightHeight && leftHeight)for(const line of lines)line.y+=(height-(line.x?rightHeight:leftHeight))/2
+  if(height>180)throw new Error('Shorten the document footer before exporting.')
+  // PDFKit uses the document margins for subsequent pages.
+  const bottom=Math.max(64,Math.ceil(height)+60)
+  pdf.options.margins.bottom=bottom
+  pdf.page.margins.bottom=bottom
+  return {lines,width,height}
+}
+
+function addBufferedFooters(pdf,{lines,width,height}){
+  const range=pdf.bufferedPageRange()
   for(let index=range.start;index<range.start+range.count;index+=1){
-    pdf.switchToPage(index);
-    const originalBottom=pdf.page.margins.bottom;
-    pdf.page.margins.bottom=0;
-    const y=pdf.page.height-38;
-    const label=isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document';
-    const pageNumber=index-range.start+1;
-    const total=range.count;
-    pdf.save().font('NotoSans').fontSize(8).fillColor('#6b7280')
-      .text(label,pdf.page.margins.left,y,{width:pdf.page.width-pdf.page.margins.left-pdf.page.margins.right-70,align:'left',lineBreak:false})
-      .text(`${pageNumber} / ${total}`,pdf.page.width-pdf.page.margins.right-60,y,{width:60,align:'right',lineBreak:false})
-      .restore();
-    pdf.page.margins.bottom=originalBottom;
+    pdf.switchToPage(index)
+    const {margins}=pdf.page
+    const originalBottom=margins.bottom
+    margins.bottom=0
+    const y=pdf.page.height-34-height
+    pdf.save().font('NotoSans').fontSize(8).fillColor('#52666b')
+    if(lines.length){
+      pdf.moveTo(margins.left,y-8).lineTo(margins.left+width,y-8).lineWidth(0.6).strokeColor('#bdcecc').stroke()
+      for(const line of lines){
+        pdf.font(line.font).fontSize(line.size).fillColor(line.font==='NotoSansBold'?'#183d42':'#52666b')
+          .text(line.value,margins.left+line.x,y+line.y,line.options)
+      }
+    }
+    const pageNumber=index-range.start+1
+    pdf.font('NotoSans').fontSize(8).text(`${pageNumber} / ${range.count}`,margins.left,pdf.page.height-24,{width,align:'right',lineBreak:false})
+    pdf.restore()
+    margins.bottom=originalBottom
   }
 }
 
@@ -195,36 +231,47 @@ function renderPlainBody(pdf,body,pageWidth){
 export async function buildDocumentPdf(draft){
   const chunks=[];
   const fallback=isSessionSummary(draft)?'Session summary':isClientDocument(draft)?'Client document':'Document';
-  const pdf=new PDFDocument({size:'A4',bufferPages:true,margins:{top:54,bottom:64,left:58,right:58},info:{Title:text(draft.title||fallback),Author:'Helio',Subject:text(draft.purpose||draft.document_type||fallback),Creator:'Helio Therapist'}});
+  const page=draft.content?.page?.version===1 ? draft.content.page : null
+  const pdf=new PDFDocument({size:'A4',bufferPages:true,margins:{top:54,bottom:64,left:58,right:58},info:{Title:page?text(page.heading||'Document'):text(draft.title||fallback),Author:'Helio',Subject:page?'':text(draft.purpose||draft.document_type||fallback),Creator:'Helio Therapist'}});
   pdf.on('data',chunk=>chunks.push(chunk));
   const done=new Promise((resolve,reject)=>{pdf.on('end',()=>resolve(Buffer.concat(chunks)));pdf.on('error',reject);});
   pdf.registerFont('NotoSans',fs.readFileSync(FONT_REGULAR));
   pdf.registerFont('NotoSansBold',fs.readFileSync(FONT_BOLD));
 
   const pageWidth=pdf.page.width-pdf.page.margins.left-pdf.page.margins.right;
-  pdf.font('NotoSansBold').fontSize(9).fillColor('#6b7280').text(isSessionSummary(draft)?'SESSION SUMMARY':'HELIO THERAPIST',{characterSpacing:1.2});
-  pdf.moveDown(0.8);
-  pdf.font('NotoSansBold').fontSize(22).fillColor('#111827').text(text(draft.title||fallback),{width:pageWidth});
-  pdf.moveDown(0.8);
-
-  const meta=metadataLines(draft);
-  if(meta.length){
-    for(const [value,label] of meta){
-      pdf.font('NotoSansBold').fontSize(9).fillColor('#4b5563').text(`${label}:`,{continued:true});
-      pdf.font('NotoSans').fillColor('#111827').text(` ${text(value)}`);
+  const footer=footerLayout(pdf,draft)
+  if(page){
+    for(const [key,limit,size,font] of [['header',500,11,'NotoSansBold'],['heading',160,16,'NotoSans'],['details',600,10.5,'NotoSans']]){
+      const value=text(page[key]).slice(0,limit).trim()
+      if(!value)continue
+      pdf.font(font).fontSize(size).fillColor('#18333c').text(value,{width:pageWidth,lineGap:2})
+      pdf.moveDown(0.9)
     }
+  }else{
+    pdf.font('NotoSansBold').fontSize(9).fillColor('#6b7280').text(isSessionSummary(draft)?'SESSION SUMMARY':'HELIO THERAPIST',{characterSpacing:1.2});
     pdf.moveDown(0.8);
+    pdf.font('NotoSansBold').fontSize(22).fillColor('#111827').text(text(draft.title||fallback),{width:pageWidth});
+    pdf.moveDown(0.8);
+
+    const meta=metadataLines(draft);
+    if(meta.length){
+      for(const [value,label] of meta){
+        pdf.font('NotoSansBold').fontSize(9).fillColor('#4b5563').text(`${label}:`,{continued:true});
+        pdf.font('NotoSans').fillColor('#111827').text(` ${text(value)}`);
+      }
+      pdf.moveDown(0.8);
+    }
+
+    pdf.moveTo(pdf.x,pdf.y).lineTo(pdf.x+pageWidth,pdf.y).lineWidth(0.7).strokeColor('#d1d5db').stroke();
+    pdf.moveDown(1.1);
+
   }
-
-  pdf.moveTo(pdf.x,pdf.y).lineTo(pdf.x+pageWidth,pdf.y).lineWidth(0.7).strokeColor('#d1d5db').stroke();
-  pdf.moveDown(1.1);
-
   const richContent=draft.content?.richContent;
   if(richContent?.type==='doc'&&Array.isArray(richContent.content))renderRichNodes(pdf,richContent.content,pageWidth);
   else if(isSessionSummary(draft))renderRichNodes(pdf,summaryBodyToRichContent(draft.content?.body||'').content,pageWidth);
   else renderPlainBody(pdf,text(draft.content?.body||'').trim(),pageWidth);
 
-  addBufferedFooters(pdf,draft);
+  addBufferedFooters(pdf,footer);
   pdf.end();
   return done;
 }

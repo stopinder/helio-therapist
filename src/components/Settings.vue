@@ -47,6 +47,7 @@
           <label class="block"><span class="text-body-sm font-medium text-ink-secondary">Practice phone</span><input v-model.trim="profile.document_phone" type="tel" autocomplete="tel" class="mt-2 min-h-touch w-full rounded-control border border-border bg-surface px-3" /></label>
           <label class="block sm:col-span-2"><span class="text-body-sm font-medium text-ink-secondary">Practice website</span><input v-model.trim="profile.practice_website" type="url" autocomplete="url" placeholder="https://" class="mt-2 min-h-touch w-full rounded-control border border-border bg-surface px-3" /></label>
           <label class="block sm:col-span-2"><span class="text-body-sm font-medium text-ink-secondary">Practice address</span><textarea v-model.trim="profile.practice_address" rows="3" autocomplete="street-address" class="mt-2 w-full rounded-control border border-border bg-surface px-3 py-2.5"></textarea></label>
+          <FooterSettings v-model="profile.document_footer" :profile="profile" />
         </div>
         <div class="flex flex-wrap items-center gap-3"><button type="submit" :disabled="isSavingProfile || isLoadingProfile" class="min-h-touch px-4 py-2 rounded-control bg-action-link text-on-action text-body-sm font-medium disabled:opacity-50">{{ isSavingProfile ? 'Saving…' : 'Save details' }}</button><span v-if="profileSuccess" role="status" class="text-body-sm text-state-success">{{ profileSuccess }}</span><span v-if="profileError" role="alert" class="text-body-sm text-state-danger">{{ profileError }}</span></div>
       </form>
@@ -97,14 +98,15 @@
 </template>
 
 <script setup>
+import FooterSettings from './documents/FooterSettings.vue'
 import PracticeStripe from './PracticeStripe.vue'
 import { computed, onMounted, ref } from 'vue'
 import { CalendarDays, Image as ImageIcon, Video } from '@lucide/vue'
 import { authenticatedFetch } from '../lib/api.js'
 import { supabase } from '../lib/supabase.js'
 
-const PROFILE_FIELDS='full_name,professional_title,practice_name,document_email,document_phone,practice_website,practice_address,practice_logo_path'
-const emptyProfile=()=>({full_name:'',professional_title:'',practice_name:'',document_email:'',document_phone:'',practice_website:'',practice_address:'',practice_logo_path:null})
+const PROFILE_FIELDS='full_name,professional_title,practice_name,document_email,document_phone,practice_website,practice_address,document_footer,practice_logo_path'
+const emptyProfile=()=>({full_name:'',professional_title:'',practice_name:'',document_email:'',document_phone:'',practice_website:'',practice_address:'',document_footer:'',practice_logo_path:null})
 const profile=ref(emptyProfile()),isLoadingProfile=ref(true),isSavingProfile=ref(false),profileError=ref(''),profileSuccess=ref('')
 const logoPreviewUrl=ref(''),logoError=ref(''),isUpdatingLogo=ref(false)
 const googleStatus=ref('Not connected'),googleEmail=ref(''),lastSyncedGoogle=ref('Not synced yet'),isConnectingGoogle=ref(false),isLoadingStatus=ref(true)
