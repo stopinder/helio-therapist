@@ -1,3 +1,4 @@
+import {footerParts} from '../../src/lib/therapistFooter.js';
 import { SUMMARY_HEADINGS, summaryBodyToRichContent, safeResourceUrl } from '../../src/lib/summaryAuthoring.js';
 import fs from 'node:fs';
 import PDFDocument from 'pdfkit';
@@ -38,18 +39,32 @@ function footerLayout(pdf,draft) {
   const label=page?.version===1 ? text(page.footer).trim()
     : isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document'
   const width=pdf.page.width-pdf.page.margins.left-pdf.page.margins.right
-  const options={width,align:'center',lineGap:1.5}
-  pdf.font('NotoSans').fontSize(8)
-  const height=label?pdf.heightOfString(label,options):0
+  const {name,role,details}=footerParts(label,page?.linkedFooter)
+  const leftWidth=name && details ? Math.floor(width*0.45) : width
+  const gap=18
+  const rightWidth=name ? width-leftWidth-gap : width
+  const lines=[]
+  function block(value,x,y,w,font,size,align='left'){
+    if(!value)return 0
+    const options={width:w,align,lineGap:1.5}
+    pdf.font(font).fontSize(size)
+    lines.push({value,x,y,font,size,options})
+    return pdf.heightOfString(value,options)
+  }
+  const nameHeight=block(name,0,0,leftWidth,'NotoSansBold',10)
+  const leftHeight=nameHeight+block(role,0,nameHeight,leftWidth,'NotoSans',8.5)
+  const rightHeight=block(details,width-rightWidth,0,rightWidth,'NotoSans',8.5,name?'right':'left')
+  const height=Math.max(leftHeight,rightHeight)
+  if(rightHeight && leftHeight)for(const line of lines)line.y+=(height-(line.x?rightHeight:leftHeight))/2
   if(height>180)throw new Error('Shorten the document footer before exporting.')
   // PDFKit uses the document margins for subsequent pages.
   const bottom=Math.max(64,Math.ceil(height)+60)
   pdf.options.margins.bottom=bottom
   pdf.page.margins.bottom=bottom
-  return {label,options,height}
+  return {lines,width,height}
 }
 
-function addBufferedFooters(pdf,{label,options,height}){
+function addBufferedFooters(pdf,{lines,width,height}){
   const range=pdf.bufferedPageRange()
   for(let index=range.start;index<range.start+range.count;index+=1){
     pdf.switchToPage(index)
@@ -58,12 +73,15 @@ function addBufferedFooters(pdf,{label,options,height}){
     margins.bottom=0
     const y=pdf.page.height-34-height
     pdf.save().font('NotoSans').fontSize(8).fillColor('#52666b')
-    if(label){
-      pdf.moveTo(margins.left,y-8).lineTo(margins.left+options.width,y-8).lineWidth(0.6).strokeColor('#bdcecc').stroke()
-      pdf.text(label,margins.left,y,options)
+    if(lines.length){
+      pdf.moveTo(margins.left,y-8).lineTo(margins.left+width,y-8).lineWidth(0.6).strokeColor('#bdcecc').stroke()
+      for(const line of lines){
+        pdf.font(line.font).fontSize(line.size).fillColor(line.font==='NotoSansBold'?'#183d42':'#52666b')
+          .text(line.value,margins.left+line.x,y+line.y,line.options)
+      }
     }
     const pageNumber=index-range.start+1
-    pdf.text(`${pageNumber} / ${range.count}`,margins.left,pdf.page.height-24,{width:options.width,align:'right',lineBreak:false})
+    pdf.font('NotoSans').fontSize(8).text(`${pageNumber} / ${range.count}`,margins.left,pdf.page.height-24,{width,align:'right',lineBreak:false})
     pdf.restore()
     margins.bottom=originalBottom
   }

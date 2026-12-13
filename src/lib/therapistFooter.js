@@ -23,3 +23,12 @@ export function therapistFooter(profile={}) {
     extra.trim()
   ].filter(Boolean).join('\n')
 }
+
+// Share the same visible text and grouping between the editor and PDF.
+export function footerParts(value='',linked=false) {
+  const clean=String(value || '').trim()
+  if(!linked || !clean)return {name:'',role:'',details:clean}
+  const [first,...rest]=clean.split('\n')
+  const [name,...role]=first.split(' · ')
+  return {name,role:role.join(' · '),details:rest.join('\n')}
+}
