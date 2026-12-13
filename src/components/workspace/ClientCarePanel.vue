@@ -7,9 +7,10 @@
     <div class="flex items-center gap-inline-sm flex-wrap justify-end">
       <HelpLink topic="care-suggestions" label="How Therapy Focus works" />
       <label for="lens-selector" class="text-caption font-medium text-ink-muted">Perspective:</label>
-      <select id="lens-selector" v-model="selectedLensId" :disabled="editingId !== null || generating" class="border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary">
+      <select id="lens-selector" v-model="selectedLensId" :disabled="editingId !== null || generating || saving || (showReview && suggestions.length > 0)" class="border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary">
         <option v-for="option in availableLenses" :key="option.id" :value="option.id">{{ option.label }}</option>
       </select>
+      <button v-if="perspectiveChanged && hasReinterpretableFocus && !showReview" type="button" class="text-body-sm font-medium text-action-link hover:underline" :disabled="saving || generating || loading" @click="reinterpret">Reinterpret using {{ lens.label }}</button>
       <button type="button" class="button-secondary" :disabled="editingId !== null || generating || saving || loading" :aria-expanded="showReview && reviewMode==='history'" aria-controls="therapy-focus-review" @click="openHistoryReview">{{ hasCurrentFocus ? 'Review with Helios' : 'Build from session history' }}</button>
       <button type="button" class="button-secondary" :disabled="editingId !== null || generating || saving || loading" :aria-expanded="showReview && reviewMode==='reflection'" aria-controls="therapy-focus-review" @click="openReflection">+ Add reflection</button>
     </div>
@@ -70,6 +71,16 @@
       <p v-if="captureError" class="text-body-sm text-state-danger">{{ captureError }}</p>
     </div>
 
+    <div v-else-if="reviewMode==='reinterpret'" class="space-y-stack-sm">
+      <div class="flex items-center justify-between gap-inline-md">
+        <h3 class="text-h3 font-semibold text-ink">{{ lens.label }} perspective</h3>
+        <button type="button" class="text-body-sm text-action-link" :disabled="saving || generating || editingId !== null" @click="closeReview">Close</button>
+      </div>
+      <p role="status" class="text-body-sm text-ink-secondary">{{ generating ? 'Reinterpreting saved wording…' : 'Based on up to 30 recent entries marked Current. Your wording stays unchanged until you save.' }}</p>
+      <p v-if="captureError" role="alert" class="text-body-sm text-state-danger">{{ captureError }} <button type="button" class="underline" @click="reinterpret">Retry</button></p>
+      <p v-else-if="!generating && !suggestions.length" class="text-body-sm text-ink-secondary">No alternative wording was proposed.</p>
+    </div>
+
     <div v-else class="border border-border rounded-panel bg-surface-elevated p-inline-lg py-stack-lg space-y-stack-md">
       <div class="flex flex-wrap items-start justify-between gap-inline-md">
         <div>
@@ -124,13 +135,18 @@
         <p class="mb-stack-sm text-caption font-medium text-ink-secondary">
           {{ suggestion.priority ? 'Priority for next session' : sectionTitle(suggestion.kind) }} · {{ suggestion.action==='update' ? 'Update' : 'Addition' }}
         </p>
-        <FocusSuggestionEditor v-if="editingId === suggestion.id" :client-id="clientId"
+        <div v-if="reviewMode==='reinterpret'" class="mb-stack-sm text-body-sm text-ink-secondary">
+          <p class="text-caption font-medium">Saved wording</p>
+          <p class="whitespace-pre-wrap">{{ targetItem(suggestion)?.body }}</p>
+          <p class="mt-stack-sm text-caption font-medium text-action-link">{{ lens.label }} alternative</p>
+        </div>
+        <FocusSuggestionEditor :lens-id="selectedLensId" v-if="editingId === suggestion.id" :client-id="clientId"
           :body="suggestion.body" :original="suggestion.originalBody ?? suggestion.body"
           @cancel="editingId = null" @accept="(body, version) => acceptWording(suggestion, body, version)" />
         <p v-else class="text-body text-ink leading-relaxed whitespace-pre-wrap">{{ suggestion.body }}</p>
         <p class="mt-stack-xs text-caption text-ink-muted">{{ epistemicLabel(suggestion.epistemic) }} · {{ suggestion.sourceIds?.length ? suggestionSourceLabel(suggestion) : basisLabel(suggestion.basis) }}</p>
         <p v-if="suggestion.reason && !suggestion.originalBody" class="mt-stack-xs text-caption text-ink-secondary">{{ suggestion.reason }}</p>
-        <details v-if="suggestion.action==='update' && targetItem(suggestion)" class="mt-stack-sm">
+        <details v-if="reviewMode!=='reinterpret' && suggestion.action==='update' && targetItem(suggestion)" class="mt-stack-sm">
           <summary class="cursor-pointer text-caption text-action-link">Compare saved wording</summary>
           <p class="mt-1 text-body-sm text-ink-secondary">{{ targetItem(suggestion).body }}</p>
         </details>
@@ -213,7 +229,9 @@ function acceptWording(suggestion, body, version) {
 const dictation=useWhisperDictation({onText:text=>{capture.value=appendDictation(capture.value,text,'\n')}})
 
 const hasCurrentFocus=computed(()=>items.value.some(item=>item.status!=='historical' && item.body?.trim()))
-watch(selectedLensId,()=>{ resetSuggestionContext();emit('lens-change',selectedLensId.value) },{flush:'sync'})
+const hasReinterpretableFocus=computed(()=>items.value.some(item=>item.status==='current' && item.body?.trim()))
+const perspectiveChanged=ref(false)
+watch(selectedLensId,()=>{ perspectiveChanged.value=true;resetSuggestionContext();emit('lens-change',selectedLensId.value) },{flush:'sync'})
 const lens=computed(()=>getLens(selectedLensId.value))
 const availableLenses=computed(()=>Object.values(CLINICAL_LENSES))
 const sections=computed(()=>Object.entries(lens.value.sections).map(([kind,cfg])=>({kind,title:cfg.label,empty:cfg.emptyState})))
@@ -228,13 +246,33 @@ function itemsFor(kind){return items.value.filter(item=>canonicalFocusKind(item.
 function targetItem(suggestion){return items.value.find(item=>item.id===suggestion.targetItemId)}
 function sectionTitle(kind){return lens.value.sections[canonicalFocusKind(kind)]?.label||'Therapy Focus'}
 function epistemicLabel(value){return{observation:'Observation',clinical_inference:'Clinical inference',possible_next_step:'Possible next step'}[value]||'Possibility'}
-function basisLabel(value){return{therapist_input:'From your reflection',approved_record:'From approved record',both:'Your reflection + approved record',session_transcript:'From session transcript',clinical_history:'From clinical history'}[value]||'Source material'}
+function basisLabel(value){return{reinterpret:'From saved Therapy Focus',therapist_input:'From your reflection',approved_record:'From approved record',both:'Your reflection + approved record',session_transcript:'From session transcript',clinical_history:'From clinical history'}[value]||'Source material'}
 function evidenceStrengthLabel(value){return{current_observation:'Current observation',recurring:'Recurring across sessions',explicit_change:'Explicit change',tentative_connection:'Tentative connection'}[value]||''}
 function suggestionSourceLabel(suggestion){
   const dates=(suggestion.sourceIds||[]).map(id=>historySources.value.find(source=>source.id===id)?.occurredAt).filter(Boolean).map(formatDate)
   return dates.length?[...new Set(dates)].join(' · '):'selected clinical evidence'
 }
 function resetSuggestionContext(){editingId.value=null;suggestions.value=[];suggestionSource.value='';historySources.value=[];historyCoverage.value=null;uncoveredSessions.value=[];captureError.value='';provenanceSessionId.value=null}
+async function reinterpret(){
+  if(generating.value || saving.value)return
+  resetSuggestionContext()
+  saveError.value=''
+  reviewMode.value='reinterpret'
+  showReview.value=true
+  generating.value=true
+  try{
+    const result=await generateCareSuggestions({clientId:props.clientId,lensId:selectedLensId.value,sourceMode:'reinterpret'})
+    if(result.suggestions.some(s=>!targetItem(s) || targetItem(s).status!=='current' || targetItem(s).body!==s.savedBody)){
+      throw new Error('Therapy Focus has changed. Refresh the page before reviewing.')
+    }
+    suggestionSource.value='reinterpret'
+    suggestions.value=result.suggestions.map(s=>({...s,decision:'pending'}))
+  }catch(error){
+    captureError.value=error.message||'Could not reinterpret Therapy Focus.'
+  }finally{
+    generating.value=false
+  }
+}
 function openHistoryReview(){resourceAssignmentIds.value=[];reviewGoal.value=hasCurrentFocus.value?'review_updates':'fill_empty';reviewMode.value='history';showReview.value=true;resetSuggestionContext()}
 function openReflection(){reviewMode.value='reflection';showReview.value=true;resetSuggestionContext()}
 function closeReview(){showReview.value=false}
@@ -348,21 +386,25 @@ async function saveAccepted(){
   saveError.value=''
   try{
     for(const suggestion of accepted){
+      const old=suggestion.action==='update'?targetItem(suggestion):null
+      const reinterpreting=suggestionSource.value==='reinterpret'
+      if(reinterpreting && (!old || old.status!=='current' || old.body!==suggestion.savedBody))throw new Error('Refresh Therapy Focus before saving.')
       const createPayload={
         clientId:props.clientId,
         kind:suggestion.kind,
         body:suggestion.body,
         origin:'ai_assisted',
-        provenanceSessionId:provenanceSessionId.value,
+        provenanceSessionId:reinterpreting ? old.provenanceSessionId : provenanceSessionId.value,
         aiPromptVersion:suggestion.promptVersion,
-        evidence: suggestionSource.value==='clinical_history' ? {
+        evidence: reinterpreting ? {
+          sources:[], ...old.evidence, lensId:selectedLensId.value, epistemic:'clinical_inference', evidenceStrength:'tentative_connection'
+        } : suggestionSource.value==='clinical_history' ? {
           sources:historySources.value.filter(source=>(suggestion.sourceIds||[]).includes(source.id)),
           epistemic:suggestion.epistemic, evidenceStrength:suggestion.evidenceStrength,
           coverage:historyCoverage.value,
           priority:suggestion.priority===true || targetItem(suggestion)?.evidence?.priority===true
         } : null
       }
-      const old=suggestion.action==='update'?targetItem(suggestion):null
       const saved=await saveReviewedCareItem({...createPayload,replacesId:old?.id||null})
       items.value=[saved,...items.value.map(item=>item.id===old?.id?{...item,status:'historical'}:item)]
       suggestion.decision='saved'

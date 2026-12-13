@@ -65,7 +65,7 @@ it('preserves edits on failed regeneration and allows undo and cancellation',asy
   expect(card.text()).toContain('Could not regenerate')
   expect(draft.element.value).toBe('Edited draft')
   await click(card,'Regenerate')
-  expect(m.refine).toHaveBeenCalledWith({clientId:'client',body:'Edited draft',guidance:'Include the exception'})
+  expect(m.refine).toHaveBeenCalledWith({clientId:'client',lensId:expect.any(String),body:'Edited draft',guidance:'Include the exception'})
   expect(draft.element.value).toBe('Revision')
   await click(card,'Undo regeneration')
   expect(draft.element.value).toBe('Edited draft')
@@ -92,4 +92,25 @@ it('stages an editable regenerated revision with the original source and replace
     body:'A possible pattern to explore',replacesId:'old',aiPromptVersion:'therapy-focus-refine-v1',
     evidence:{sources:[{id:'session:a'}]}
   })
+})
+
+it('compares a new perspective and only replaces the original on explicit save',async()=>{
+  vi.clearAllMocks()
+  const old={id:'old',body:'Saved focus',kind:'learning',status:'current',provenanceSessionId:'a',evidence:{sources:[{sessionId:'a'}]}}
+  m.list.mockResolvedValue([old])
+  m.generate.mockResolvedValue({suggestions:[{id:'one',kind:'learning',body:'Possible cycle',savedBody:old.body,action:'update',targetItemId:'old'}]})
+  m.save.mockResolvedValue({id:'new',kind:'learning',body:'Possible cycle',status:'current'})
+  const w=mount(ClientCarePanel,{props:{clientId:'client',initialLensId:'integrative'},global:{stubs:{HelpLink:true,WhisperMicButton:true}}})
+  await flushPromises()
+  await w.get('#lens-selector').setValue('gentle_cbt')
+  expect(m.generate).not.toHaveBeenCalled()
+  await click(w,'Reinterpret using CBT')
+  expect(m.generate).toHaveBeenCalledWith({clientId:'client',lensId:'gentle_cbt',sourceMode:'reinterpret'})
+  expect(w.text()).toContain(old.body)
+  expect(w.text()).toContain('Possible cycle')
+  await click(w,'Accept')
+  expect(m.save).not.toHaveBeenCalled()
+  await click(w,'Save selected changes')
+  expect(m.save.mock.calls[0][0]).toMatchObject({replacesId:'old',provenanceSessionId:'a',evidence:{sources:old.evidence.sources,lensId:'gentle_cbt',epistemic:'clinical_inference'}})
+  expect(w.text()).toContain('Earlier Therapy Focus')
 })

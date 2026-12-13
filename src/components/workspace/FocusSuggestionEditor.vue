@@ -34,7 +34,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { refineCareSuggestion } from '../../lib/clientCare.js'
-const props = defineProps({clientId:String, body:String, original:String})
+const props = defineProps({clientId:String, lensId:String, body:String, original:String})
 const emit = defineEmits(['accept','cancel'])
 const field = ref(null)
 const draft = ref(props.body)
@@ -50,7 +50,7 @@ async function regenerate() {
   busy.value = true
   error.value = ''
   try {
-    const result = await refineCareSuggestion({clientId:props.clientId, body:draft.value, guidance:guidance.value})
+    const result = await refineCareSuggestion({clientId:props.clientId, lensId:props.lensId, body:draft.value, guidance:guidance.value})
     previous.value = {body:draft.value, guidance:guidance.value, version:regenerated.value}
     draft.value = result.body
     regenerated.value = result.promptVersion
