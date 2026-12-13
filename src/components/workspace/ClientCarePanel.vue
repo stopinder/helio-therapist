@@ -7,11 +7,11 @@
     <div class="flex items-center gap-inline-sm flex-wrap justify-end">
       <HelpLink topic="care-suggestions" label="How Therapy Focus works" />
       <label for="lens-selector" class="text-caption font-medium text-ink-muted">Perspective:</label>
-      <select id="lens-selector" v-model="selectedLensId" :disabled="generating" class="border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary">
+      <select id="lens-selector" v-model="selectedLensId" :disabled="editingId !== null || generating" class="border border-border rounded-control bg-surface px-inline-sm py-stack-xs text-caption text-ink-secondary">
         <option v-for="option in availableLenses" :key="option.id" :value="option.id">{{ option.label }}</option>
       </select>
-      <button type="button" class="button-secondary" :disabled="generating || saving || loading" :aria-expanded="showReview && reviewMode==='history'" aria-controls="therapy-focus-review" @click="openHistoryReview">{{ hasCurrentFocus ? 'Review with Helios' : 'Build from session history' }}</button>
-      <button type="button" class="button-secondary" :disabled="generating || saving || loading" :aria-expanded="showReview && reviewMode==='reflection'" aria-controls="therapy-focus-review" @click="openReflection">+ Add reflection</button>
+      <button type="button" class="button-secondary" :disabled="editingId !== null || generating || saving || loading" :aria-expanded="showReview && reviewMode==='history'" aria-controls="therapy-focus-review" @click="openHistoryReview">{{ hasCurrentFocus ? 'Review with Helios' : 'Build from session history' }}</button>
+      <button type="button" class="button-secondary" :disabled="editingId !== null || generating || saving || loading" :aria-expanded="showReview && reviewMode==='reflection'" aria-controls="therapy-focus-review" @click="openReflection">+ Add reflection</button>
     </div>
   </header>
 
@@ -26,7 +26,7 @@
         <div>
           <h3 class="text-h3 font-semibold text-ink mt-1">{{ hasCurrentFocus ? 'Review Therapy Focus with Helios' : 'Build an initial Therapy Focus' }}</h3>
         </div>
-        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" :disabled="generating || saving" @click="closeReview">Close</button>
+        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" :disabled="editingId !== null || generating || saving" @click="closeReview">Close</button>
       </div>
 
       <details>
@@ -34,7 +34,7 @@
         <div class="mt-stack-sm grid grid-cols-1 gap-inline-md md:grid-cols-3">
         <label>
           <span class="text-caption font-semibold text-ink">Evidence</span>
-          <select v-model="historyWindow" :disabled="generating" class="mt-1 w-full border border-border rounded-control bg-surface px-inline-sm py-stack-sm text-body-sm text-ink-secondary">
+          <select v-model="historyWindow" :disabled="editingId !== null || generating" class="mt-1 w-full border border-border rounded-control bg-surface px-inline-sm py-stack-sm text-body-sm text-ink-secondary">
             <option value="current">Latest eligible session</option>
             <option value="last_three">Last 3 eligible sessions</option>
             <option value="last_five">Last 5 eligible sessions</option>
@@ -43,7 +43,7 @@
         </label>
         <label>
           <span class="text-caption font-semibold text-ink">Review goal</span>
-          <select v-model="reviewGoal" :disabled="generating" class="mt-1 w-full border border-border rounded-control bg-surface px-inline-sm py-stack-sm text-body-sm text-ink-secondary">
+          <select v-model="reviewGoal" :disabled="editingId !== null || generating" class="mt-1 w-full border border-border rounded-control bg-surface px-inline-sm py-stack-sm text-body-sm text-ink-secondary">
             <option value="fill_empty">Fill empty sections</option>
             <option value="review_updates" :disabled="!hasCurrentFocus">Review current Therapy Focus for updates</option>
           </select>
@@ -61,11 +61,11 @@
         </div>
       </details>
 
-      <CompletedResourceEvidencePicker v-model="resourceAssignmentIds" :client-id="clientId" :disabled="generating" />
+      <CompletedResourceEvidencePicker v-model="resourceAssignmentIds" :client-id="clientId" :disabled="editingId !== null || generating" />
 
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-inline-md pt-stack-sm border-t border-border-muted">
         <p class="text-caption text-ink-muted">{{ reviewScope }} · {{ lens.label }}</p>
-        <button type="button" :disabled="generating || saving" class="button-primary shrink-0 justify-center" @click="generateHistory">{{ generating ? 'Reviewing…' : suggestions.length && suggestionSource==='clinical_history' ? 'Review again' : hasCurrentFocus ? 'Review Therapy Focus' : 'Build Therapy Focus' }}</button>
+        <button type="button" :disabled="editingId !== null || generating || saving" class="button-primary shrink-0 justify-center" @click="generateHistory">{{ generating ? 'Reviewing…' : suggestions.length && suggestionSource==='clinical_history' ? 'Review again' : hasCurrentFocus ? 'Review Therapy Focus' : 'Build Therapy Focus' }}</button>
       </div>
       <p v-if="captureError" class="text-body-sm text-state-danger">{{ captureError }}</p>
     </div>
@@ -76,13 +76,13 @@
           <h3 class="text-h3 font-semibold text-ink">Add a therapist reflection</h3>
           <p class="text-body-sm text-ink-muted mt-1">Capture an observation, uncertainty, pattern or possible next step, then ask Helios for suggestions. This draft is not part of the clinical record.</p>
         </div>
-        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" :disabled="generating || saving" @click="closeReview">Close</button>
+        <button type="button" class="text-body-sm font-medium text-ink-muted hover:text-ink" :disabled="editingId !== null || generating || saving" @click="closeReview">Close</button>
       </div>
       <div class="relative">
-        <textarea v-model="capture" rows="5" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm pr-20 text-body text-ink" placeholder="Type here, or use the microphone to dictate" :disabled="generating"></textarea>
+        <textarea v-model="capture" rows="5" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm pr-20 text-body text-ink" placeholder="Type here, or use the microphone to dictate" :disabled="editingId !== null || generating"></textarea>
         <div class="absolute bottom-2 right-2 flex items-center gap-1">
-          <WhisperMicButton :recording="dictation.recording.value" :transcribing="dictation.transcribing.value" :disabled="generating" label="Dictate therapist reflection" @toggle="dictation.toggle()" />
-          <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-action-primary text-on-action shadow-sm hover:bg-action-primary-hover disabled:opacity-40" :disabled="generating || !capture.trim() || dictation.busy.value" aria-label="Generate suggestions" title="Generate suggestions" @click="generateReflection">
+          <WhisperMicButton :recording="dictation.recording.value" :transcribing="dictation.transcribing.value" :disabled="editingId !== null || generating" label="Dictate therapist reflection" @toggle="dictation.toggle()" />
+          <button type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-action-primary text-on-action shadow-sm hover:bg-action-primary-hover disabled:opacity-40" :disabled="editingId !== null || generating || !capture.trim() || dictation.busy.value" aria-label="Generate suggestions" title="Generate suggestions" @click="generateReflection">
             <LoaderCircle v-if="generating" class="h-4 w-4 animate-spin" aria-hidden="true" />
             <Send v-else class="h-4 w-4" aria-hidden="true" />
           </button>
@@ -118,28 +118,32 @@
     <section v-if="suggestions.length" class="space-y-stack-md">
       <div>
         <h3 class="text-h3 font-semibold text-ink">Suggestions to review</h3>
-        <p class="text-body-sm text-ink-muted mt-1">Suggestions remain provisional until you accept, edit and save them.</p>
+        <p class="text-body-sm text-ink-muted mt-1">Edit a suggestion directly or add guidance and regenerate it. Accept the wording, then save selected changes.</p>
       </div>
       <article v-for="suggestion in suggestions" :key="suggestion.id" :data-suggestion-id="suggestion.id" class="border rounded-panel p-inline-lg py-stack-md" :class="suggestion.decision==='accepted'?'border-action-link bg-surface-subtle':'border-border bg-surface-elevated'">
         <p class="mb-stack-sm text-caption font-medium text-ink-secondary">
           {{ suggestion.priority ? 'Priority for next session' : sectionTitle(suggestion.kind) }} · {{ suggestion.action==='update' ? 'Update' : 'Addition' }}
         </p>
-        <textarea v-if="suggestion.decision==='accepted'" v-model="suggestion.body" :disabled="saving" aria-label="Edit proposed wording" rows="3" class="w-full border border-border rounded-control bg-surface px-inline-md py-stack-sm text-body text-ink"></textarea>
-        <p v-else class="text-body text-ink leading-relaxed">{{ suggestion.body }}</p>
+        <FocusSuggestionEditor v-if="editingId === suggestion.id" :client-id="clientId"
+          :body="suggestion.body" :original="suggestion.originalBody ?? suggestion.body"
+          @cancel="editingId = null" @accept="(body, version) => acceptWording(suggestion, body, version)" />
+        <p v-else class="text-body text-ink leading-relaxed whitespace-pre-wrap">{{ suggestion.body }}</p>
         <p class="mt-stack-xs text-caption text-ink-muted">{{ epistemicLabel(suggestion.epistemic) }} · {{ suggestion.sourceIds?.length ? suggestionSourceLabel(suggestion) : basisLabel(suggestion.basis) }}</p>
-        <p v-if="suggestion.reason" class="mt-stack-xs text-caption text-ink-secondary">{{ suggestion.reason }}</p>
+        <p v-if="suggestion.reason && !suggestion.originalBody" class="mt-stack-xs text-caption text-ink-secondary">{{ suggestion.reason }}</p>
         <details v-if="suggestion.action==='update' && targetItem(suggestion)" class="mt-stack-sm">
           <summary class="cursor-pointer text-caption text-action-link">Compare saved wording</summary>
           <p class="mt-1 text-body-sm text-ink-secondary">{{ targetItem(suggestion).body }}</p>
         </details>
-        <div class="flex gap-inline-sm mt-stack-md">
-          <button type="button" class="px-inline-sm py-stack-xs rounded-control text-body-sm font-medium" :class="suggestion.decision==='accepted'?'bg-action-link text-on-action':'border border-border text-ink'" :disabled="saving" @click="reviewSuggestion(suggestion,'accepted')">Accept</button>
-          <button type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-ink-secondary" :disabled="saving" @click="reviewSuggestion(suggestion,'declined')">Decline</button>
+        <div v-if="editingId !== suggestion.id" class="flex flex-wrap gap-inline-sm mt-stack-md">
+          <button type="button" class="px-inline-sm py-stack-xs rounded-control text-body-sm font-medium" :class="suggestion.decision==='accepted'?'bg-action-link text-on-action':'border border-border text-ink'" :disabled="saving || generating || editingId !== null" @click="reviewSuggestion(suggestion,'accepted')">Accept</button>
+          <button type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-action-link"
+            :disabled="saving || generating || editingId !== null" @click="editingId = suggestion.id">Edit</button>
+          <button type="button" class="px-inline-sm py-stack-xs border border-border rounded-control text-body-sm text-ink-secondary" :disabled="saving || generating || editingId !== null" @click="reviewSuggestion(suggestion,'declined')">Decline</button>
         </div>
       </article>
       <div v-if="acceptedCount" ref="saveAcceptedArea" class="sticky bottom-0 flex flex-wrap items-center justify-between gap-inline-sm border-t border-border bg-surface px-inline-sm py-stack-sm">
         <span class="text-caption text-ink-muted">{{ acceptedCount }} selected</span>
-        <button type="button" :disabled="saving || generating" class="button-primary" @click="saveAccepted">{{ saving ? 'Saving…' : 'Save selected changes' }}</button>
+        <button type="button" :disabled="saving || generating || editingId !== null" class="button-primary" @click="saveAccepted">{{ saving ? 'Saving…' : 'Save selected changes' }}</button>
       </div>
       <p v-if="saveError" class="text-body-sm text-state-danger">{{ saveError }}</p>
     </section>
@@ -183,6 +187,7 @@
 </template>
 
 <script setup>
+import FocusSuggestionEditor from './FocusSuggestionEditor.vue'
 import { RouterLink } from 'vue-router'
 import CompletedResourceEvidencePicker from '../resources/CompletedResourceEvidencePicker.vue'
 import HelpLink from '../help/HelpLink.vue'
@@ -197,6 +202,14 @@ const props=defineProps({clientId:{type:String,required:true},initialLensId:{typ
 const emit=defineEmits(['changed','lens-change'])
 const items=ref([]),loading=ref(true),capture=ref(''),steering=ref(''),suggestions=ref([]),generating=ref(false),saving=ref(false),captureError=ref(''),saveError=ref(''),selectedLensId=ref(getLens(props.initialLensId).id),showReview=ref(false),reviewMode=ref('history'),historyWindow=ref('history'),reviewGoal=ref('review_updates'),suggestionSource=ref(''),historySources=ref([]),historyCoverage=ref(null),uncoveredSessions=ref([]),provenanceSessionId=ref(null),saveAcceptedArea=ref(null)
 const resourceAssignmentIds = ref([])
+const editingId = ref(null)
+function acceptWording(suggestion, body, version) {
+  suggestion.originalBody ??= suggestion.body
+  suggestion.body = body
+  if (version) suggestion.promptVersion = version
+  editingId.value = null
+  reviewSuggestion(suggestion, 'accepted')
+}
 const dictation=useWhisperDictation({onText:text=>{capture.value=appendDictation(capture.value,text,'\n')}})
 
 const hasCurrentFocus=computed(()=>items.value.some(item=>item.status!=='historical' && item.body?.trim()))
@@ -221,7 +234,7 @@ function suggestionSourceLabel(suggestion){
   const dates=(suggestion.sourceIds||[]).map(id=>historySources.value.find(source=>source.id===id)?.occurredAt).filter(Boolean).map(formatDate)
   return dates.length?[...new Set(dates)].join(' · '):'selected clinical evidence'
 }
-function resetSuggestionContext(){suggestions.value=[];suggestionSource.value='';historySources.value=[];historyCoverage.value=null;uncoveredSessions.value=[];captureError.value='';provenanceSessionId.value=null}
+function resetSuggestionContext(){editingId.value=null;suggestions.value=[];suggestionSource.value='';historySources.value=[];historyCoverage.value=null;uncoveredSessions.value=[];captureError.value='';provenanceSessionId.value=null}
 function openHistoryReview(){resourceAssignmentIds.value=[];reviewGoal.value=hasCurrentFocus.value?'review_updates':'fill_empty';reviewMode.value='history';showReview.value=true;resetSuggestionContext()}
 function openReflection(){reviewMode.value='reflection';showReview.value=true;resetSuggestionContext()}
 function closeReview(){showReview.value=false}
