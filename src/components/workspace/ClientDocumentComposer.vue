@@ -144,7 +144,7 @@
   v-model="form.body"
   v-model:rich-content="form.richContent"
   :placeholder="isLongitudinalClinicalRecord ? 'Prepare the record above, then review and edit it here.' : isSessionSummary ? 'Generate a client summary above, then review and edit it here.' : 'Write the document here. Use Add from clinical notes when you want to bring completed session material into the draft.'"
-/><PageFields v-model:page="form.page" footer /></article>
+/><PageFields v-model:page="form.page" footer :profile="profile" /></article>
         </div></div>
         <div v-if="isSessionSummary && !finalised && showComposerTop" class="fixed bottom-5 right-5 z-[80] pointer-events-none" data-testid="composer-back-to-top">
           <button type="button" class="button-secondary pointer-events-auto shadow-lg inline-flex items-center gap-2" @click="scrollComposerToTop" :aria-label="isLongitudinalClinicalRecord ? 'Back to top of clinical record' : 'Back to top of client summary'">
@@ -265,6 +265,7 @@ const mailtoLink = computed(() => {
   const body = encodeURIComponent('Hi,\n\nPlease find your session summary attached.\n\nKind regards,')
   return `mailto:${props.clientEmail}?subject=${subject}&body=${body}`
 })
+const profile=ref({})
 const drafting=ref(false)
 const moreDetails=ref(false)
 const draftSources=ref(props.document?.content?.draftSources || [])
@@ -320,6 +321,7 @@ async function loadWorkspace() {
   error.value = ''
   try {
     const p = await loadDocumentProfile()
+    profile.value=p
     if (!isSessionSummary.value) {
       sources.value = await listDocumentSourceSessions(props.client.id)
       const ids = new Set((props.document?.sourceManifest || []).filter(i => i.kind === 'session').map(i => i.id))
@@ -437,5 +439,5 @@ function formatDate(v) { if (!v) return ''; const d = new Date(v.length === 10 ?
 </script>
 <style scoped>
 .summary-generation-placeholder{min-height:360px;border:1px dashed #c9d4d8;border-radius:16px;background:#f7faf9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px}.summary-generation-spinner{width:28px;height:28px;border:3px solid #d7e0e2;border-top-color:#526f68;border-radius:9999px;animation:summary-spin .8s linear infinite;margin-bottom:18px}@keyframes summary-spin{to{transform:rotate(360deg)}}
-.clinical-paper{width:min(210mm,100%);min-height:297mm;padding:18mm 19mm;display:flex;flex-direction:column;font-family:'Noto Sans',Arial,sans-serif;background:repeating-linear-gradient(to bottom,#fff 0,#fff 297mm,#e7ecee 297mm,#e7ecee 305mm);background-size:100% 305mm;border-left:1px solid #d9e0e3;border-right:1px solid #d9e0e3;box-shadow:0 8px 28px rgba(30,48,55,.12)}@media screen and (max-width:640px){.clinical-paper{padding:24px 16px;min-height:75vh}}
+.clinical-paper{width:min(210mm,100%);min-height:297mm;padding:18mm 19mm;display:flex;flex-direction:column;font-family:'Noto Sans',Arial,sans-serif;background:#fff;border-left:1px solid #d9e0e3;border-right:1px solid #d9e0e3;box-shadow:0 8px 28px rgba(30,48,55,.12)}@media screen and (max-width:640px){.clinical-paper{padding:24px 16px;min-height:75vh}}
 </style>

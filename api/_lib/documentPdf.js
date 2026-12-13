@@ -33,23 +33,39 @@ function renderPlainParagraph(pdf,value,pageWidth){
   pdf.moveDown(0.8);
 }
 
-function addBufferedFooters(pdf,draft){
-  const range=pdf.bufferedPageRange();
+function footerLayout(pdf,draft) {
+  const page=draft.content?.page
+  const label=page?.version===1 ? text(page.footer).trim()
+    : isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document'
+  const width=pdf.page.width-pdf.page.margins.left-pdf.page.margins.right
+  const options={width,align:'center',lineGap:1.5}
+  pdf.font('NotoSans').fontSize(8)
+  const height=label?pdf.heightOfString(label,options):0
+  if(height>180)throw new Error('Shorten the document footer before exporting.')
+  // PDFKit uses the document margins for subsequent pages.
+  const bottom=Math.max(64,Math.ceil(height)+60)
+  pdf.options.margins.bottom=bottom
+  pdf.page.margins.bottom=bottom
+  return {label,options,height}
+}
+
+function addBufferedFooters(pdf,{label,options,height}){
+  const range=pdf.bufferedPageRange()
   for(let index=range.start;index<range.start+range.count;index+=1){
-    pdf.switchToPage(index);
-    const originalBottom=pdf.page.margins.bottom;
-    pdf.page.margins.bottom=0;
-    const y=pdf.page.height-38;
-    const label=draft.content?.page?.version===1
-      ? text(draft.content.page.footer).replace(/\s+/g,' ').slice(0,100)
-      : isSessionSummary(draft)?'Helio Therapist · Session summary':isClientDocument(draft)?'Helio Therapist · Confidential clinical document':'Helio Therapist · Document';
-    const pageNumber=index-range.start+1;
-    const total=range.count;
-    pdf.save().font('NotoSans').fontSize(8).fillColor('#6b7280')
-      .text(label,pdf.page.margins.left,y,{width:pdf.page.width-pdf.page.margins.left-pdf.page.margins.right-70,align:'left',lineBreak:false})
-      .text(`${pageNumber} / ${total}`,pdf.page.width-pdf.page.margins.right-60,y,{width:60,align:'right',lineBreak:false})
-      .restore();
-    pdf.page.margins.bottom=originalBottom;
+    pdf.switchToPage(index)
+    const {margins}=pdf.page
+    const originalBottom=margins.bottom
+    margins.bottom=0
+    const y=pdf.page.height-34-height
+    pdf.save().font('NotoSans').fontSize(8).fillColor('#52666b')
+    if(label){
+      pdf.moveTo(margins.left,y-8).lineTo(margins.left+options.width,y-8).lineWidth(0.6).strokeColor('#bdcecc').stroke()
+      pdf.text(label,margins.left,y,options)
+    }
+    const pageNumber=index-range.start+1
+    pdf.text(`${pageNumber} / ${range.count}`,margins.left,pdf.page.height-24,{width:options.width,align:'right',lineBreak:false})
+    pdf.restore()
+    margins.bottom=originalBottom
   }
 }
 
@@ -205,6 +221,7 @@ export async function buildDocumentPdf(draft){
   pdf.registerFont('NotoSansBold',fs.readFileSync(FONT_BOLD));
 
   const pageWidth=pdf.page.width-pdf.page.margins.left-pdf.page.margins.right;
+  const footer=footerLayout(pdf,draft)
   if(page){
     for(const [key,limit,size,font] of [['header',500,11,'NotoSansBold'],['heading',160,16,'NotoSans'],['details',600,10.5,'NotoSans']]){
       const value=text(page[key]).slice(0,limit).trim()
@@ -236,7 +253,7 @@ export async function buildDocumentPdf(draft){
   else if(isSessionSummary(draft))renderRichNodes(pdf,summaryBodyToRichContent(draft.content?.body||'').content,pageWidth);
   else renderPlainBody(pdf,text(draft.content?.body||'').trim(),pageWidth);
 
-  addBufferedFooters(pdf,draft);
+  addBufferedFooters(pdf,footer);
   pdf.end();
   return done;
 }
