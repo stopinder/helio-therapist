@@ -17,7 +17,7 @@
     </section>
   </main>
 
-  <router-view v-else-if="route.meta.public" />
+  <router-view v-else-if="route.meta.public && !returning" />
 
   <main v-else-if="!supabase" class="min-h-screen bg-state-danger-surface flex items-center justify-center p-4">
     <div class="max-w-md w-full rounded-panel bg-surface p-6 border border-state-danger/20 text-center">
@@ -142,6 +142,7 @@ import { defineAsyncComponent, computed, onMounted, onUnmounted, ref, watch } fr
 import { useRoute, useRouter } from 'vue-router'
 const AppShell = defineAsyncComponent(() => import('./layouts/AppShell.vue'))
 const GlobalWhisperFallback = defineAsyncComponent(() => import('./components/ui/GlobalWhisperFallback.vue'))
+import { initialCallback, callbackKind, rememberGoogle, takeGoogle } from './lib/authReturn.js'
 import { supabase } from './lib/supabase.js'
 
 import FirstVisit from './components/FirstVisit.vue'
@@ -150,6 +151,10 @@ const showWelcome = ref(false)
 const googleEnabled = ref(false)
 const route = useRoute()
 const router = useRouter()
+const callback = initialCallback || callbackKind({ pathname: route.path, hash: route.hash || '', search: window.location.search })
+const pendingTarget = takeGoogle()
+const returning = ref((route.path === '/' || route.path === '/sign-in') &&
+  callback !== 'recovery' && Boolean(callback || pendingTarget))
 const session = ref(null)
 const authLoading = ref(true)
 const recovering = ref(false)
@@ -173,11 +178,13 @@ async function continueGoogle() {
     const callback = new URL('/sign-in', window.location.origin)
     const target = authRedirectTarget()
     if (target !== '/overview') callback.searchParams.set('redirect', target)
+    rememberGoogle(target)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google', options: { redirectTo: callback.toString() }
     })
     if (error) throw error
   } catch {
+    takeGoogle()
     errorMessage.value = 'Google sign-in is unavailable. Try again or use your email.'
     submitting.value = false
   }
@@ -222,12 +229,12 @@ const syncAuthEntry = async () => {
   password.value = ''
   showPassword.value = false
   if (!errorMessage.value.includes('expired')) clearFeedback()
-  if (!authLoading.value && session.value) await router.replace(authRedirectTarget())
+  if (!returning.value && !recovering.value && !authLoading.value && session.value) await router.replace(authRedirectTarget())
 }
 
 watch(() => route.fullPath, syncAuthEntry)
 watch([session, authLoading], async () => {
-  if (!authLoading.value && session.value && route.meta.authEntry) await router.replace(authRedirectTarget())
+  if (!returning.value && !recovering.value && !authLoading.value && session.value && route.meta.authEntry) await router.replace(authRedirectTarget())
 })
 
 const checkBilling = async () => {
@@ -302,7 +309,7 @@ const notifySignup = async (accessToken) => {
 }
 
 onMounted(async () => {
-  recovering.value = isRecoveryLink()
+  recovering.value = callback === 'recovery' || isRecoveryLink()
   if (!supabase) {
     errorMessage.value = 'Helios authentication is not configured.'
     authLoading.value = false
@@ -325,13 +332,23 @@ onMounted(async () => {
       if (!isRecoveryLink()) recovering.value = false
     }
     session.value = nextSession
-    authLoading.value = false
+    if (!returning.value) authLoading.value = false
   })
   authSubscription = listener.data.subscription
 
   const { data, error } = await supabase.auth.getSession()
   if (error) errorMessage.value = error.message
   session.value = data.session
+  if (returning.value && !recovering.value) {
+    if (session.value && !error && callback !== 'error') {
+      await router.replace(pendingTarget || (route.path === '/' ? '/overview' : authRedirectTarget()))
+    } else {
+      session.value = null
+      await router.replace('/sign-in')
+      errorMessage.value = 'Sign-in did not finish. Please try again or sign in with email.'
+    }
+  }
+  returning.value = false
   authLoading.value = false
 
   handleExpiryRef.value = async (event) => {
@@ -417,3 +434,4 @@ const resetPassword = async () => {
   }
 }
 </script>
+

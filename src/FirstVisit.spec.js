@@ -2,6 +2,7 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { it, expect, vi, beforeEach } from 'vitest'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import { rememberGoogle, takeGoogle } from './lib/authReturn.js'
 import AuthGate from './AuthGate.vue'
 const x = vi.hoisted(() => ({
   user: { id: 'u' },
@@ -42,6 +43,7 @@ async function setup(path = '/overview') {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      '/',
       '/overview',
       '/clients',
       '/clients/:clientId',
@@ -54,7 +56,7 @@ async function setup(path = '/overview') {
       path,
       name: path.includes(':') ? 'ClientWorkspace' : path,
       component: { template: '<div/>' },
-      meta: path === '/get-started' ? { authEntry: 'signup' } : {},
+      meta: path === '/' ? { public: true } : path === '/sign-in' ? { authEntry: 'signin' } : path === '/get-started' ? { authEntry: 'signup' } : {},
     })),
   })
   await router.push(path)
@@ -70,6 +72,7 @@ async function setup(path = '/overview') {
   return { w, router }
 }
 beforeEach(() => {
+  takeGoogle()
   x.user = { id: 'u' }
   x.welcome = true
   x.google = false
@@ -128,4 +131,30 @@ it.each([true, false])('Google availability %s', async (enabled) => {
       expect.objectContaining({ provider: 'google' }),
     )
   }
+})
+
+it('restores a Google destination after Supabase strips the homepage hash', async () => {
+  rememberGoogle('/clients')
+  const {router} = await setup('/')
+  expect(router.currentRoute.value.fullPath).toBe('/clients')
+  expect(takeGoogle()).toBe('')
+})
+it.each(['/#access_token=example', '/sign-in'])('opens overview after a valid return to %s', async path => {
+  const {router} = await setup(path)
+  expect(router.currentRoute.value.fullPath).toBe('/overview')
+})
+it('keeps ordinary visits public even with a session', async () => {
+  const {router} = await setup('/')
+  expect(router.currentRoute.value.fullPath).toBe('/')
+})
+it('keeps password resets separate', async () => {
+  rememberGoogle('/clients')
+  const {w} = await setup('/#type=recovery&access_token=example')
+  expect(w.text()).toContain('Choose a new password')
+})
+it('shows retry for cancelled sign-in and clears the callback URL', async () => {
+  x.user = null
+  const {w,router} = await setup('/#error=access_denied')
+  expect(router.currentRoute.value.fullPath).toBe('/sign-in')
+  expect(w.text()).toContain('Sign-in did not finish')
 })
