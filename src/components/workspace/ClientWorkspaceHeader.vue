@@ -5,8 +5,8 @@
         <div class="h-10 w-10 rounded-pill bg-avatar flex items-center justify-center text-h3 font-semibold text-ink shrink-0">{{ clientInitials }}</div>
         <div class="flex flex-col min-w-0">
           <div class="flex items-center gap-inline-sm flex-wrap">
-            <h1 class="text-h2 font-semibold text-ink truncate">{{ client.display_name }}</h1>
-            <StatusBadge :status="client.archived ? 'archived' : 'active'" />
+            <h1 class="text-h2 font-semibold text-ink truncate"><button type="button" class="hover:underline" @click="$emit('details')">{{ client.display_name }}</button></h1>
+            <StatusBadge v-if="client.archived" :status="client.archived ? 'archived' : 'active'" />
           </div>
           <p v-if="!client.archived" class="text-caption text-ink-muted">
             <template v-if="nextAppointmentLabel">
@@ -22,13 +22,14 @@
       </div>
 
       <div class="flex items-center gap-inline-sm flex-wrap">
-        <button @click="openSupervisionPicker" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle transition-colors">Add to Supervision</button>
-        <button @click="$emit('create-document')" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors" data-testid="create-client-document">Create Document</button>
-        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" class="px-inline-md py-stack-xs bg-action-link text-on-action text-body-sm font-semibold rounded-control hover:bg-action-link-hover transition-colors disabled:opacity-60" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : 'Clinical Workspace' }}</button>
-        <details v-if="client.archived || !activeSession" class="relative">
+        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" class="px-inline-md py-stack-xs bg-action-link text-on-action text-body-sm font-semibold rounded-control hover:bg-action-link-hover transition-colors disabled:opacity-60" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session' : hasSessions ? 'New session' : 'Start first session' }}</button>
+        <details class="relative" @keydown.esc="$event.currentTarget.open=false">
           <summary class="cursor-pointer rounded-control border border-border bg-surface-elevated px-inline-md py-stack-xs text-body-sm font-medium text-ink-secondary">More actions</summary>
-          <div class="absolute right-0 z-10 mt-stack-xs whitespace-nowrap rounded-control border border-border bg-surface p-inline-xs shadow-sm">
-            <button type="button" :disabled="archiveSaving" @click="requestArchiveChange" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle disabled:opacity-50" data-testid="client-archive-action">{{ archiveSaving ? 'Saving…' : (client.archived ? 'Restore client' : 'Archive client') }}</button>
+          <div class="absolute right-0 z-20 mt-stack-xs grid whitespace-nowrap rounded-control border border-border bg-surface p-inline-xs shadow-sm" @click="$event.currentTarget.closest('details').open=false">
+            <button class="button-secondary" @click="$emit('details')">Client details</button>
+        <button @click="openSupervisionPicker" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle transition-colors">Add to Supervision</button>
+        <button v-if="!client.archived" @click="$emit('create-document')" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors" data-testid="create-client-document">Create Document</button>
+            <button v-if="client.archived || !activeSession" type="button" :disabled="archiveSaving" @click="requestArchiveChange" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle disabled:opacity-50" data-testid="client-archive-action">{{ archiveSaving ? 'Saving…' : (client.archived ? 'Restore client' : 'Archive client') }}</button>
           </div>
         </details>
       </div>
@@ -55,12 +56,14 @@ const props = defineProps({
   client: { type: Object, required: true },
   nextAppointment: { type: Object, default: null },
   therapistLabel: { type: String, default: 'Current therapist' },
+  hasSessions: Boolean,
+  reviewSession: Object,
   activeSession: { type: Object, default: null },
   unresolvedSession: { type: Object, default: null },
   sessionBusy: { type: Boolean, default: false },
   sessionError: { type: String, default: '' }
 })
-const emit = defineEmits(['create-document', 'client-updated'])
+const emit = defineEmits(['details', 'review', 'create-document', 'client-updated'])
 const router = useRouter()
 const supervisionPickerOpen = ref(false)
 const supervisionReflections = ref([])
@@ -77,6 +80,7 @@ let supervisionSuccessTimer
 
 async function openClinicalWorkspace() {
   if (props.client.archived || workspaceBusy.value) return
+  if (props.reviewSession) return emit('review', props.reviewSession)
   workspaceBusy.value = true
   workspaceError.value = ''
   try {

@@ -1,8 +1,8 @@
 <template>
-  <section class="rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-lg" data-testid="therapy-focus-summary">
+  <section class="py-stack-md" data-testid="therapy-focus-summary">
     <header class="flex flex-wrap items-start justify-between gap-inline-md">
-      <h2 class="text-h2 font-semibold text-ink">Before next session</h2>
-      <button type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="$emit('open-focus')">Open full Therapy Focus</button>
+      <h2 class="text-h2 font-semibold text-ink">Therapy Focus</h2>
+      <button type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="$emit('open-focus')">View full Therapy Focus →</button>
     </header>
 
     <div v-if="editingLegacyNote" class="mt-stack-md rounded-control border border-border-muted bg-surface-subtle p-inline-md py-stack-md">
@@ -44,7 +44,7 @@
       </article>
     </div>
 
-    <div v-else-if="!client.note" class="mt-stack-md rounded-control border border-dashed border-border px-inline-md py-stack-md">
+    <div v-else-if="!client.note" class="mt-stack-md py-stack-sm">
       <p class="text-body-sm font-medium text-ink-secondary">No Therapy Focus has been established yet.</p>
       <p class="mt-1 text-caption text-ink-muted">Add an aim manually, or open the full Therapy Focus to review the clinical history with Helios.</p>
     </div>

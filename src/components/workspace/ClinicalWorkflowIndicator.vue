@@ -1,7 +1,9 @@
 <template>
-  <div class="flex items-center gap-2 mb-6" aria-label="Clinical Record Workflow Stage">
+  <div class="flex flex-wrap items-center gap-2 mb-3" aria-label="Clinical Record Workflow Stage">
     <div 
-      v-for="(label, stage) in workflowStages" 
+      v-for="(label, stage) in workflowStages"
+      v-show="stage !== 'amendment' || isActive(stage)"
+      :aria-current="isActive(stage) ? 'step' : undefined" 
       :key="stage"
       class="flex items-center gap-2"
     >
@@ -25,9 +27,9 @@ const props = defineProps({
 });
 
 const workflowStages = {
-  draft: 'Draft',
+  draft: 'Capture',
   review: 'Review',
-  record: 'Clinical Record',
+  record: 'Saved record',
   amendment: 'Amendment'
 };
 
@@ -39,5 +41,5 @@ const isActive = (stage) => {
   return false;
 };
 
-const isLast = (stage) => stage === 'amendment';
+const isLast = (stage) => stage === 'amendment' || (stage === 'record' && !isActive('amendment'));
 </script>

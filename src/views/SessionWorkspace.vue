@@ -23,7 +23,20 @@
       </div>
       
       <div ref="sessionScrollContainer" class="flex-1 overflow-auto p-inline-lg py-stack-lg" @scroll.passive="handleSessionScroll">
-        <div class="max-w-4xl mx-auto space-y-12">
+        <div class="mx-auto" :class="showTranscript && activeView === 'summary' ? 'grid max-w-screen-2xl items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'max-w-4xl'">
+              <section v-if="activeView === 'summary' && (transcript || showTranscript)" class="min-w-0 bg-surface border-b border-border" :class="showTranscript ? 'xl:sticky xl:top-0 xl:max-h-[75vh] overflow-auto' : ''">
+                <button @click="showTranscript = !showTranscript" class="w-full px-6 py-4 flex items-center justify-between hover:bg-surface-subtle transition-colors" :aria-expanded="showTranscript">
+                  <span class="text-body font-semibold text-ink">{{ showTranscript ? 'Hide transcript' : 'View transcript' }}</span>
+                  <span class="text-ink-muted transition-transform duration-200" :class="{ 'rotate-180': showTranscript }">▼</span>
+                </button>
+                <div v-if="showTranscript" class="border-t border-border p-3 max-h-[45vh] overflow-auto xl:max-h-none bg-surface-subtle">
+                  <div v-if="transcriptLoading" class="flex items-center justify-center p-8"><span class="w-6 h-6 border-2 border-state-selected border-t-transparent rounded-full animate-spin"></span></div>
+                  <div v-else-if="transcriptError" class="text-state-danger text-body-sm p-4 text-center">{{ transcriptError }}</div>
+                  <div v-else-if="!transcript" class="text-ink-muted text-body-sm p-8 text-center">Linked transcript is not available yet.</div>
+                  <TranscriptConversation v-else :transcript="transcript" />
+                </div>
+              </section>
+        <div class="min-w-0 space-y-6">
           <template v-if="activeView === 'clinical'">
             <div v-if="session.status === 'completed'" class="space-y-6">
               <section class="rounded-panel border border-action-link/20 bg-surface-elevated p-5 space-y-3" data-testid="longitudinal-record-entry">
@@ -99,7 +112,7 @@
                   <span v-if="copySuccess" class="text-body-sm text-state-success" role="status">Copied!</span>
                   <template v-if="summaryDocument?.content?.body && !isGenerating && summaryDocument.status !== 'completed'">
                     <button v-if="!isEditingSummary" @click="isEditingSummary = true" class="text-body-sm font-medium text-action-link hover:underline">Edit</button>
-                    <button v-else @click="isEditingSummary = false" class="text-body-sm font-medium text-action-link hover:underline">Done reading</button>
+                    <button v-else @click="isEditingSummary = false" class="text-body-sm font-medium text-action-link hover:underline">Finish editing</button>
                   </template>
                   
                   
@@ -143,8 +156,11 @@
                     <p class="mt-2 text-body-sm text-ink-secondary">{{ summaryKind === 'across' ? 'Current encounter and up to two earlier sessions' : 'This encounter only' }}</p>
                   </label>
                 </div>
+              <details class="mt-4" :open="!!(messageIds.length || resourceAssignmentIds.length || messageError)">
+                <summary class="cursor-pointer text-body-sm font-medium text-action-link">Include messages or resources ({{ messageIds.length + resourceAssignmentIds.length }})</summary>
               <MessageSelector v-model="messageIds" :rows="messageRows" :loading="messagesBusy" :error="messageError" @retry="retryMessages" />
               <CompletedResourceEvidencePicker v-model="resourceAssignmentIds" :client-id="session.clientId" :disabled="isGenerating" />
+              </details>
                 <label v-if="summaryWindow === 'recent'" class="mt-3 flex items-start gap-2 text-body-sm text-ink-secondary" data-testid="exclude-earlier-zoom-notes">
                   <input v-model="excludeEarlierZoomNotes" type="checkbox" class="mt-1" />
                   <span>Exclude earlier Zoom notes. Use earlier transcripts when available; excluded notes remain saved.</span>
@@ -233,12 +249,19 @@
                     </div>
                   </div>
                 </template>
-                <div v-else class="py-24 text-center text-ink-muted bg-surface rounded-panel border border-dashed border-border shadow-sm">
+                <div v-else class="py-6 text-center text-ink-muted bg-surface rounded-panel border border-dashed border-border shadow-sm">
                   <div v-if="transcript" class="flex flex-col items-center gap-2">
                     <p class="type-body-medium">No session summary yet.</p>
                     <p class="text-body-sm">Choose the summary approach above, then generate when ready.</p>
                   </div>
-                  <p v-else class="type-body-medium">No session transcript or Zoom summary is available yet.</p>
+                  <p v-else-if="transcriptLoading" role="status">Checking for a transcript…</p>
+                  <div v-else-if="!transcriptError && !sourceReview && !summaryUnsafe && session.status === 'in_progress' && !client?.archived" class="space-y-3">
+                    <h3 class="font-semibold text-ink">Capture this session</h3>
+                    <p class="text-body-sm">Type, dictate or add a text file to a draft. Review it before saving the clinical record.</p>
+                    <button class="button-primary" @click="activeView='clinical'">Open clinical record</button>
+                    <p><RouterLink class="text-action-link underline" :to="{ name:'Transcripts' }">Find an imported transcript</RouterLink></p>
+                  </div>
+                  <p v-else-if="!transcriptError">No transcript or Zoom summary is linked to this session.</p>
                 </div>
               </div>
             </section>
@@ -262,18 +285,7 @@
             </div>
 
             <div class="space-y-4">
-              <section class="rounded-panel border border-border bg-surface overflow-hidden">
-                <button @click="showTranscript = !showTranscript" class="w-full px-6 py-4 flex items-center justify-between hover:bg-surface-subtle transition-colors" :aria-expanded="showTranscript">
-                  <span class="text-body font-semibold text-ink">View transcript</span>
-                  <span class="text-ink-muted transition-transform duration-200" :class="{ 'rotate-180': showTranscript }">▼</span>
-                </button>
-                <div v-if="showTranscript" class="border-t border-border p-6 bg-surface-subtle">
-                  <div v-if="transcriptLoading" class="flex items-center justify-center p-8"><span class="w-6 h-6 border-2 border-state-selected border-t-transparent rounded-full animate-spin"></span></div>
-                  <div v-else-if="transcriptError" class="text-state-danger text-body-sm p-4 text-center">{{ transcriptError }}</div>
-                  <div v-else-if="!transcript" class="text-ink-muted text-body-sm p-8 text-center">Linked transcript is not available yet.</div>
-                  <TranscriptConversation v-else :transcript="transcript" />
-                </div>
-              </section>
+
 
               <section class="rounded-panel border border-border bg-surface overflow-hidden">
                 <button @click="showReflection = !showReflection" class="w-full px-6 py-4 flex items-center justify-between hover:bg-surface-subtle transition-colors" :aria-expanded="showReflection">
@@ -292,6 +304,7 @@
           </template>
         </div>
       </div>
+        </div>
       <div v-if="activeView === 'summary' && showScrollActions" class="fixed bottom-5 right-4 sm:right-6 z-40 flex flex-wrap justify-end gap-2 pointer-events-none" data-testid="session-summary-scroll-actions">
         <button v-if="summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview" type="button" class="button-primary shadow-lg pointer-events-auto inline-flex items-center gap-2" @click="copySummary" :disabled="isGenerating" aria-label="Copy reviewed session summary">
           <Copy class="w-4 h-4" aria-hidden="true" /> {{ copySuccess ? 'Copied!' : 'Copy summary' }}
@@ -437,7 +450,7 @@ async function verifySavedSummary(){
 }
 const activeView = ref(route.query.view === 'clinical' ? 'clinical' : 'summary');
 const isEditingSummary = ref(false);
-const showTranscript = ref(false);
+const showTranscript = ref(route.query.view === 'transcript');
 const showReflection = ref(false);
 const copySuccess = ref(false);
 const copyError = ref('');
