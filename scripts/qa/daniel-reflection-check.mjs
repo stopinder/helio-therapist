@@ -36,6 +36,12 @@ async function generate({ messages, temperature, responseFormat, maxTokens }) {
     ...buildTokenLimitParams(model, maxTokens),
     response_format: responseFormat,
   })
+  console.info(
+    'DanielQA provider',
+    model,
+    completion.choices[0]?.finish_reason,
+    completion.choices[0]?.message?.content?.slice(0, 300),
+  )
   return { completion }
 }
 for (const selected of [daniel.slice(-1), daniel]) {
