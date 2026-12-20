@@ -31,6 +31,24 @@ describe('ClientWorkspaceHeader', () => {
     useRouter.mockReturnValue(router)
   })
 
+  it('prioritises pending reviews without creating a session and hides the action on archive', async () => {
+    const wrapper = mount(ClientWorkspaceHeader, { props: { client } })
+    const action = () => wrapper.find('[data-testid="open-clinical-workspace"]')
+    expect(action().text()).toBe('Start first session')
+    await wrapper.setProps({ hasSessions: true })
+    expect(action().text()).toBe('New session')
+    await wrapper.setProps({ activeSession: { id: 'active' } })
+    expect(action().text()).toBe('Continue session')
+    const reviewSession = { id: 'review' }
+    await wrapper.setProps({ reviewSession })
+    expect(action().text()).toBe('Review session notes')
+    await action().trigger('click')
+    expect(wrapper.emitted('review')).toEqual([[reviewSession]])
+    expect(createOrResumeSession).not.toHaveBeenCalled()
+    await wrapper.setProps({ client: { ...client, archived: true } })
+    expect(action().exists()).toBe(false)
+  })
+
   it('A. activeSession wins when it is the newest unresolved workspace', async () => {
     const activeSession = { id: 's-active', status: 'in_progress', startedAt: '2026-10-28T11:00:00Z' }
     const unresolvedSession = { id: 's-unresolved', status: 'completed', workflowStatus: 'needs_review', startedAt: '2026-10-27T11:00:00Z' }

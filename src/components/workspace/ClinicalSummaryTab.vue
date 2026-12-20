@@ -1,17 +1,14 @@
 <template>
-  <div class="space-y-stack-lg max-w-4xl mx-auto" data-testid="clinical-summary-workspace">
-    <section class="rounded-panel border border-action-link/20 bg-surface-elevated p-5 space-y-3" data-testid="longitudinal-record-entry">
-      <div>
-        <p class="type-overline text-action-link">Across the therapy history</p>
-        <h2 class="mt-1 text-h3 font-semibold text-ink">Prepare a longitudinal clinical record</h2>
-        <p class="mt-2 max-w-3xl text-body-sm text-ink-secondary">Choose the number of sessions to include. Helios will prepare one editable record in this client’s Documents, with dated sources and a reviewable draft. This session’s record stays separate.</p>
-      </div>
-      <RouterLink :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { prepareClinicalRecord: '1' } }" class="button-primary inline-flex">Choose sessions and prepare record</RouterLink>
-    </section>
+  <div class="space-y-stack-md max-w-4xl mx-auto" data-testid="clinical-summary-workspace">
+    <details class="border-b border-border-muted pb-3" data-testid="longitudinal-record-entry">
+      <summary class="cursor-pointer text-body-sm text-action-link">Prepare a longitudinal clinical record</summary>
+      <p class="my-2 text-body-sm">Create a separate draft covering selected sessions in Documents.</p>
+      <RouterLink :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { prepareClinicalRecord: '1' } }" class="text-action-link underline">Choose sessions and prepare record</RouterLink>
+    </details>
     <h2 v-if="status === 'not_started' || status === 'draft'" class="text-h3 font-semibold text-ink">This session’s clinical record</h2>
 
     <!-- Preparation State -->
-    <div v-if="status === 'not_started'" class="bg-surface-elevated border border-border-muted rounded-panel p-6 shadow-sm">
+    <div v-if="status === 'not_started'" class="bg-surface-elevated rounded-panel p-4">
       <h3 class="text-h3 font-semibold text-ink mb-6">Start this session’s record</h3>
       
       <div class="space-y-8">
@@ -20,7 +17,7 @@
             <span class="text-body-sm font-medium text-ink">Workflow Status</span>
             <StatusBadge :status="status" :label="statusLabel" />
           </div>
-          <p class="text-caption text-ink-muted">{{ reviewedCapture ? 'A reviewed Session Capture is available for this session. Choose fields to carry into the editable session record.' : 'Start an editable record for this session. Use the client-level action above to prepare a longitudinal record across selected sessions.' }}</p>
+          <p class="text-caption text-ink-muted">{{ reviewedCapture ? 'A reviewed Session Capture is available for this session. Choose fields to carry into the editable session record.' : 'Type, dictate or import text into your draft. You’ll review it before approval.' }}</p>
         </section>
 
         <section v-if="reviewedCapture" class="rounded-panel border border-state-info/20 bg-state-info/10 p-4">
@@ -44,7 +41,7 @@
             class="w-full py-3 bg-action-link text-on-action font-medium rounded-control flex items-center justify-center gap-2 transition-all hover:bg-action-link-hover focus-visible:ring-2 focus-visible:ring-state-focus-ring focus-visible:outline-none"
             :class="{ 'opacity-50 cursor-not-allowed': !canPrepareDraft }"
           >
-            {{ reviewedCapture ? 'Prepare draft from reviewed Session Capture' : 'Start an empty draft instead' }}
+            {{ reviewedCapture ? 'Prepare draft from reviewed Session Capture' : 'Start draft' }}
           </button>
           
           <NoticeBanner 
@@ -61,7 +58,7 @@
     <!-- Workflow Active states -->
     <div v-else-if="status !== 'not_started'" class="space-y-stack-lg">
       <!-- Workflow Indicator -->
-      <div class="bg-surface-elevated border border-border-muted rounded-panel p-6 shadow-sm pb-2">
+      <div class="bg-surface-elevated rounded-panel p-4 pb-2">
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-h2 font-semibold text-ink editorial-heading" ref="mainHeading">{{ pageTitle }}</h2>
           <StatusBadge :status="status" :label="statusLabel" />
@@ -70,7 +67,7 @@
       </div>
 
       <!-- Draft & Review Area -->
-      <div v-if="['draft', 'ready_for_review'].includes(status)" class="bg-surface-elevated border border-border-muted rounded-panel p-6 shadow-sm">
+      <div v-if="['draft', 'ready_for_review'].includes(status)" class="bg-surface-elevated rounded-panel p-4">
         <NoticeBanner 
           v-if="status === 'draft'"
           type="info" 
@@ -94,7 +91,7 @@
 
         <!-- Review Panel -->
         <div v-if="status === 'ready_for_review'" class="mb-8 p-6 bg-state-selected border border-action-link/30 rounded-panel">
-          <h4 class="text-body-sm font-bold text-action-link uppercase tracking-wider mb-2">Review Summary</h4>
+          <h4 class="text-body-sm font-bold text-action-link uppercase tracking-wider mb-2">Review and save</h4>
           <p class="text-body-sm text-ink-secondary mb-6">
             Please confirm that this summary accurately represents the session before creating the clinical record.
           </p>
@@ -128,6 +125,20 @@
           </div>
         </div>
 
+        <details v-if="status === 'draft'" class="my-4">
+          <summary class="cursor-pointer text-action-link">Add text from a file</summary>
+          <p class="my-2 text-body-sm">Select a plain text file (.txt, up to 100 KB). Check the client and the text before adding it.</p>
+          <input type="file" accept=".txt,text/plain" aria-label="Choose session text" @change="readTextFile" />
+          <p v-if="fileError" role="alert">{{ fileError }}</p>
+          <div v-if="fileText" class="space-y-3">
+            <pre class="max-h-44 overflow-auto whitespace-pre-wrap break-words text-body-sm">{{ fileText }}</pre>
+            <label>Add to <select v-model="fileField"><option disabled value="">Choose field</option>
+              <option v-for="(label,key) in summaryFields" :key="key" :value="key">{{ label }}</option>
+            </select></label>
+            <button type="button" class="button-secondary" :disabled="!fileField || submitting || dictation.busy.value" @click="appendFile">Append to draft</button>
+            <button type="button" class="button-secondary" @click="fileText=''">Cancel</button>
+          </div>
+        </details>
         <!-- Editor Fields -->
         <div class="grid grid-cols-1 gap-6">
           <div v-for="(label, key) in summaryFields" :key="key" class="space-y-2">
@@ -202,7 +213,7 @@
 
       <!-- Approved Record View -->
       <div v-if="status === 'approved_record' || status === 'amendment_approved' || status.startsWith('amendment_')" class="space-y-stack-lg">
-        <div class="bg-surface-elevated border border-border-muted rounded-panel p-6 shadow-sm">
+        <div class="bg-surface-elevated rounded-panel p-4">
           <NoticeBanner 
             type="success"
             message="This approved record is read-only. Corrections must be added through an amendment."
@@ -271,7 +282,7 @@
         </div>
 
         <!-- Amendment Editor -->
-        <div v-if="['amendment_draft', 'amendment_ready_for_review'].includes(status)" class="bg-surface-elevated border border-border-muted rounded-panel p-6 shadow-sm animate-in slide-in-from-bottom-4 duration-300">
+        <div v-if="['amendment_draft', 'amendment_ready_for_review'].includes(status)" class="bg-surface-elevated rounded-panel p-4 animate-in slide-in-from-bottom-4 duration-300">
           <h3 class="text-h3 font-semibold text-ink mb-6">New Record Amendment</h3>
           
           <div v-if="status === 'amendment_ready_for_review'" class="mb-8 p-6 bg-state-selected border border-action-link/30 rounded-panel">
@@ -423,6 +434,38 @@ function onClinicalFieldEdited(key){
 }
 
 
+const fileText = ref('')
+const fileField = ref('')
+const fileError = ref('')
+let fileRequest = 0
+function clearFile() {
+  fileRequest++
+  fileText.value = fileField.value = fileError.value = ''
+}
+watch(status, clearFile)
+async function readTextFile(event) {
+  clearFile()
+  const request = fileRequest
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file) return
+  try {
+    if (!/\.txt$/i.test(file.name) || file.size > 100000) throw Error()
+    const text = (await file.text()).trim()
+    if (!text || text.includes('\0')) throw Error()
+    if (request === fileRequest) fileText.value = text
+  } catch {
+    if (request === fileRequest) fileError.value = 'Choose a non-empty plain text file up to 100 KB.'
+  }
+}
+function appendFile() {
+  const key = fileField.value
+  if (status.value !== 'draft' || !Object.hasOwn(summaryFields, key) || !fileText.value) return
+  summaryData[key] = [summaryData[key], fileText.value].filter(Boolean).join('\n\n')
+  onClinicalFieldEdited(key)
+  clearFile()
+}
+
 const summaryFields = {
   presentingConcerns: 'Presenting concerns',
   sessionThemes: 'Session themes',
@@ -536,6 +579,7 @@ const loadFromSession = () => {
 
 // Re-load if session changes externally (e.g. from another tab/component)
 watch(() => [props.session?.id,props.session?.clientId], () => {
+  clearFile()
   status.value='not_started';Object.keys(summaryData).forEach(key=>summaryData[key]='');legacyNotes.value='';reviewedCapture.value=null;selectedCaptureFields.value=[];captureLoadError.value='';
   clearAcceptedEvidence();
   loadFromSession();void loadReviewedCapture();

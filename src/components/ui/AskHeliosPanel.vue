@@ -259,6 +259,12 @@
             <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.display_name }}</option>
           </select>
         </div>
+        <div v-if="mode === 'workspace' && clinicalContext?.source === 'client_workspace' && !input && !isLoading && !isRestoring && !showHistory && !messages.length"
+          class="mb-2 flex flex-wrap gap-2" role="group" aria-label="Suggested questions">
+          <button v-for="question in clientQuestions" :key="question" type="button"
+            class="rounded-control bg-state-selected px-2 py-1 text-left text-xs text-action-link"
+            @click="input = question">{{ question }}</button>
+        </div>
         <form class="relative" @submit.prevent="sendMessage">
           <div class="relative">
             <textarea v-model="input" :rows="isExpanded ? 1 : 2" maxlength="1200"
@@ -346,6 +352,11 @@ const {
   setMode, assignConversationId, setSelectedClient, setClinicalContext, clearClinicalContext, patchMessage,
   isRestoring, restoreError, ensureConversationReady, retryRestore, getContextVersion, isContextCurrent
 } = useAskHelios()
+const clientQuestions = [
+  'What has changed across recent sessions?',
+  'What themes are emerging?',
+  'What did we agree to revisit?'
+]
 const clinicalContext = askClinicalContext || ref(null)
 const currentTab = computed(() => tabs.find(t => t.id === mode.value) || tabs[0])
 const welcomeHeading = computed(() => clinicalContext.value && mode.value === 'workspace' ? 'Think with the selected clinical context' : currentTab.value.heading)

@@ -16,9 +16,14 @@ test('Client Workspace Header Actions Simplified', async () => {
   assert.match(headerContent, /Clinical Workspace/)
   assert.match(headerContent, /Archive client/)
 
-  // 3. Clinical Workspace is the dark primary action
-  assert.match(headerContent, /class="[^"]*bg-action-link[^"]*".*>\s*\{\{\s*workspaceBusy\s*\?\s*'Opening…'\s*:\s*'Clinical Workspace'\s*\}\}/)
-  
+  // The contextual action keeps a single primary treatment, including review.
+  const primary = headerContent.match(/<button[^>]*bg-action-link[^>]*>[^<]+<\/button>/g)
+  assert.equal(primary.length, 1)
+  assert.match(primary[0], /data-testid="open-clinical-workspace"/)
+  for (const label of ['Opening…', 'Review session notes', 'Continue session', 'New session', 'Start first session']) {
+    assert.ok(primary[0].includes(label))
+  }
+
   // 4. Zoom code removed
   assert.doesNotMatch(headerContent, /authenticatedFetch\('\/api\/zoom\/join-appointment'/)
   assert.doesNotMatch(headerContent, /authenticatedFetch\('\/api\/zoom\/start-session'/)

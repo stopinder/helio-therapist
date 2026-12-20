@@ -21,13 +21,18 @@
         :next-appointment="nextAppointment"
         :therapist-label="therapistLabel"
         :active-session="activeSession"
+        :has-sessions="!!sessions.length"
+        :review-session="reviewSessions[0]"
+        :session-busy="sessionsFailed"
+        @review="openSessionWorkspace"
+        @details="detailsOpen=true; scrollToRecordAnchor('details')"
         :unresolved-session="unresolvedSession"
         @create-document="newDocument"
         @client-updated="client = $event"
       />
 
       <div class="flex-1 overflow-auto p-inline-lg py-stack-lg">
-        <div class="mx-auto max-w-6xl space-y-stack-xl">
+        <div class="mx-auto max-w-6xl space-y-stack-md">
           <div v-if="client.archived" class="rounded-panel border border-border bg-surface-elevated px-inline-lg py-stack-md text-body-sm text-ink-secondary">
             <strong class="text-ink">Archived client.</strong> Historical records remain available. Restore the client before opening Clinical Workspace, joining a meeting, or scheduling a new appointment.
           </div>
@@ -41,7 +46,7 @@
             <template v-if="guideOpen">
             <div class="flex flex-col gap-stack-md lg:flex-row lg:items-start lg:justify-between">
               <div class="max-w-3xl">
-                <p class="type-overline text-action-link">Worked sample · fictional data</p>
+
                 <h2 class="mt-1 text-h2 font-semibold text-ink">{{ sampleGuide.title }}</h2>
                 <p class="mt-2 text-body-sm text-ink-secondary">{{ sampleGuide.description }}</p>
                 <p v-if="!isDaniel && sampleSummaryExcerpt" class="mt-stack-md text-body-sm leading-relaxed text-ink-secondary">
@@ -50,7 +55,7 @@
               </div>
               <span class="shrink-0 rounded-pill border border-action-link/20 bg-surface px-inline-sm py-stack-xs text-caption font-semibold text-action-link">SAMPLE</span>
             </div>
-            <div class="mt-stack-lg grid grid-cols-2 gap-inline-sm sm:grid-cols-4">
+            <div class="mt-stack-sm grid grid-cols-2 gap-inline-sm sm:grid-cols-4">
               <button type="button" class="button-secondary justify-center" @click="openWorkspaceSection('therapy')">Therapy Focus</button>
               <button type="button" class="button-secondary justify-center" :disabled="!recentSessions.length" @click="openSessionWorkspace(recentSessions[0])">Session Capture</button>
               <button type="button" class="button-secondary justify-center" @click="openSampleTranscript">Transcript</button>
@@ -75,7 +80,18 @@
               @click="openWorkspaceSection(section.id, false)">{{ section.label }}</button>
           </nav>
 
-          <section v-show="activeWorkspaceSection === 'now'" id="section-now" aria-label="Before next session" class="space-y-stack-lg">
+          <section v-show="activeWorkspaceSection === 'now'" id="section-now" aria-label="Overview" class="space-y-stack-md">
+            <p v-if="sessionsFailed || documentsError" role="alert" class="text-state-danger">
+              Some records failed to load. Pending reviews may be missing.
+              <button class="underline" @click="loadClient">Retry</button>
+            </p>
+            <div v-if="reviewSessions.length" class="border-l-4 border-action-link pl-4 space-y-2">
+              <button v-for="item in reviewSessions" :key="item.id" class="block text-left text-action-link underline" @click="openSessionWorkspace(item)">
+                {{ formatSessionDate(item.startedAt) }} · {{ humanReadableState(item) }}
+              </button>
+            </div>
+            <div class="clinical-overview grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div class="min-w-0">
             <CurrentCareFocus
               :key="`${route.params.clientId}:${careRefreshKey}`"
               :client="client"
@@ -86,18 +102,35 @@
               @changed="careRefreshKey++"
             />
 
-            <ClientWriting :key="client.id" :client-id="client.id" :sessions="sessions" />
-            <ClientFollowUps :client-id="String(route.params.clientId)" />
+            </div>
+            <aside class="min-w-0 space-y-4 lg:border-l lg:border-border-muted lg:pl-5">
+              <ClientFollowUps :client-id="String(route.params.clientId)" />
+              <section v-if="lastSession" class="border-t border-border-muted pt-4">
+                <h3 class="font-semibold text-ink">Last session · {{ formatSessionDate(lastSession.startedAt) }}</h3>
+                <p class="my-2 text-body-sm text-ink-secondary">{{ humanReadableState(lastSession) }}</p>
+                <p v-if="lastExcerpt" class="mb-3 break-words text-body-sm leading-relaxed text-ink">{{ lastExcerpt }}</p>
+                <button class="text-action-link hover:underline" @click="openSessionWorkspace(lastSession)">Open session notes →</button>
+              </section>
+            </aside>
+            </div>
+            <button v-if="!isDaniel && sessions.length && !isPanelOpen" class="flex w-full items-center gap-3 rounded-control border border-border bg-surface px-4 py-3 text-left" @click="togglePanel()">
+              <strong class="text-action-link">Ask Helios</strong>
+              <span class="flex-1 text-body-sm text-ink-muted">Ask about this client’s sessions…</span><span aria-hidden="true">→</span>
+            </button>
+            <details class="border-t border-border-muted py-3">
+              <summary class="cursor-pointer text-body-sm font-medium text-action-link">Client messages</summary>
+              <ClientWriting :key="client.id" :client-id="client.id" :sessions="sessions" />
+            </details>
           </section>
 
-          <section v-show="activeWorkspaceSection === 'therapy'" id="section-therapy" aria-label="Therapy Focus">
-            <div v-if="!client.archived" class="flex justify-end mb-2"><button class="button-secondary" @click="choosingDocument=true">Create document</button></div>
+          <section v-show="activeWorkspaceSection === 'now' && focusExpanded" id="section-therapy" aria-label="Therapy Focus">
+            <button class="mb-3 text-action-link" @click="focusExpanded=false; openWorkspaceSection('now')">↑ Close full Therapy Focus</button>
             <ClientCarePanel v-if="therapyOpen" :key="String(route.params.clientId)" :client-id="String(route.params.clientId)" :initial-lens-id="client.preferred_summary_lens || DEFAULT_LENS_ID" @lens-change="selectedLensId=$event" @changed="careRefreshKey++" />
           </section>
 
           <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
             <div class="space-y-stack-lg">
-              <section class="rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-lg" aria-labelledby="session-history-heading">
+              <section class="border-b border-border-muted px-inline-lg py-stack-lg" aria-labelledby="session-history-heading">
                 <div class="flex items-start justify-between gap-inline-md">
                   <div>
                     <h3 id="session-history-heading" class="text-h3 font-semibold text-ink">Sessions</h3>
@@ -125,7 +158,7 @@
                 <p v-else class="mt-stack-md text-body-sm text-ink-muted">No sessions recorded for this client yet.</p>
               </section>
 
-              <section class="rounded-panel border border-border-muted bg-surface-elevated">
+              <section class="border-b border-border-muted">
                 <button type="button" class="flex w-full items-center justify-between gap-inline-md px-inline-lg py-stack-md text-left" :aria-expanded="transcriptsOpen" @click="transcriptsOpen=!transcriptsOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Transcript sources</h3>
@@ -138,7 +171,17 @@
                 </div>
               </section>
 
-              <section v-if="meaningfulTimelineEvents.length" id="section-timeline" class="rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-lg">
+              <section class="border-b border-border-muted">
+                <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="measuresOpen" @click="measuresOpen=!measuresOpen">
+                  <div>
+                    <h3 class="text-h3 font-semibold text-ink">Measures</h3>
+                    <p class="mt-1 text-caption text-ink-muted">Outcome measures and scores, when you need them.</p>
+                  </div>
+                  <span class="text-body-sm font-semibold text-action-link">{{ measuresOpen ? 'Hide' : 'Open' }}</span>
+                </button>
+                <div v-if="measuresOpen" class="border-t border-border-muted px-inline-lg py-stack-lg"><ClientMeasuresPanel :client="client" /></div>
+              </section>
+              <section v-if="meaningfulTimelineEvents.length" id="section-timeline" class="border-b border-border-muted px-inline-lg py-stack-lg">
                 <h3 class="text-h3 font-semibold text-ink">Meaningful timeline</h3>
                 <p class="mt-1 text-caption text-ink-muted">Milestones and changes that add something beyond the session list.</p>
                 <div class="mt-stack-md space-y-0">
@@ -173,19 +216,9 @@
                 />
               </div>
 
-              <section class="rounded-panel border border-border-muted bg-surface-elevated">
-                <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="measuresOpen" @click="measuresOpen=!measuresOpen">
-                  <div>
-                    <h3 class="text-h3 font-semibold text-ink">Measures</h3>
-                    <p class="mt-1 text-caption text-ink-muted">Outcome measures and scores, when you need them.</p>
-                  </div>
-                  <span class="text-body-sm font-semibold text-action-link">{{ measuresOpen ? 'Hide' : 'Open' }}</span>
-                </button>
-                <div v-if="measuresOpen" class="border-t border-border-muted px-inline-lg py-stack-lg"><ClientMeasuresPanel :client="client" /></div>
-              </section>
-              <RouterLink v-if="stripeStatus.connected" class="block rounded-panel border border-border-muted bg-surface-elevated px-inline-lg py-stack-md font-semibold text-action-link" :to="{path:'/payments',query:{client:client.id}}">Payments →</RouterLink>
+              <RouterLink v-if="stripeStatus.connected" class="block border-b border-border-muted px-inline-lg py-stack-md font-semibold text-action-link" :to="{path:'/payments',query:{client:client.id}}">Payments →</RouterLink>
 
-              <section class="rounded-panel border border-border-muted bg-surface-elevated">
+              <section class="border-b border-border-muted">
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="resourcesOpen" @click="resourcesOpen=!resourcesOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Resources</h3>
@@ -196,7 +229,7 @@
                 <div v-if="resourcesOpen" class="border-t border-border-muted px-inline-lg py-stack-lg"><ClientResourcesPanel :client="client" /></div>
               </section>
 
-              <section id="section-details" class="rounded-panel border border-border-muted bg-surface-elevated">
+              <section id="section-details" class="border-b border-border-muted">
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="detailsOpen" @click="detailsOpen=!detailsOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Client details</h3>
@@ -232,12 +265,13 @@ import NewDocument from '../components/documents/NewDocument.vue'
 const choosingDocument=ref(false)
 import {useStripeStatus} from '../lib/payments.js'
 const stripeStatus=useStripeStatus()
-import { computed, ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getClient, getCurrentTherapistLabel, getTimelineEvents } from '../lib/clients.js'
 import { listSessions } from '../lib/sessions.js'
 import { listClientAppointments, nextClientAppointment } from '../lib/appointments.js'
-import { downloadClientDocument, listClientDocuments, pendingSessionReview } from '../lib/clientDocuments.js'
+import { isUnusableSummary } from '../lib/summarySafety.js'
+import { checkSummarySourceSafety, summaryAnchorId, summaryDocumentKind, downloadClientDocument, listClientDocuments, pendingSessionReview } from '../lib/clientDocuments.js'
 import { DEFAULT_LENS_ID, getLens } from '../lib/clinicalLenses.js'
 import ClientWorkspaceHeader from '../components/workspace/ClientWorkspaceHeader.vue'
 import ClientDocumentsPanel from '../components/workspace/ClientDocumentsPanel.vue'
@@ -254,21 +288,41 @@ import ClientDetails from './ClientDetails.vue'
 import { useAskHelios } from '../composables/useAskHelios.js'
 
 const route=useRoute(),router=useRouter()
-const { registerWorkspaceContext } = useAskHelios()
+const { registerWorkspaceContext, togglePanel, isPanelOpen } = useAskHelios()
 const client=ref(null),loading=ref(true),error=ref('')
 const timelineEvents=ref([]),timelineLoading=ref(false)
 const documents=ref([]),documentsLoading=ref(false),documentsError=ref(''),documentComposerOpen=ref(false),editingDocument=ref(null),newDocumentType=ref('other'),startWithEntireHistory=ref(false)
 const sessions=ref([]),sessionsLoading=ref(false),appointments=ref([]),appointmentsLoading=ref(false),therapistLabel=ref('Current therapist')
 const careRefreshKey=ref(0),selectedLensId=ref(DEFAULT_LENS_ID)
 const workspaceSections = [
-  { id:'now', label:'Before next session' },
-  { id:'therapy', label:'Therapy Focus' },
+  { id:'now', label:'Overview' },
   { id:'history', label:'Sessions' },
-  { id:'record', label:'Documents & record' }
+  { id:'record', label:'Documents' }
 ]
 const activeWorkspaceSection=ref('now')
 const therapyOpen=ref(false),transcriptsOpen=ref(false),measuresOpen=ref(false),resourcesOpen=ref(false),detailsOpen=ref(false)
 
+const focusExpanded = ref(false)
+const sessionsFailed = ref(false)
+const reviewSessions = computed(() => sessions.value.filter(item => pendingSessionReview(item, documents.value)))
+const lastSession = computed(() => sessions.value.find(item => item.status !== 'in_progress'))
+const lastExcerpt = ref('')
+watch([lastSession, documents], async ([item, docs], previous, onCleanup) => {
+  lastExcerpt.value = ''
+  if (!item || pendingSessionReview(item, docs)) return
+  const doc = docs.find(d => summaryDocumentKind(d) === 'session' && summaryAnchorId(d) === String(item.id))
+  if (!doc?.id || isUnusableSummary(doc.content) || typeof doc.content?.body !== 'string') return
+  if (doc.status !== 'completed' && !doc.content.summaryGeneration?.reviewedAt) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const result = await checkSummarySourceSafety(doc.id)
+    if (current && result.safe === true) {
+      const excerpt = doc.content.body.trim()
+      lastExcerpt.value = excerpt.length > 260 ? excerpt.slice(0, 260) + '…' : excerpt
+    }
+  } catch { /* Leave unverified text out of the overview. */ }
+})
 const recentSessions=computed(()=>sessions.value.slice(0,4))
 const meaningfulTimelineEvents=computed(()=>timelineEvents.value.filter(event=>{
   const summary=String(event?.summary||'').trim().toLowerCase()
@@ -299,7 +353,7 @@ const nextAppointment=computed(()=>nextClientAppointment(appointments.value))
 const activeSession=computed(()=>sessions.value.find(s=>s.status==='in_progress')||null)
 const unresolvedSession=computed(()=>{
   const unresolvedStates=['awaiting_transcript','transcript_received','review_choices_saved']
-  return sessions.value.find(s=>pendingSessionReview(s, documents.value)||s.status==='source_ready'||(s.status==='completed'&&unresolvedStates.includes(s.workflowStatus)))||null
+  return sessions.value.find(s=>pendingSessionReview(s, documents.value)||s.status === 'source_ready'||(s.status==='completed'&&unresolvedStates.includes(s.workflowStatus)))||null
 })
 const focusDocumentId=computed(()=>typeof route.query.document==='string'?route.query.document:'')
 
@@ -315,6 +369,7 @@ async function loadClient(){
     selectedLensId.value=getLens(client.value.preferred_summary_lens || DEFAULT_LENS_ID).id
     const results=await Promise.allSettled([loadTimeline(),refreshDocuments(),loadSessions(),loadAppointments(),loadTherapist()])
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})
+    if(route.query.tab==='Transcripts'){transcriptsOpen.value=true;await openWorkspaceSection('history',false)}
     if(route.query.tab==='Therapy Focus')await openWorkspaceSection('therapy', false)
     await openRequestedDocument()
     if(route.hash==='#section-documents') await openWorkspaceSection('record',false)
@@ -332,7 +387,7 @@ async function loadClient(){
 }
 async function loadTimeline(){if(!route.params.clientId)return;timelineLoading.value=true;try{timelineEvents.value=await getTimelineEvents({clientId:route.params.clientId})}finally{timelineLoading.value=false}}
 async function refreshDocuments(){if(!route.params.clientId)return;documentsLoading.value=true;documentsError.value='';try{documents.value=await listClientDocuments(route.params.clientId)}catch(e){documentsError.value='Could not load client documents.';throw e}finally{documentsLoading.value=false}}
-async function loadSessions(){sessionsLoading.value=true;try{sessions.value=await listSessions({clientId:route.params.clientId})}finally{sessionsLoading.value=false}}
+async function loadSessions(){sessionsLoading.value=true;sessionsFailed.value=false;try{sessions.value=await listSessions({clientId:route.params.clientId})}catch(err){sessionsFailed.value=true;throw err}finally{sessionsLoading.value=false}}
 async function loadAppointments(){appointmentsLoading.value=true;try{appointments.value=await listClientAppointments({clientId:route.params.clientId})}finally{appointmentsLoading.value=false}}
 async function loadTherapist(){therapistLabel.value=await getCurrentTherapistLabel()}
 
@@ -370,8 +425,11 @@ function humanReadableState(session) {
 }
 
 async function openWorkspaceSection(section, scroll=true){
-  activeWorkspaceSection.value=section
-  if(section==='therapy')therapyOpen.value=true
+  activeWorkspaceSection.value = section === 'therapy' ? 'now' : section
+  if (section === 'therapy') {
+    therapyOpen.value = true
+    focusExpanded.value = true
+  }
   if(!scroll)return
   await nextTick()
   document.getElementById(`section-${section}`)?.scrollIntoView({behavior:'smooth',block:'start'})

@@ -1,7 +1,7 @@
 <template>
-  <section class="bg-surface-elevated border border-border-muted rounded-panel p-inline-lg">
-    <div class="flex justify-between items-center mb-stack-md pt-stack-md">
-      <h3 class="text-h3 font-semibold text-ink">Follow-ups</h3>
+  <section class="py-stack-md">
+    <div class="flex justify-between items-center mb-stack-md gap-2 flex-wrap">
+      <h3 class="text-h3 font-semibold text-ink">Before next session</h3>
       <button 
         @click="showCapture = true"
         type="button" 
@@ -22,7 +22,7 @@
         <div 
           v-for="item in openFollowUps" 
           :key="item.id"
-          class="group flex gap-inline-sm p-inline-md border border-border rounded-control bg-surface hover:border-border-hover transition-colors"
+          class="group flex gap-inline-sm py-stack-sm border-b border-border-muted hover:border-border-hover transition-colors"
         >
           <input 
             type="checkbox" 
@@ -50,7 +50,7 @@
           <div 
             v-for="item in completedFollowUps" 
             :key="item.id"
-            class="flex gap-inline-sm p-inline-md border border-border rounded-control bg-surface-subtle"
+            class="flex gap-inline-sm py-stack-sm border-b border-border-muted-subtle"
           >
             <input 
               type="checkbox" 
