@@ -44,3 +44,52 @@ test('only sends reviewed dialogue fields, no lookup or persistence', async () =
   })
   assert.equal(result.reply, 'What did you notice?')
 })
+test('a correction starts from the new words without carrying an earlier interpretation forward', async () => {
+  await reviewJournal({
+    body: {
+      ...body,
+      writing: 'No, it was different.',
+      context: 'older context',
+      history: [{ you: 'older words', reply: 'older theory' }],
+    },
+    generate: async ({ messages }) => {
+      assert.ok(!JSON.stringify(messages).includes('older'))
+      assert.equal(
+        JSON.parse(messages.at(-1).content).latest,
+        'No, it was different.',
+      )
+      return {
+        completion: { choices: [{ message: { content: 'Understood.' } }] },
+      }
+    },
+  })
+})
+test('a correction cannot yield an invented bodily explanation or another question', async () => {
+  for (const content of [
+    'That caused tension.',
+    'Why was that?',
+    'I held my breath.',
+  ]) {
+    const { reply } = await reviewJournal({
+      body: { ...body, writing: 'No. I held my breath.' },
+      generate: async () => ({
+        completion: { choices: [{ message: { content } }] },
+      }),
+    })
+    assert.equal(
+      reply,
+      content === 'I held my breath.'
+        ? '“I held my breath.”'
+        : 'I’ll leave that interpretation aside.',
+    )
+  }
+})
+test('keeps quiet requests free of follow-up questions', async () => {
+  const { reply } = await reviewJournal({
+    body: { ...body, writing: 'No more questions please.' },
+    generate: async () => ({
+      completion: { choices: [{ message: { content: 'What happened?' } }] },
+    }),
+  })
+  assert.ok(!reply.includes('?'))
+})

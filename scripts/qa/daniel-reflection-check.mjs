@@ -21,7 +21,7 @@ const release =
   )
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/consented-journal-patterns'
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/reflection-restraint'
 if (!release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
