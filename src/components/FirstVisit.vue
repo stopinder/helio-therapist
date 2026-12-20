@@ -4,12 +4,12 @@
       <img src="/brand/helios-logo.png" alt="Helios" width="126">
       <h1 id="welcome-title">Welcome to Helios</h1>
       <p>Meet Daniel, a fictional client. Read his session notes, revisit his aims and try three questions in Ask Helios.</p>
-      <button class="button-primary" :disabled="busy" @click="choose('sample')">{{ busy === 'sample' ? 'Preparing Daniel’s session…' : 'Explore a sample client →' }}</button>
+      <button class="button-primary" :disabled="!!busy" @click="choose('sample')">{{ busy === 'sample' ? 'Preparing Daniel’s session…' : 'Explore a sample client →' }}</button>
       <small>No client details needed. The examples use none of your AI allowance.</small>
       <p v-if="failed" role="alert">We couldn’t open the example. Try again or skip to your workspace.</p>
-      <button class="button-secondary" :disabled="busy" @click="choose('new')">Add my first client</button>
+      <button class="button-secondary" :disabled="!!busy" @click="choose('new')">Add my first client</button>
       <router-link v-if="!busy" to="/tour">Watch the two-minute tour</router-link>
-      <button :disabled="busy" @click="choose('skip')">Skip to my workspace</button>
+      <button :disabled="!!busy" @click="choose('skip')">Skip to my workspace</button>
     </section>
   </main>
 </template>

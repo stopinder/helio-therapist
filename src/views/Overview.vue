@@ -10,6 +10,8 @@
       <p v-if="sampleError" role="alert">Couldn’t open the example. <router-link to="/clients" class="underline">Open Clients</router-link></p>
     </SurfaceCard>
 
+    <router-link v-if="sampleIds.length" class="inline-flex text-action-link underline" to="/clients?practice=sample">Return to sample practice</router-link>
+
     <!-- Importing Zoom notes is a frequent entry point: keep it above the schedule, not below the fold. -->
     <section aria-label="Zoom imports" class="space-y-2">
       <SurfaceCard tone="base" compact class="border-accent/20 bg-accent/5">
@@ -128,7 +130,7 @@ import AppButton from '../components/ui/AppButton.vue'
 import SurfaceCard from '../components/ui/SurfaceCard.vue'
 import StatusIndicator from '../components/ui/StatusIndicator.vue'
 
-import { exploreDaniel } from '../lib/onboarding.js'
+import { exploreDaniel, onboarding } from '../lib/onboarding.js'
 const router = useRouter()
 const preparing = ref(false), sampleError = ref(false)
 async function explore() {
@@ -151,9 +153,13 @@ const { displayName, loadTherapistIdentity } = useTherapistIdentity()
 const { eyebrow, phrase, therapistDisplayName, supportingInformation } = useGreeting({ displayName, appointmentCount: computed(() => todayEvents.value.length) })
 const reflections = ref([]), startingEventId = ref(null), sessionOpenErrorId = ref(null)
 const isCheckingZoom = ref(false), zoomImportResult = ref(null), unmatchedCount = ref(null)
+const sampleIds = ref([])
+const practiceClients = computed(() => clients.value.filter(c => !sampleIds.value.includes(c.id)))
+const practiceSessions = computed(() => sessions.value.filter(s => !sampleIds.value.includes(s.clientId)))
 const isNewWorkspace = computed(() => clients.value.length === 0 && sessions.value.length === 0)
 
 onMounted(async () => { 
+  void onboarding().then(state => { sampleIds.value = state?.samples || [] })
   void loadData()
   void loadTherapistIdentity()
   void updateUnmatchedCount()
@@ -205,14 +211,14 @@ function formatStatus(status) { if (!status) return 'Scheduled'; return status.r
 function formatActivityTime(value) { const date=value instanceof Date?value:new Date(value);const today=new Date();const yesterday=new Date(today);yesterday.setDate(today.getDate()-1);const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();const time=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'}).format(date);if(sameDay(date,today))return `Today, ${time}`;if(sameDay(date,yesterday))return `Yesterday, ${time}`;return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(date) }
 const pendingWork = computed(() => {
   const names = new Map(clients.value.map(client => [String(client.id), client.display_name || client.name]))
-  return sessions.value.filter(session => session.notesStatus === 'draft').slice(0, 3).map(session => ({
+  return practiceSessions.value.filter(session => session.notesStatus === 'draft').slice(0, 3).map(session => ({
     id: `session-${session.id}`,
     title: names.get(String(session.clientId))?.trim() || 'Client name unavailable',
     subtitle: `Finish session notes · ${new Date(session.startedAt).toLocaleDateString()}`,
     route: `/clients/${session.clientId}/sessions/${session.id}`
   }))
 })
-const recentActivity = computed(() => buildRecentActivity({ sessions:sessions.value,clients:clients.value,reflections:reflections.value },{limit:5}))
+const recentActivity = computed(() => buildRecentActivity({ sessions:practiceSessions.value,clients:practiceClients.value,reflections:reflections.value },{limit:5}))
 const reflectionsCount = computed(() => reflections.value.filter(r=>r.included_in_supervision).length)
-const practiceFocusObservation = computed(() => { if(loading.value || scheduleError.value)return '';if(isNewWorkspace.value)return 'Start by adding a client when you are ready.';const draftNotes=sessions.value.filter(s=>s.notesStatus==='draft').length;if(draftNotes>0)return `${draftNotes} session note${draftNotes===1?'':'s'} remain${draftNotes===1?'s':''} in draft.`;const pendingReflections=reflections.value.filter(r=>r.included_in_supervision).length;if(pendingReflections>0)return `${pendingReflections} reflection${pendingReflections===1?'':'s'} are waiting for review.`;return 'No draft session notes found.' })
+const practiceFocusObservation = computed(() => { if(loading.value || scheduleError.value)return '';if(isNewWorkspace.value)return 'Start by adding a client when you are ready.';const draftNotes=practiceSessions.value.filter(s=>s.notesStatus==='draft').length;if(draftNotes>0)return `${draftNotes} session note${draftNotes===1?'':'s'} remain${draftNotes===1?'s':''} in draft.`;const pendingReflections=reflections.value.filter(r=>r.included_in_supervision).length;if(pendingReflections>0)return `${pendingReflections} reflection${pendingReflections===1?'':'s'} are waiting for review.`;return 'No draft session notes found.' })
 </script>
