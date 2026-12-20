@@ -171,3 +171,22 @@ test('same evidence yields different open questions by mode and focus', () => {
     /We can take/,
   )
 })
+
+test('five full record excerpts fit the existing request budget', async () => {
+  const sources = Array.from({ length: 5 }, (_, i) => ({
+    source: i + 1,
+    kind: 'Clinical record',
+    passages: ['Record line. '.repeat(84).slice(0, 1080)],
+  }))
+  const stop = new Error('verified request')
+  await assert.rejects(
+    generatePracticeReflection(
+      sources,
+      async ({ messages, responseFormat }) => {
+        assert.ok(JSON.stringify({ messages, responseFormat }).length <= 12000)
+        throw stop
+      },
+    ),
+    stop,
+  )
+})
