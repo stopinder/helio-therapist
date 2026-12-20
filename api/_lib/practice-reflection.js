@@ -10,7 +10,7 @@ const instruction = `Support a psychotherapist reflecting on their own practice.
 For each source choose one numbered Therapist turn [1], [2], etc. Cite the local number as turn, then briefly describe the practitioner choice in that exact line. Client and Other turns are context only. For a numbered Record excerpt describe only what was documented. If evidence is insufficient, leave the observation empty. Never assign a client's suggestion to the therapist. Distinguish the invitation from who proposed the actual plan. Never infer inner states, diagnosis, risk or causal impact. No names, grading or prescriptions.
 Write to the therapist as you. Every claim, including the premise of each question, must be observable. Never supply the therapist's emotions, motives or wishes even hypothetically or in the first person. Describe choices. Do not equate agreement with benefit. No invented dialogue.
 Study what the two people create together. Write directly to the practitioner. Use short everyday words. Paraphrase client speech in third person to avoid confusing speakers. Quote only short therapist phrases. Keep turn numbers out of prose. Keep tentative language tentative. Distinguish the client's actual reply from your interpretation. Respect explicit feedback as evidence. Never ask whether something happened when the client already said it did. With records alone, name gaps rather than imagining an exchange.
-Write one open supervision question. The app separately asks about my inner response to the selected final therapist turn. No session numbers in questions. No generic prompts, praise, jargon or further tasks. Plain British English, under 165 words total.`
+Write one open supervision question. Only supervision uses the first person. All other fields address the therapist as you. No session numbers in questions. No generic prompts, praise, jargon or further tasks. Plain British English, under 165 words total.`
 function focus(count) {
   return count === 1
     ? `Stay within this encounter. Find a hinge where the therapist's words shape what can happen next. Trace client cue, exact therapist wording and immediate client reply. Who introduced the frame and who supplied the content? Examine how the therapist takes up or redirects the client's own language. Give a competing reading grounded in the same words and one thing the reply cannot settle.`
@@ -72,13 +72,25 @@ function formatFor(numbered) {
           type: 'string',
           description:
             numbered.length === 1
-              ? 'Begin with the specific detail of the final client reply, including any qualifiers, then examine your contribution. Contrast what your exact phrase made possible with what your wording had already decided. Keep any hesitation visible.'
-              : 'Compare an early exchange with the final one using (session N) after each. What specifically did the client request before that final moment? How does that change the meaning of your later move? Include attempted repair AND the concrete final client reply.',
+              ? 'Two sentences. Trace the client cue and what YOU introduced. Who first used the key word? Never credit the client with the therapist’s wording.'
+              : 'Three sentences. Start where the client gave feedback on your intervention. Connect it to life outside. Separate your immediate response from later repair. Cite session numbers.',
+        },
+        exchange: {
+          type: 'string',
+          description:
+            numbered.length === 1
+              ? 'Tell the therapist what the client actually offered in response to your words, preserving specifics and qualifiers.'
+              : 'Include the penultimate client request, your final move AND the specific final client reply, with numbers. Never invent missing replies.',
+        },
+        tension: {
+          type: 'string',
+          description:
+            'One sentence. How could the same specific wording both make room for the client and shape what counts as an answer? Keep both readings tentative.',
         },
         supervision: {
           type: 'string',
           description:
-            'One short How or What question in my voice. Pick a specific phrase from my intervention. Explore my part in a possible tension between us without predicting the answer. No session numbers.',
+            'Start How might I or What might I. Focus on one word or decision of mine and its possible role in our interaction. No session numbers.',
         },
       }),
     },
@@ -396,5 +408,10 @@ export async function generatePracticeReflection(sources, generate, userId) {
         last.fragment +
         '”, what, if anything, did you notice in yourself?'
       : 'What, if anything, do you recall noticing in yourself during the exchange described in the last record?'
-  return checkedReflection({ ...result, observations, noticed }, sources)
+  const parts = [result.reflection, result.exchange, result.tension].map(clean)
+  if (parts.some((part) => !part)) invalid()
+  return checkedReflection(
+    { ...result, reflection: parts.join(' '), observations, noticed },
+    sources,
+  )
 }
