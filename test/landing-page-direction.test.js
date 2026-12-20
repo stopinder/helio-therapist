@@ -122,7 +122,7 @@ describe('Landing Page Direction', () => {
     assert.match(landingSource, /Nothing silently becomes a Clinical Record/)
     assert.match(landingSource, /Research stays separate from client context/)
     assert.match(landingSource, /Reflection stays therapist-owned/)
-    assert.match(landingSource, /five active clients.*five short text AI actions/)
+    assert.match(landingSource, /five active clients[\s\S]*Unlimited standard session summaries[\s\S]*20 advanced AI actions/)
     assert.match(landingSource, /14 days free/)
     assert.match(landingSource, /£29\/month[\s\S]*£290\/year paid upfront/)
     assert.match(landingSource, /Dictation is available across plans subject to fair use/)

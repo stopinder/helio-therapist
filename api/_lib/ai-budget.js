@@ -1,15 +1,15 @@
 import { getSupabaseClient } from './supabase.js';
 
-// Product allowance: five short, low-cost text actions per UTC calendar month.
+// Product allowance: 20 advanced AI actions per UTC calendar month.
 // Always let the database decide whether an account is Free, paid or grandfathered.
-export const FREE_AI_MONTHLY_ACTIONS = 5;
+export const FREE_AI_MONTHLY_ACTIONS = 20;
 export const FREE_AI_MAX_INPUT_CHARS = 12_000;
 export const FREE_AI_MAX_OUTPUT_TOKENS = 1_000;
 export const FREE_AI_TEXT_MODEL = 'gpt-4o-mini';
 
 const BUDGET_ERRORS = {
   PASS_AI_LIMIT: [429, 'Your 60 trial AI actions are used. You still have access to your records.'],
-  FREE_AI_MONTHLY_LIMIT: [429, 'Your five Free AI actions for this month are used. Upgrade to Professional for more AI processing.'],
+  FREE_AI_MONTHLY_LIMIT: [429, 'You’ve used your 20 advanced AI actions this month. Standard session summaries are still available.'],
   FREE_AI_GLOBAL_LIMIT: [503, 'Free AI is temporarily at capacity. Your workspace remains available; Professional AI is unaffected.'],
   FREE_AI_INPUT_TOO_LARGE: [413, 'This request is too long for the Free AI allowance. Shorten the text or upgrade to Professional.'],
   AI_FEATURE_NOT_ALLOWED: [403, 'This AI feature is not included in your current allowance.'],
@@ -27,7 +27,7 @@ export function budgetError(code, status, message) {
 
 /**
  * Atomically reserves the Free credit in Postgres before any provider request.
- * Returns null for paid/legacy accounts; number 1..5 for a Free reservation.
+ * Returns null for paid/legacy accounts; 0 for a standard summary or 1..20 for a Free reservation.
  * A failed provider call STILL consumes the credit, preventing billing loopholes.
  */
 export async function reserveAiBudget({
@@ -54,6 +54,7 @@ export async function reserveAiBudget({
   }
   const used = response?.data;
   if (used === null) return null;
+  if (feature === 'client.standard_summary' && used === 0) return 0;
   if (Number.isInteger(used) && used >= 1 && used <= FREE_AI_MONTHLY_ACTIONS) return used;
   throw budgetError('AI_BUDGET_UNAVAILABLE', 503, 'AI allowance could not be checked.');
 }

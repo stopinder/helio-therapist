@@ -351,13 +351,15 @@
             <article class="free-plan">
               <h3>Free forever</h3>
               <strong>£0</strong>
-              <p>Keep up to five active clients with no payment card required. Includes five short text AI actions and up to 60 minutes of dictation each month.</p>
+              <p>Keep up to five active clients with no payment card required. Unlimited standard session summaries, subject to fair use.</p>
+              <p>Each month includes 20 advanced AI actions and up to 60 minutes of dictation.</p>
+              <p>Explore the sample practice free. Across-session reviews and AI refinements count towards the 20 actions.</p>
               <router-link to="/get-started" class="button button-light">Start Free — no card required →</router-link>
             </article>
             <article>
               <h3>Professional trial</h3>
               <strong>14 days free</strong>
-              <p>Unlimited active clients, 60 text AI actions across the trial and Professional dictation limits.</p>
+              <p>Unlimited active clients, unlimited standard summaries, 60 advanced AI actions across the trial and Professional dictation limits.</p>
               <p>No card or automatic charge. Your records stay available when you return to Free.</p>
               <router-link to="/get-started?redirect=%2Fsettings%23subscription" class="button button-ghost">Try Professional for 14 days →</router-link>
             </article>

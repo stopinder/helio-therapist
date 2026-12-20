@@ -225,6 +225,7 @@ export default async function handler(req, res) {
       editorialRefinement:refinementRequest.trim() ? {approvedInstruction:refinementRequest.trim(),previousDraftForComparisonOnly:previousDraft.slice(0,10000),boundary:'Neither the previous draft nor an exercise instruction is evidence of events, completed interventions or agreed homework.'} : null});
 
     const request = {
+      standardSummary: window === 'current' && !refinementRequest.trim(),
       feature: AI_FEATURES.CLIENT_SESSION_SUMMARY,
       userId: user.id,
       promptVersion: window === 'current' ? PROMPT_VERSION : ACROSS_SESSION_REVIEW_VERSION,

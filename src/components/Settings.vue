@@ -58,10 +58,10 @@
       <p v-if="!isLoadingSubscription && !billingError && !pass && !subscription && !legacyAccess" class="mb-3">The 14-day Professional trial is unavailable in this workspace. Your Free plan is unchanged.</p>
       <div v-if="pass?.available" class="mb-4 rounded-panel bg-brand-sage-soft p-5">
         <h3 class="font-semibold">Try Professional for 14 days</h3>
-        <p class="my-3 text-body-sm">Explore unlimited active clients, 60 text AI actions and Professional dictation limits. No card or automatic charge. Your records stay available when Free limits resume.</p>
+        <p class="my-3 text-body-sm">Explore unlimited active clients, unlimited standard summaries subject to fair use, 60 advanced AI actions and Professional dictation limits. No card or automatic charge. Your records stay available when Free limits resume.</p>
         <button type="button" class="button-primary" :disabled="isBillingBusy" @click="startPass">Start my 14-day trial</button>
       </div>
-      <p v-else-if="pass?.active" role="status" class="mb-4 p-4 bg-brand-sage-soft rounded-panel">Professional trial ends {{ new Date(pass.endsAt).toLocaleString('en-GB') }}. {{ pass.remaining }} trial AI actions remaining. Free limits resume automatically unless you subscribe.</p>
+      <p v-else-if="pass?.active" role="status" class="mb-4 p-4 bg-brand-sage-soft rounded-panel">Professional trial ends {{ new Date(pass.endsAt).toLocaleString('en-GB') }}. {{ pass.remaining }} advanced trial AI actions remaining. Free limits resume automatically unless you subscribe.</p>
       <p v-else-if="pass?.endsAt" class="mb-3">Your trial has ended. Your records remain available.</p>
       <div class="bg-surface-elevated border border-border-muted rounded-panel p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -70,7 +70,7 @@
             <div class="mt-1 text-body-sm text-ink-subtle">{{ subscriptionSummary }}</div>
             <div v-if="subscriptionDetail" class="mt-1 text-caption text-ink-subtle">{{ subscriptionDetail }}</div>
             <p v-if="subscription && ['active','trialing'].includes(subscription.status)" class="mt-2 text-caption text-ink-subtle">Professional includes up to 1,000 minutes of AI dictation per calendar month (UTC), subject to fair use.</p>
-            <p v-if="!pass?.active && !legacyAccess && (!subscription || ['canceled','incomplete','incomplete_expired'].includes(subscription.status))" class="mt-2 text-caption text-ink-subtle">Free includes five short text AI actions and up to 60 minutes of AI dictation per calendar month (UTC). Dictation does not use your clinical AI allowance.</p>
+            <p v-if="!pass?.active && !legacyAccess && (!subscription || ['canceled','incomplete','incomplete_expired'].includes(subscription.status))" class="mt-2 text-caption text-ink-subtle">Free includes unlimited standard single-session summaries subject to fair use, plus 20 advanced AI actions and up to 60 minutes of dictation per calendar month (UTC). Across-session reviews and AI refinements use advanced actions. Sample practice is included.</p>
           </div>
           <div class="flex flex-wrap gap-2 sm:justify-end">
             <button v-if="subscription?.status === 'trialing' && !subscription.cancel_at_period_end" type="button" :disabled="isBillingBusy" @click="cancelTrial" class="min-h-touch px-4 py-2 rounded-control border border-border-muted text-body-sm font-medium text-state-danger disabled:opacity-50">{{ isBillingBusy ? 'Cancelling trial...' : 'Cancel trial' }}</button>
