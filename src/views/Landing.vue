@@ -7,18 +7,18 @@
           <img src="/brand/helios-logo.png" alt="Helios" class="brand-logo" />
         </router-link>
 
-        <a class="tour-link" href="#tour" @click.prevent="playTour">See how Helio works</a>
+        <a class="tour-link" href="#tour" @click.prevent="playTour">See how Helios works</a>
         <button ref="menuButton" class="menu-button" :aria-expanded="menuOpen" aria-controls="landing-menu" @click="menuOpen = !menuOpen">Menu</button>
         <div id="landing-menu" :class="{ expanded: menuOpen }" @click="menuOpen = false">
         <nav class="header-nav" aria-label="Landing page sections">
           <router-link to="/security">Security &amp; confidentiality</router-link>
-          <router-link to="/help/stripe">Stripe connection guide</router-link>
+
         </nav>
 
         <nav class="account-nav" aria-label="Primary navigation">
           <a href="#pricing-cta" class="pricing-nav-link">Pricing</a>
           <router-link to="/sign-in" class="sign-in-link">Sign in</router-link>
-          <router-link to="/get-started" class="header-cta">Create your workspace →</router-link>
+          <router-link to="/get-started" class="header-cta">Start free →</router-link>
         </nav>
         </div>
       </div>
@@ -31,13 +31,13 @@
       <div class="landing-container hero-layout">
         <div class="hero-copy">
           <p class="eyebrow eyebrow-light">Helios · Clinical workspace for therapists</p>
-          <h1>Keep the thread of the work together.</h1>
-          <p class="hero-lede">Clients, sessions, clinical thinking, documents, reflection and research — connected without turning your practice into administration.</p>
+          <h1>Pick up where you left off.</h1>
+          <p class="hero-lede">Before your next session, see what your client wanted to work on, what’s changed and what you agreed to come back to.</p>
           <div class="hero-actions">
-            <router-link to="/get-started" class="button button-light">Create your workspace →</router-link>
+            <router-link to="/get-started" class="button button-light">Start free →</router-link>
             <a href="#tour" @click.prevent="playTour" class="button button-ghost">▶ &nbsp; Watch the 2-minute tour</a>
           </div>
-          <a class="trial-link" href="#pricing-cta">Try Professional for 14 days · No card required →</a>
+          <a class="trial-link" href="#pricing-cta">Free for up to five active clients · No card required · Compare plans →</a>
         </div>
       </div>
     </section>
@@ -52,10 +52,10 @@
     <section id="tour" aria-labelledby="tour-heading" class="landing-container tour-layout">
       <div>
         <p class="eyebrow">Two-minute tour</p>
-        <h2 id="tour-heading">See how Helio works</h2>
-        <p>Follow a fictional case from session notes to the next appointment. See how to review a draft, notice changes and prepare for supervision.</p>
+        <h2 id="tour-heading">See how Helios works</h2>
+        <p>Follow a fictional client from one appointment to the next. See how to edit a session note, spot a change and take a question to supervision.</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
-        <div><a href="#worked-example">Explore a fictional session →</a></div>
+        <div><a href="#worked-example">See a sample session note →</a></div>
       </div>
       <video ref="tourVideo" aria-label="Helios two-minute walkthrough with on-screen instructions" controls playsinline preload="none" :poster="clientWorkspace" src="/helios-tour.mp4"></video>
     </section>
@@ -72,7 +72,7 @@
           <p class="eyebrow">The clinical workspace</p>
           <h2>Start with the client. Keep the whole thread in view.</h2>
         </div>
-        <p>Helios brings the useful parts of the work back together around the client — what matters now, what happened recently and what needs carrying forward.</p>
+        <p>After a session, review and edit your draft notes. Before the next appointment, open Therapy Focus to revisit your client’s aims and see how the work has developed across sessions.</p>
       </div>
 
       <div class="landing-container workspace-proof">
@@ -101,7 +101,7 @@
         <div class="ask-copy">
           <p class="eyebrow eyebrow-light">Ask Helios</p>
           <h2>One assistant. Three deliberate ways to think.</h2>
-          <p class="ask-lede">Built into the workspace rather than bolted on beside it. Choose the kind of thinking you need, then keep control of the context.</p>
+          <p>Ask a question about recent sessions, look up research or explore your own response to the work. You choose which material Helios can use.</p>
 
           <div class="ask-mode-list">
             <article v-for="mode in askModes" :key="mode.number">
@@ -128,7 +128,7 @@
           </div>
           <div class="ask-query">
             <span class="mini-label">You</span>
-            <p>What pattern seems to be emerging across the recent work?</p>
+            <p>What changed the last time we spoke about uncertainty?</p>
           </div>
           <div class="ask-answer">
             <span class="mini-label">Helios</span>
@@ -235,10 +235,10 @@
             </article>
           </div>
 
-          <p class="capture-boundary">The workflow keeps speed and judgement separate: Helios can help organise and draft, but you remain responsible for the clinical interpretation and what is ultimately recorded.</p>
+          <p class="capture-boundary">You decide what the session meant and what belongs in the record.</p>
         </div>
 
-        <div class="session-workspace" aria-label="Transcript Inbox and Session Capture illustration">
+        <div id="worked-example" class="session-workspace" aria-label="Transcript Inbox and Session Capture illustration">
           <div class="session-workspace-top">
             <div>
               <span class="mini-label">Transcript Inbox</span>
@@ -348,18 +348,18 @@
         <div id="pricing-cta" class="pricing-cta">
           <h2>Pricing</h2>
           <div class="plans">
-            <article>
+            <article class="free-plan">
               <h3>Free forever</h3>
               <strong>£0</strong>
               <p>Keep up to five active clients with no payment card required. Includes five short text AI actions and up to 60 minutes of dictation each month.</p>
               <router-link to="/get-started" class="button button-light">Start Free — no card required →</router-link>
             </article>
-            <article class="trial-plan">
+            <article>
               <h3>Professional trial</h3>
               <strong>14 days free</strong>
               <p>Unlimited active clients, 60 text AI actions across the trial and Professional dictation limits.</p>
               <p>No card or automatic charge. Your records stay available when you return to Free.</p>
-              <router-link to="/get-started?redirect=%2Fsettings%23subscription" class="button">Try Professional for 14 days →</router-link>
+              <router-link to="/get-started?redirect=%2Fsettings%23subscription" class="button button-ghost">Try Professional for 14 days →</router-link>
             </article>
             <article>
               <h3>Professional</h3>
@@ -694,7 +694,8 @@ const trustPrinciples = [
 }
 
 .hero-copy h1 {
-  max-width: 760px;
+  text-wrap: balance;
+  max-width: 13ch;
   margin: 20px 0 0;
   font-size: clamp(54px, 5.7vw, 82px);
   line-height: 1.01;
@@ -1670,6 +1671,7 @@ const trustPrinciples = [
 }
 
 .feature-links {display:flex;justify-content:center;flex-wrap:wrap;gap:12px 30px;padding-bottom:24px;font-size:14px;font-weight:600}
+#worked-example {scroll-margin-top: 100px}
 .trial-link {
   display: inline-block;
   margin-top: 18px;
@@ -1746,8 +1748,8 @@ const trustPrinciples = [
 .plans h3 {font-weight: 600; font-size: 17px}
 .plans strong {font: 500 clamp(30px, 3vw, 44px)/1.15 var(--font-editorial)}
 .plans .button {margin-top:auto; font-size:14px; text-align:center; line-height:1.35}
-.trial-plan {background:var(--landing-cream);color:var(--landing-ink)}
-.trial-plan .button {color:white;background:#155b58}
+.free-plan {background:var(--landing-cream);color:var(--landing-ink)}
+.free-plan .button {color:white;background:#155b58}
 .start-note {margin-top:22px;max-width:90ch;color:#dde8e3}
 .landing-footer {
   background: #ddd7cc;
