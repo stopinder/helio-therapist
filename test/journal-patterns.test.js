@@ -94,3 +94,16 @@ test('rejects fabricated evidence and repeated citations from one entry', async 
     )
   }
 })
+test('a copied passage or leading question cannot replace reflection', async () => {
+  for (const change of [
+    { reading: 'I offered a list.' },
+    { question: 'What am I avoiding here?' },
+  ])
+    await assert.rejects(
+      reviewJournal({
+        ...fixture(),
+        generate: generate([{ ...pattern, ...change }]),
+      }),
+      { status: 502 },
+    )
+})
