@@ -61,6 +61,8 @@ export async function analyseWriting(texts, generate, userId) {
     },
     evidence: {
       type: 'array',
+      minItems: 2,
+      maxItems: 4,
       items: {
         type: 'object',
         additionalProperties: false,
@@ -88,6 +90,7 @@ export async function analyseWriting(texts, generate, userId) {
         properties: {
           patterns: {
             type: 'array',
+            maxItems: 1,
             items: {
               type: 'object',
               additionalProperties: false,
@@ -240,7 +243,7 @@ export async function dialogue(body, generate, userId) {
         ? 'Acknowledge this request for quiet in just one or two ordinary words. No commentary.'
         : correction
           ? 'The writer has corrected you. Respond with a brief fragment from the new account, echoing only words they actually used. Do not connect separate details, explain, label, acknowledge mechanically or ask a question.'
-          : 'Respond in under 25 words. Where two people use a similar phrase, place their exact words side by side, identifying whose words are whose. End there. No inferred meaning. Otherwise give a spare observation or one genuinely new question. No stock openings, abstractions or paraphrasing previous replies.',
+          : 'One sentence only. Write simply. When a word recurs, hold the two uses together without interpreting them. Where two people use a similar phrase, place their exact words side by side, identifying whose words are whose. End there. No inferred meaning. Otherwise give a spare observation or one genuinely new question. No stock openings, abstractions or paraphrasing previous replies.',
     },
     { role: 'user', content: JSON.stringify({ latest: writing }) },
   ]
@@ -249,21 +252,39 @@ export async function dialogue(body, generate, userId) {
     userId,
     promptVersion: version,
     maxTokens: 160,
-    temperature: 0.35,
+    temperature: 0.15,
     maxRetries: 0,
     timeout: 45000,
   })
   const choice = completion?.choices?.[0]
-  const reply = choice?.message?.content?.trim()
+  let reply = choice?.message?.content?.trim()
   if (!reply || choice.finish_reason === 'length' || reply.length > 600)
     fail(502)
+  if (quiet)
+    return {
+      reply: reply.length <= 25 && !reply.includes('?') ? reply : 'Of course.',
+    }
+  if (correction) {
+    const echoed = reply.replace(/^[“"]|[”"]$/g, '').trim()
+    return {
+      reply:
+        echoed.length > 3 &&
+        writing.toLowerCase().includes(echoed.toLowerCase()) &&
+        !echoed.includes('?')
+          ? '“' + echoed + '”'
+          : 'I’ll leave that interpretation aside.',
+    }
+  }
   if (
-    correction &&
-    !quiet &&
-    /\b(?:caused|triggered|created|brought|suggests?|reaction|tension|because|breathe|led to|bring)\b|\?/i.test(
+    /\b(?:your need|need for|desire for|you must|you clearly|you feel|you fear|you are trying)\b/i.test(
       reply,
-    )
+    ) &&
+    !writing.toLowerCase().includes(reply.toLowerCase())
   )
-    return { reply: 'I’ll leave that interpretation aside.' }
+    return { reply: 'Which words would you like to stay with?' }
+  if (
+    previous.some((t) => t.reply.trim().toLowerCase() === reply.toLowerCase())
+  )
+    return { reply: 'We can leave that open.' }
   return { reply }
 }

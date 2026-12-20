@@ -70,7 +70,9 @@ function formatFor(numbered, closing) {
         reflection: {
           type: 'string',
           description: closing
-            ? 'The app displays the closing lines verbatim. Add only one or two sentences. Use a specific earlier cue to illuminate what remains open in the final reply. Do not retell the ending, guess emotions or prescribe a response.'
+            ? numbered.length > 1
+              ? 'One earlier session MUST be named by number. Choose client feedback to YOU about your way of working. Set it alongside your latest wording. Where is the fit uncertain? Two sentences. No retelling the closing lines.'
+              : 'The closing lines will be shown. Write one sentence about your choice of words and what in their reply complicates your framing. Address the therapist as you. Avoid speculating about future behaviour.'
             : numbered.length === 1
               ? 'Trace what you introduced and the specific reply. Keep any qualifying word verbatim. Finish with what that word leaves open between you, without guessing feelings.'
               : 'Contrast one earlier moment of direct feedback with the final exchange, citing session numbers. Preserve the final qualification verbatim. Notice a link between the two without claiming a trend. Do not list sessions.',
@@ -369,7 +371,9 @@ export async function generatePracticeReflection(sources, generate, userId) {
       ?.trim()
       .match(/(?:^|\n)Therapist: ([^\n]{3,140})\nClient: ([^\n]{3,140})$/)
   const closing =
-    pair && !/[<>@]|\[client\]|\d{6}/i.test(pair[0])
+    pair &&
+    (last.passages.length === 1 || /[.!?]$/.test(pair[2])) &&
+    !/[<>@]|\[client\]|\d{6}/i.test(pair[0])
       ? { therapist: pair[1], client: pair[2] }
       : null
   const responseFormat = formatFor(numbered, closing)
