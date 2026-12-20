@@ -93,6 +93,13 @@
       </div>
     </section>
 
+    <section class="mb-8 rounded-panel border border-border-muted p-4">
+      <label class="flex items-start gap-3 text-body text-ink">
+        <input type="checkbox" class="mt-1" :checked="!!consentAt" :disabled="savingConsent || !consentLoaded" @change="changeConsent">
+        Send me occasional Helios product updates and practical tips.
+      </label>
+      <p class="mt-2 text-caption text-ink-muted" role="status">{{ consentStatus || 'You can change this preference here at any time.' }}</p>
+    </section>
     <section class="mb-12"><h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Account</h2><div class="bg-surface-elevated border border-border-muted rounded-panel p-4 flex items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Secure Supabase session</div></div><button @click="signOut" class="px-4 py-2 text-body-sm font-medium text-state-danger">Sign out</button></div></section>
   </div>
 </template>
@@ -144,6 +151,31 @@ function notifyProfileChanged(){window.dispatchEvent(new CustomEvent('helios-pro
 function formatSyncTime(value){if(!value)return'Not synced yet';const date=new Date(value),elapsed=Date.now()-date.getTime();if(elapsed>=0&&elapsed<60000)return'Synced just now';if(elapsed>=0&&elapsed<3600000)return`Last synced ${Math.floor(elapsed/60000)}m ago`;return`Last synced ${date.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`}
 async function currentUser(){const {data:{user},error}=await supabase.auth.getUser();if(error)throw error;if(!user)throw new Error('Please sign in again.');return user}
 async function refreshLogoPreview(){logoPreviewUrl.value='';if(!profile.value.practice_logo_path)return;const {data,error}=await supabase.storage.from('practice-branding').createSignedUrl(profile.value.practice_logo_path,3600);if(!error)logoPreviewUrl.value=data?.signedUrl||''}
+const consentLoaded = ref(false)
+async function emailPreference(subscribed) {
+  const res = await authenticatedFetch('/api/signup/welcome', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'preference', subscribed })
+  })
+  const payload = await res.json()
+  if (!res.ok || typeof payload.subscribed !== 'boolean') throw new Error('Preference unavailable')
+  consentAt.value = payload.subscribed
+  consentLoaded.value = true
+  consentStatus.value = payload.syncPending ? 'Saved in Helios. Mailing list sync could not be confirmed.' : ''
+}
+const consentAt = ref(null), savingConsent = ref(false), consentStatus = ref('')
+async function changeConsent(event) {
+  const box = event.target
+  const next = box.checked ? new Date().toISOString() : null
+  savingConsent.value = true
+  try {
+    await emailPreference(!!next)
+    if (!consentStatus.value) consentStatus.value = 'Email preference saved.'
+  } catch {
+    box.checked = !!consentAt.value
+    consentStatus.value = 'Could not save your preference. Try again.'
+  } finally { savingConsent.value = false }
+}
 async function loadProfile(){isLoadingProfile.value=true;profileError.value='';try{const user=await currentUser();const {data,error}=await supabase.from('profiles').select(PROFILE_FIELDS).eq('id',user.id).maybeSingle();if(error)throw error;profile.value={...emptyProfile(),...(data||{})};await refreshLogoPreview()}catch(error){profileError.value=error.message||'Unable to load your therapist profile.'}finally{isLoadingProfile.value=false}}
 async function saveProfile(){isSavingProfile.value=true;profileError.value='';profileSuccess.value='';try{const user=await currentUser();const {error}=await supabase.from('profiles').update(profile.value).eq('id',user.id);if(error)throw error;profileSuccess.value='Details saved.';notifyProfileChanged()}catch(error){profileError.value=error.message||'Unable to save your therapist profile.'}finally{isSavingProfile.value=false}}
 async function uploadLogo(event){const file=event.target.files?.[0];event.target.value='';if(!file)return;logoError.value='';if(!['image/png','image/jpeg','image/webp'].includes(file.type)){logoError.value='Choose a PNG, JPEG or WebP image.';return}if(file.size>2*1024*1024){logoError.value='Logo must be 2 MB or smaller.';return}isUpdatingLogo.value=true;try{const user=await currentUser();const path=`${user.id}/logo`;const {error:uploadError}=await supabase.storage.from('practice-branding').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(uploadError)throw uploadError;const {error:updateError}=await supabase.from('profiles').update({practice_logo_path:path}).eq('id',user.id);if(updateError)throw updateError;profile.value.practice_logo_path=path;await refreshLogoPreview();notifyProfileChanged()}catch(error){logoError.value=error.message||'Unable to upload the practice logo.'}finally{isUpdatingLogo.value=false}}
@@ -177,6 +209,7 @@ async function cancelTrial(){
 }
 const signOut=async()=>{await supabase.auth.signOut()}
 onMounted(async () => {
+  void emailPreference().catch(() => { consentStatus.value = 'Email preferences unavailable.' })
   await Promise.all([loadProfile(), fetchGoogleStatus(), fetchZoomStatus(), fetchSubscription()])
   if (window.location.hash === '#subscription') {
     subscriptionPanel.value?.scrollIntoView?.({ block: 'start' })

@@ -33,12 +33,18 @@
           </div>
 
           <section v-if="isSampleClient" class="rounded-panel border border-action-link/20 bg-state-selected px-inline-lg py-stack-lg" data-testid="sample-client-guide">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <strong>Exploring sample practice · Fictional data</strong>
+              <router-link class="text-action-link underline" to="/clients?start=new">Start my own practice →</router-link>
+              <button type="button" class="text-action-link" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">{{ guideOpen ? 'Dismiss guide' : 'Show guide' }}</button>
+            </div>
+            <template v-if="guideOpen">
             <div class="flex flex-col gap-stack-md lg:flex-row lg:items-start lg:justify-between">
               <div class="max-w-3xl">
                 <p class="type-overline text-action-link">Worked sample · fictional data</p>
                 <h2 class="mt-1 text-h2 font-semibold text-ink">{{ sampleGuide.title }}</h2>
                 <p class="mt-2 text-body-sm text-ink-secondary">{{ sampleGuide.description }}</p>
-                <p v-if="sampleSummaryExcerpt" class="mt-stack-md text-body-sm leading-relaxed text-ink-secondary">
+                <p v-if="!isDaniel && sampleSummaryExcerpt" class="mt-stack-md text-body-sm leading-relaxed text-ink-secondary">
                   <strong class="text-ink">Current summary:</strong> {{ sampleSummaryExcerpt }}
                 </p>
               </div>
@@ -50,6 +56,15 @@
               <button type="button" class="button-secondary justify-center" @click="openSampleTranscript">Transcript</button>
               <button type="button" class="button-secondary justify-center" @click="openSampleSummary">Summary</button>
             </div>
+            <div v-if="isDaniel" class="mt-4">
+              <h3 class="font-semibold">Ask Helios · Sample answers</h3>
+              <p class="text-caption">These examples use no AI credits.</p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button v-for="item in prompts" :key="item.question" type="button" class="button-secondary text-left whitespace-normal" :aria-pressed="selected === item.question" @click="selected = item.question">{{ item.question }}</button>
+              </div>
+              <p role="status" class="mt-3 max-w-3xl leading-relaxed">{{ prompts.find(p => p.question === selected)?.answer }}</p>
+            </div>
+            </template>
           </section>
 
           <nav aria-label="Client workspace sections" class="flex flex-wrap gap-x-inline-md gap-y-stack-xs border-b border-border-muted">
@@ -260,6 +275,15 @@ const meaningfulTimelineEvents=computed(()=>timelineEvents.value.filter(event=>{
   if(!summary)return false
   return !['session completed','session recorded','session created'].includes(summary)
 }))
+import { onboarding } from '../lib/onboarding.js'
+const verifiedSamples = ref([])
+const guideOpen = ref(true), selected = ref('')
+const isDaniel = computed(() => client.value?.reference === 'SAMPLE-003' && verifiedSamples.value.includes(client.value.id))
+const prompts = [
+  { question: 'What changed for Daniel?', answer: 'Daniel began to notice that expecting rejection was a prediction. Previously, he often left social situations before he could find out how others would respond.' },
+  { question: 'What could we revisit next time?', answer: 'Ask whether he noticed the urge to leave during a recent conversation. What did he expect would happen, and what actually happened?' },
+  { question: 'What could I take to supervision?', answer: 'When Daniel anticipates rejection, do I feel pulled to reassure him? How might that affect our exploration of what rejection means to him?' }
+]
 const isSampleClient=computed(()=>/^SAMPLE-\d{3}$/.test(String(client.value?.reference||'')))
 const sampleSummaryDocument=computed(()=>documents.value.find(document=>document.documentType==='session_summary'||document.document_type==='session_summary')||null)
 const sampleSummaryExcerpt=computed(()=>String(sampleSummaryDocument.value?.content?.body||'').trim().slice(0,420))
@@ -268,7 +292,7 @@ const sampleGuide=computed(()=>{
   const reference=String(client.value?.reference||'')
   if(reference==='SAMPLE-001')return{title:'Alex: follow the work across several sessions',description:'This example is designed to show longitudinal Clinical Intelligence: repeated patterns, change over time, transcript-backed Session Captures and a multi-session summary.'}
   if(reference==='SAMPLE-002')return{title:'Priya: see a concise adjustment and bereavement example',description:'This example shows how Therapy Focus and session material can stay tentative, supportive and grounded without turning a normal grief response into a diagnosis.'}
-  if(reference==='SAMPLE-003')return{title:'Daniel: inspect one complete piece of clinical work',description:'Daniel is the end-to-end worked example: aims and objectives, an active Therapy Focus, a linked transcript, reviewed Session Capture and a therapist-facing summary.'}
+  if(reference==='SAMPLE-003')return{title:'Explore Daniel’s session',description:'Start with Therapy Focus, then compare the transcript with the reviewed summary.'}
   return{title:'Maya: see how completed work remains available',description:'This archived example shows how historical clinical material remains readable without presenting an active workload.'}
 })
 const nextAppointment=computed(()=>nextClientAppointment(appointments.value))
@@ -284,6 +308,10 @@ async function loadClient(){
   error.value=''
   try{
     client.value=await getClient({clientId:route.params.clientId})
+    if (isSampleClient.value) {
+      const state = await onboarding('explore')
+      verifiedSamples.value = state?.samples || []
+    }
     selectedLensId.value=getLens(client.value.preferred_summary_lens || DEFAULT_LENS_ID).id
     const results=await Promise.allSettled([loadTimeline(),refreshDocuments(),loadSessions(),loadAppointments(),loadTherapist()])
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})

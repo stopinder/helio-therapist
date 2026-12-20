@@ -16,10 +16,11 @@ test('signup and password reset links stay on the current site rather than redir
   assert.doesNotMatch(authGate, /emailRedirectTo: 'https:\/\/helio\.works/)
 })
 
-test('signup marketing consent is explicit and optional', () => {
-  assert.match(authGate, /marketingEmailConsent = ref\(false\)/)
-  assert.match(authGate, /Send me occasional Helios product updates/)
-  assert.match(authGate, /marketing_email_consent: marketingEmailConsent\.value/)
+test('registration does not opt in and the preference lives in Settings', async () => {
+  assert.doesNotMatch(authGate, /Send me occasional Helios product updates/)
+  assert.match(authGate, /marketing_email_consent: false/)
+  const settings = await readFile(new URL('../src/components/Settings.vue', import.meta.url), 'utf8')
+  assert.match(settings, /Send me occasional Helios product updates/)
 })
 
 test('signup guidance survives the redirect to sign in', () => {

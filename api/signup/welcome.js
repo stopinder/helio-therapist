@@ -118,17 +118,35 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const { user } = await requireAuthenticatedUser(req);
+    const { user, supabase } = await requireAuthenticatedUser(req);
     const email = String(user.email || '').trim().toLowerCase();
     if (!email) return res.status(202).json({ accepted: true });
 
+    if (req.body?.action === 'preference') {
+      const value = req.body.subscribed;
+      if (value !== undefined && typeof value !== 'boolean') return res.status(400).json({ error: 'Invalid preference' });
+      const profiles = supabase.from('profiles');
+      const query = value === undefined ? profiles : profiles.update({ marketing_email_consent_at: value ? new Date().toISOString() : null });
+      const { data, error } = await query.select('marketing_email_consent_at').eq('id', user.id).single();
+      if (error) return res.status(500).json({ error: 'Preference unavailable' });
+      let syncPending = false;
+      if (value !== undefined) {
+        const fullName = String(user.user_metadata?.full_name || '').trim();
+        try { await syncContact({ email, fullName, subscribed: value }); } catch { syncPending = true; }
+        if (value) await syncLoopsMarketing({ email, fullName, userId: user.id, signupDate: user.created_at });
+        else await loopsRequest('/contacts/update', { method: 'PUT', body: JSON.stringify({email, subscribed:false}) });
+      }
+      return res.status(200).json({ subscribed: !!data.marketing_email_consent_at, syncPending });
+    }
     const createdAt = Date.parse(user.created_at || '');
     if (!Number.isFinite(createdAt) || Date.now() - createdAt > WELCOME_WINDOW_MS) {
       return res.status(202).json({ accepted: true });
     }
 
     const fullName = String(user.user_metadata?.full_name || '').trim();
-    const subscribed = user.user_metadata?.marketing_email_consent === true;
+    const { data: profile, error: profileError } = await supabase.from('profiles').select('marketing_email_consent_at').eq('id',user.id).single();
+    if (profileError) throw profileError;
+    const subscribed = !!profile.marketing_email_consent_at;
 
     if (subscribed) {
       await syncLoopsMarketing({

@@ -180,7 +180,7 @@ test('Daniel is a complete worked sample rather than an assignment prerequisite'
   assert.match(sampleApi, /DANIEL_CARE_ITEMS/)
   assert.match(sampleApi, /Sample session summary — Daniel/)
   assert.match(sampleApi, /Sample Therapy Focus — Daniel/)
-  assert.match(clientWorkspace, /Daniel: inspect one complete piece of clinical work/)
+  assert.match(clientWorkspace, /Explore Daniel’s session/)
   assert.match(clientWorkspace, />Aims & objectives</)
   assert.match(clientWorkspace, />Therapy Focus</)
   assert.match(clientWorkspace, />Session Capture</)

@@ -5,8 +5,9 @@
     <SurfaceCard v-if="!loading && !scheduleError && isNewWorkspace" class="border-accent/15 bg-accent/5">
       <p class="type-eyebrow text-ink-muted">Getting started</p>
       <h2 class="mt-2 type-body-medium text-ink">Explore a sample session or add your first client</h2>
-      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Choose Add sample practice in Clients, then open Daniel Reed to compare a fictional transcript with the reviewed session summary. You can start without connecting Zoom or Calendar.</p>
-      <div class="mt-4 flex flex-wrap gap-2"><AppButton to="/clients" variant="primary" aria-label="Go to clients to explore a sample practice">Explore sample practice</AppButton><AppButton to="/clients?start=new">Add first client</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
+      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">See how a fictional session becomes a reviewed note. No connections or real client details needed.</p>
+      <div class="mt-4 flex flex-wrap gap-2"><AppButton variant="primary" :disabled="preparing" @click="explore">{{ preparing ? 'Preparing…' : 'Explore sample practice' }}</AppButton><AppButton to="/clients?start=new">Add first client</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
+      <p v-if="sampleError" role="alert">Couldn’t open the example. <router-link to="/clients" class="underline">Open Clients</router-link></p>
     </SurfaceCard>
 
     <!-- Importing Zoom notes is a frequent entry point: keep it above the schedule, not below the fold. -->
@@ -127,7 +128,17 @@ import AppButton from '../components/ui/AppButton.vue'
 import SurfaceCard from '../components/ui/SurfaceCard.vue'
 import StatusIndicator from '../components/ui/StatusIndicator.vue'
 
+import { exploreDaniel } from '../lib/onboarding.js'
 const router = useRouter()
+const preparing = ref(false), sampleError = ref(false)
+async function explore() {
+  if (preparing.value) return
+  preparing.value = true
+  sampleError.value = false
+  try { await exploreDaniel(router) }
+  catch { sampleError.value = true }
+  finally { preparing.value = false }
+}
 let countRequest = 0
 const { error: scheduleError = ref(null), googleLoading = ref(false), googleError = ref(null), loading, todayEvents, loadData, sessions, clients } = useCalendar()
 const scheduleStatus = computed(() => {
