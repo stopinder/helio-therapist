@@ -65,7 +65,7 @@ export function workspaceReflectionBody(content) {
     .join('\n\n');
 }
 
-export async function createQuickReflection({ supabaseClient, body, clientId = null, sessionId = null }) {
+export async function createQuickReflection({ supabaseClient, body, clientId = null, sessionId = null, guidedPractice = null }) {
   const client = await getClient(supabaseClient);
   const text = String(body || '').trim();
   if (!text) throw new Error('Write or dictate a reflection before saving');
@@ -79,7 +79,7 @@ export async function createQuickReflection({ supabaseClient, body, clientId = n
       body: text,
       client_id: clientId || null,
       session_ref: sessionId || null,
-      workspace_content: { captureSource: 'quick_capture', quickCaptureState: 'captured' }
+      workspace_content: guidedPractice ? { captureSource: 'practice_reflection', guidedPractice } : { captureSource: 'quick_capture', quickCaptureState: 'captured' }
     })
     .select()
     .single();
@@ -273,4 +273,21 @@ export async function deletePrivateReflection({ supabaseClient, reflectionId }) 
     .single();
   if (error || !data) throw new Error('Could not delete reflection');
   return data;
+}
+
+export async function practiceHistory({clientId, supabaseClient} = {}) {
+  const db = await getClient(supabaseClient)
+  const { data: { user } } = await db.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  const rows = []
+  for (let start=0;;start+=100) {
+    let query = db.from('private_reflections')
+      .select('id,client_id,created_at,body,workspace_content,supervision_question,included_in_supervision,clients(display_name)')
+      .eq('user_id',user.id)
+    if (clientId) query = query.eq('client_id',clientId)
+    const {data,error} = await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+99)
+    if (error) throw error
+    rows.push(...data)
+    if (data.length < 100) return rows
+  }
 }

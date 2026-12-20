@@ -56,6 +56,7 @@ const routes = [
     meta: { title: 'Supervision & CPD — Helios' },
     children: [
       { path: '', name: 'SupervisionHome', component: SupervisionHome },
+      { path: 'my-practice', name: 'MyReflectivePractice', component: () => import('../views/supervision/MyReflectivePractice.vue'), meta: { title: 'My reflective practice — Helios' } },
       { path: 'reflections', name: 'SupervisionReflections', component: SupervisionReflections, meta: { title: 'Reflections — Helios' } },
       { path: 'practice-reflection', name: 'PracticeReflection', component: () => import('../views/supervision/PracticeReflection.vue'), meta: { title: 'Practice reflection — Helios' } },
       { path: 'workspace', name: 'SupervisionWorkspace', component: SupervisionWorkspace, meta: { title: 'Supervision workspace — Helios' } },
@@ -95,3 +96,4 @@ router.afterEach((to) => {
 })
 
 export default router
+

@@ -19,7 +19,7 @@ const release =
   )
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/reciprocal-practice-v5'
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/guided-reflective-practice'
 if (!release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
