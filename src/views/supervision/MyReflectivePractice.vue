@@ -8,7 +8,7 @@
           <a href="/supervision/workspace">Supervision ↗</a>
         </div>
       </div>
-      <p class="text-ink-secondary">Your private journal, recurring themes and changes over time.</p>
+      <p class="text-ink-secondary">Write privately, or invite Helios to reflect with you.</p>
     </header>
     <p v-if="loading" role="status">Opening your reflections…</p>
     <div v-else-if="failed" role="alert">
@@ -22,7 +22,7 @@
         <label class="font-semibold"
           >Show
           <select
-            v-model="client"
+            v-model="client" :disabled="active"
             class="ml-2 rounded-control border border-border bg-surface p-2"
             @change="clear"
           >
@@ -32,15 +32,22 @@
             </option>
           </select>
         </label>
-        <label
-          ><input v-model="unresolved" type="checkbox" @change="picked = []" />
-          Unresolved questions only</label
-        >
+        <small v-if="active">Save or clear your writing before changing client.</small>
+      </div>
+      <ReflectiveConversation v-show="view==='journal'" :key="client" :client="client" :rows="scope" @active="active=$event" @saved="addWriting" @locate="locate"/>
+      <div v-if="active && view!=='journal'"><button class="text-action-link" @click="show('journal')">Return to your unfinished reflection</button></div>
+      <div class="border-t border-border-muted pt-4">
       </div>
       <nav class="tabs" aria-label="Reflective practice">
         <button v-for="(title,key) in views" :key="key" type="button" :aria-pressed="view===key" @click="show(key)">{{title}}</button>
       </nav>
+      <details :open="!!(theme||search||unresolved)" class="space-y-3">
+      <summary class="cursor-pointer text-action-link">Search and filter entries</summary>
       <div class="flex flex-wrap items-center gap-3">
+        <label
+          ><input v-model="unresolved" type="checkbox" @change="picked = []" />
+          Unresolved questions only</label
+        >
         <input type="search" aria-label="Search reflections" placeholder="Search reflections…" class="min-w-0 flex-1 rounded-control border border-border bg-surface px-3 py-2" v-model="search" @input="picked=[]"/>
         <select v-if="allThemes.length" v-model="theme" @change="picked=[]" aria-label="Filter by theme" class="max-w-full rounded-control border border-border bg-surface p-2">
           <option value="">All themes</option>
@@ -48,8 +55,11 @@
         </select>
         <button v-if="theme||unresolved||search" class="text-action-link underline" @click="clear">Clear filters</button>
       </div>
+      </details>
+      <details ref="previous" :open="view!=='journal'||!!(search||theme||unresolved)" class="space-y-5">
+      <summary class="cursor-pointer font-serif text-xl" v-show="view==='journal'">{{view==='journal'?'Previous reflections':'Explore this view'}} · {{filtered.length}}</summary>
       <div v-if="view==='journal'" class="flex flex-wrap items-center gap-3">
-        <h2 class="font-serif text-xl font-semibold">Private journal · {{filtered.length}}</h2>
+
         <button v-if="recurring.length" class="text-action-link underline" @click="show('patterns')">{{recurring.length}} recurring themes →</button>
         <button class="text-action-link underline" @click="show('patterns')">Explore writing with AI</button>
       </div>
@@ -141,7 +151,7 @@
         {{
           scope.length
             ? 'No entries match these filters.'
-            : 'Open Reflect on my practice in a session or client workspace, then save privately to begin.'
+            : 'Save your first reflection in the Journal to begin.'
         }}
       </p>
       <p v-else class="text-ink-secondary">
@@ -207,10 +217,21 @@
           Could not update supervision. Try again.
         </p>
       </article>
+      </details>
     </template>
   </div>
 </template>
 <script setup>
+import ReflectiveConversation from '../../components/workspace/ReflectiveConversation.vue'
+const active=ref(false)
+function addWriting(row){
+  const linked=scope.value.find(r=>r.client_id===row.client_id)?.clients
+  rows.value.unshift({...row,clients:linked})
+  clear()
+}
+const previous=ref(null)
+async function locate(row){clear();await nextTick();previous.value.open=true;readEntry(row)}
+
 import JournalPatterns from "../../components/workspace/JournalPatterns.vue"
 import { computed, ref, onMounted, watch, nextTick, inject, defineAsyncComponent } from 'vue'
 defineOptions({inheritAttrs:false})

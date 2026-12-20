@@ -1,6 +1,6 @@
 // Fixed fictional cases only. No account data, database reads, or user budgets.
 import { writing } from './daniel-journal.js'
-import { analyseWriting } from '../../api/_lib/journal-patterns.js'
+import { dialogue, analyseWriting } from '../../api/_lib/journal-patterns.js'
 import OpenAI from 'openai'
 import { daniel } from './daniel-sessions.js'
 import {
@@ -54,6 +54,31 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
     console.info('DanielJournal', model, JSON.stringify(data))
   } catch (e) {
     console.info('DanielJournal', model, 'failed', Number(e.status) || 0)
+  }
+  // Fixed fictional dialogue only. Never read or log user submissions.
+  const history = []
+  for (const line of [
+    'When he said he was trying to give me the right answer, I wanted to get my next question right too.',
+    'No, that does not quite fit. It was the silence. I felt my shoulders lift and held my breath.',
+    'I want to stay here quietly without another question.',
+  ]) {
+    try {
+      const { reply } = await dialogue(
+        {
+          consent: true,
+          version: 'journal-dialogue-v1',
+          context: writing.join('\n'),
+          history,
+          writing: line,
+        },
+        generate,
+      )
+      console.info('DanielDialogue', model, history.length + 1, reply)
+      history.push({ you: line, reply })
+    } catch (e) {
+      console.info('DanielDialogue', model, 'failed', Number(e.status) || 0)
+      break
+    }
   }
   for (const selected of [daniel.slice(-1), daniel]) {
     const sources = selected.map(({ text }, index) => ({
