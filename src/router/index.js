@@ -20,11 +20,7 @@ const PublicBooking = () => import('../views/PublicBooking.vue')
 const ClientCompletion = () => import('../components/ClientCompletion.vue')
 const ScheduleAppointment = () => import('../components/ScheduleAppointment.vue')
 const ProfessionalDevelopmentLayout = () => import('../layouts/ProfessionalDevelopmentLayout.vue')
-const SupervisionHome = () => import('../views/supervision/SupervisionHome.vue')
-const SupervisionReflections = () => import('../views/supervision/SupervisionReflections.vue')
 const SupervisionWorkspace = () => import('../views/supervision/SupervisionWorkspace.vue')
-const SupervisionGrowth = () => import('../views/supervision/SupervisionGrowth.vue')
-const SupervisionInsights = () => import('../views/supervision/SupervisionInsights.vue')
 
 const routes = [
   { path: '/', name: 'Landing', component: Landing, meta: { public: true, title: 'Helios — Therapist workspace' } },
@@ -55,13 +51,13 @@ const routes = [
     component: ProfessionalDevelopmentLayout,
     meta: { title: 'Supervision & CPD — Helios' },
     children: [
-      { path: '', name: 'SupervisionHome', component: SupervisionHome },
+      { path: '', name: 'SupervisionHome', redirect: to => ({ name: 'MyReflectivePractice', query: { ...to.query, view: 'journal' } }) },
       { path: 'my-practice', name: 'MyReflectivePractice', component: () => import('../views/supervision/MyReflectivePractice.vue'), meta: { title: 'My reflective practice — Helios' } },
-      { path: 'reflections', name: 'SupervisionReflections', component: SupervisionReflections, meta: { title: 'Reflections — Helios' } },
+      { path: 'reflections', name: 'SupervisionReflections', redirect: to => ({ name: 'MyReflectivePractice', query: { ...to.query, view: 'journal' } }) },
       { path: 'practice-reflection', name: 'PracticeReflection', component: () => import('../views/supervision/PracticeReflection.vue'), meta: { title: 'Practice reflection — Helios' } },
       { path: 'workspace', name: 'SupervisionWorkspace', component: SupervisionWorkspace, meta: { title: 'Supervision workspace — Helios' } },
-      { path: 'growth', name: 'SupervisionGrowth', component: SupervisionGrowth, meta: { title: 'Growth — Helios' } },
-      { path: 'insights', name: 'SupervisionInsights', component: SupervisionInsights, meta: { title: 'Insights — Helios' } }
+      { path: 'growth', name: 'SupervisionGrowth', redirect: to => ({ name: 'MyReflectivePractice', query: { ...to.query, view: 'change' } }) },
+      { path: 'insights', name: 'SupervisionInsights', redirect: to => ({ name: 'MyReflectivePractice', query: { ...to.query, view: 'patterns' } }) }
     ]
   },
   { path: '/help/:articleId?', name: 'HelpCentre', component: () => import('../views/HelpCentre.vue'), meta: { title: 'Help — Helios' } },
@@ -96,4 +92,5 @@ router.afterEach((to) => {
 })
 
 export default router
+
 

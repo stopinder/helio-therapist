@@ -40,6 +40,7 @@
           <section v-if="isSampleClient" class="rounded-panel border border-action-link/20 bg-state-selected px-inline-lg py-stack-lg" data-testid="sample-client-guide">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <strong>Exploring sample practice · Fictional data</strong>
+              <router-link v-if="isDaniel" :to="{path:'/supervision/my-practice',query:{client:client.id}}" class="text-action-link underline">Open Daniel’s reflective journal →</router-link>
               <router-link class="text-action-link underline" to="/clients?start=new">Start my own practice →</router-link>
               <button type="button" class="text-action-link" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">{{ guideOpen ? 'Dismiss guide' : 'Show guide' }}</button>
             </div>

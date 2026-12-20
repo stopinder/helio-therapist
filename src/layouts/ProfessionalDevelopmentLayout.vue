@@ -6,9 +6,9 @@
     </div>
 
     <header v-if="isChildPage" class="h-16 flex items-center px-6 md:px-10 border-b border-border-muted bg-surface/80 backdrop-blur-md z-20 shrink-0 sticky top-0">
-      <router-link to="/supervision" class="flex items-center gap-2 text-ink-secondary hover:text-ink transition-colors group focus-visible:ring-2 focus-visible:ring-state-selected rounded-control px-2 py-1 -ml-2" aria-label="Back to Professional Development">
+      <router-link to="/supervision" class="flex items-center gap-2 text-ink-secondary hover:text-ink transition-colors group focus-visible:ring-2 focus-visible:ring-state-selected rounded-control px-2 py-1 -ml-2" aria-label="Back to My reflective practice">
         <span class="text-xl transition-transform group-hover:-translate-x-1">←</span>
-        <span class="text-body-sm font-medium">Professional Development</span>
+        <span class="text-body-sm font-medium">My reflective practice</span>
       </router-link>
     </header>
 
@@ -71,6 +71,7 @@ const route = useRoute();
 const router = useRouter();
 const reflections = ref([]);
 const loading = ref(true);
+const historyFailed = ref(false);
 const actionLoading = ref(null);
 const actionError = ref('');
 const selectedReflection = ref(null);
@@ -78,7 +79,7 @@ const editingReflection = ref(null);
 const developingReflection = ref(null);
 const initialAIMode = ref(false);
 
-const isChildPage = computed(() => route.path !== '/supervision');
+const isChildPage = computed(() => route.name !== 'MyReflectivePractice');
 const themeStats = computed(() => {
   const counts = { All: reflections.value.length };
   const themeList = ['All'];
@@ -96,7 +97,13 @@ const childProps = computed(() => ({ reflections: reflections.value, loading: lo
 async function loadData() {
   loading.value = true;
   try {
-    const data = await getAllPrivateReflections({ limit: 100 });
+    historyFailed.value = false;
+    const data = [];
+    for (;;) {
+      const page = await getAllPrivateReflections({ offset: data.length, limit: 100 });
+      data.push(...page);
+      if (page.length < 100) break;
+    }
     reflections.value = data;
     const requestedAIReflectionId = typeof route.query.aiReflection === 'string' ? route.query.aiReflection : '';
     if (requestedAIReflectionId) {
@@ -112,7 +119,7 @@ async function loadData() {
       else console.warn('[Quick Capture] Captured thought handoff could not be resolved.');
     }
   } catch (err) {
-    console.error('Failed to load reflections', err);
+    historyFailed.value = true;
   } finally {
     loading.value = false;
   }
@@ -228,6 +235,7 @@ onMounted(() => {
   loadData();
 });
 onUnmounted(() => window.removeEventListener('helios-reflections-changed', handleReflectionsChanged));
+provide('practiceJournal', {rows: reflections, loading, failed: historyFailed, load: loadData});
 provide('reflections', reflections);
 provide('loadData', loadData);
 </script>
@@ -239,4 +247,5 @@ provide('loadData', loadData);
 .fade-up-enter-from { opacity: 0; transform: translateY(20px); }
 .fade-up-leave-to { opacity: 0; transform: translateY(-10px); }
 </style>
+
 
