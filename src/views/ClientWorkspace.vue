@@ -128,6 +128,9 @@
             <ClientCarePanel v-if="therapyOpen" :key="String(route.params.clientId)" :client-id="String(route.params.clientId)" :initial-lens-id="client.preferred_summary_lens || DEFAULT_LENS_ID" @lens-change="selectedLensId=$event" @changed="careRefreshKey++" />
           </section>
 
+          <div v-show="activeWorkspaceSection === 'history'">
+            <PracticeReflection v-if="!client.archived && reflectionSessions.length >= 2" :key="client.id" :client-id="client.id" :sessions="reflectionSessions" />
+          </div>
           <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
             <div class="space-y-stack-lg">
               <section class="border-b border-border-muted px-inline-lg py-stack-lg" aria-labelledby="session-history-heading">
@@ -261,6 +264,7 @@
 </template>
 
 <script setup>
+import PracticeReflection from '../components/workspace/PracticeReflection.vue'
 import NewDocument from '../components/documents/NewDocument.vue'
 const choosingDocument=ref(false)
 import {useStripeStatus} from '../lib/payments.js'
@@ -304,6 +308,7 @@ const therapyOpen=ref(false),transcriptsOpen=ref(false),measuresOpen=ref(false),
 
 const focusExpanded = ref(false)
 const sessionsFailed = ref(false)
+const reflectionSessions = computed(() => sessions.value.filter(s => ['completed','source_ready'].includes(s.status)))
 const reviewSessions = computed(() => sessions.value.filter(item => pendingSessionReview(item, documents.value)))
 const lastSession = computed(() => sessions.value.find(item => item.status !== 'in_progress'))
 const lastExcerpt = ref('')
