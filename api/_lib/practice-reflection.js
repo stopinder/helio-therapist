@@ -50,7 +50,7 @@ function numberedEvidence({ kind, passages, source }) {
   return { data: { source, kind, passages: lines }, quotes }
 }
 
-function formatFor(numbered) {
+function formatFor(numbered, closing) {
   const observations = Object.fromEntries(
     numbered.map(({ data, quotes }) => [
       'session_' + data.source,
@@ -69,8 +69,9 @@ function formatFor(numbered) {
         observations: object(observations),
         reflection: {
           type: 'string',
-          description:
-            numbered.length === 1
+          description: closing
+            ? 'The app displays the closing lines verbatim. Add only one or two sentences. Use a specific earlier cue to illuminate what remains open in the final reply. Do not retell the ending, guess emotions or prescribe a response.'
+            : numbered.length === 1
               ? 'Trace what you introduced and the specific reply. Keep any qualifying word verbatim. Finish with what that word leaves open between you, without guessing feelings.'
               : 'Contrast one earlier moment of direct feedback with the final exchange, citing session numbers. Preserve the final qualification verbatim. Notice a link between the two without claiming a trend. Do not list sessions.',
         },
@@ -360,10 +361,30 @@ export async function reflectOnPractice({
 export async function generatePracticeReflection(sources, generate, userId) {
   const numbered = sources.map(numberedEvidence)
   const user = numbered.map((entry) => entry.data)
-  const responseFormat = formatFor(numbered)
+  const last = sources.at(-1)
+  const pair =
+    last.kind === 'Transcript' &&
+    last.passages
+      .at(-1)
+      ?.trim()
+      .match(/(?:^|\n)Therapist: ([^\n]{3,140})\nClient: ([^\n]{3,140})$/)
+  const closing =
+    pair && !/[<>@]|\[client\]|\d{6}/i.test(pair[0])
+      ? { therapist: pair[1], client: pair[2] }
+      : null
+  const responseFormat = formatFor(numbered, closing)
   const request = {
     messages: [
-      { role: 'system', content: instruction + '\n' + focus(sources.length) },
+      {
+        role: 'system',
+        content:
+          instruction +
+          '\n' +
+          focus(sources.length) +
+          (closing
+            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Focus the personal question on hearing the final client words. Choose a different earlier detail for supervision.'
+            : ''),
+      },
       { role: 'user', content: JSON.stringify(user) },
     ],
     responseFormat,
@@ -409,7 +430,19 @@ export async function generatePracticeReflection(sources, generate, userId) {
     candidate.toLowerCase() !== clean(result.supervision).toLowerCase()
       ? candidate
       : personalQuestion(sources, observations, result.angle)
-  return checkedReflection({ ...result, observations, noticed }, sources)
+  const checked = checkedReflection(
+    { ...result, observations, noticed },
+    sources,
+  )
+  if (closing)
+    checked.reflection =
+      'You · “' +
+      closing.therapist +
+      '”\nClient · “' +
+      closing.client +
+      '”\n\n' +
+      checked.reflection
+  return checked
 }
 
 export function personalQuestion(sources, observations, angle) {

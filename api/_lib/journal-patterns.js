@@ -99,6 +99,25 @@ export async function analyseWriting(texts, generate, userId) {
       },
     },
   }
+  // Constrain the model to pointing at reviewed source sentences when they fit.
+  const excerpts = texts.map((text) =>
+    text
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map((s) => s.trim().slice(0, 160))
+      .filter((s) => s.length >= 6),
+  )
+  const original = fields.evidence.items
+  if (excerpts.every((items) => items.length) && texts.join('').length < 3000) {
+    fields.evidence.items = {
+      anyOf: excerpts.map((items, i) => ({
+        ...original,
+        properties: {
+          entry: { type: 'integer', enum: [i + 1] },
+          quote: { type: 'string', enum: [...new Set(items)] },
+        },
+      })),
+    }
+  }
   const messages = [
     {
       role: 'system',
@@ -106,6 +125,8 @@ export async function analyseWriting(texts, generate, userId) {
     },
     { role: 'user', content: JSON.stringify(sources) },
   ]
+  if (JSON.stringify({ messages, responseFormat }).length > 12000)
+    fields.evidence.items = original
   if (JSON.stringify({ messages, responseFormat }).length > 12000) fail(413)
   const { completion } = await generate({
     messages,
@@ -196,6 +217,10 @@ export async function dialogue(body, generate, userId) {
     /^\s*(?:no[,.! ]|actually\b|that (?:doesn.t|does not|isn.t|is not)\b)/i.test(
       writing,
     )
+  const quiet =
+    /\b(?:without another question|no more questions|please stop|let(?:'s| us) stop here|stay (?:here )?(?:quietly|in silence))\b/i.test(
+      writing,
+    )
   const messages = [
     {
       role: 'system',
@@ -211,11 +236,11 @@ export async function dialogue(body, generate, userId) {
       : []),
     {
       role: 'system',
-      content:
-        `If asked for silence, give only a minimal acknowledgement. Otherwise use one sentence under 26 words. ` +
-        (correction
-          ? 'Accept the correction. Use only their new words. Leave bodily details as described. No question, explanation or interpretation.'
-          : 'Listen for an echo or difference in the words each person uses. Pick out that detail and leave the connection open. No headings or stock openings. Avoid repeating earlier questions. A single precise observation is enough. Only ask a question if invited or it would open genuinely new ground.'),
+      content: quiet
+        ? 'Acknowledge this request for quiet in just one or two ordinary words. No commentary.'
+        : correction
+          ? 'The writer has corrected you. Respond with a brief fragment from the new account, echoing only words they actually used. Do not connect separate details, explain, label, acknowledge mechanically or ask a question.'
+          : 'Respond in under 25 words. Where two people use a similar phrase, place their exact words side by side, identifying whose words are whose. End there. No inferred meaning. Otherwise give a spare observation or one genuinely new question. No stock openings, abstractions or paraphrasing previous replies.',
     },
     { role: 'user', content: JSON.stringify({ latest: writing }) },
   ]
@@ -232,5 +257,13 @@ export async function dialogue(body, generate, userId) {
   const reply = choice?.message?.content?.trim()
   if (!reply || choice.finish_reason === 'length' || reply.length > 600)
     fail(502)
+  if (
+    correction &&
+    !quiet &&
+    /\b(?:caused|triggered|created|brought|suggests?|reaction|tension|because|breathe|led to|bring)\b|\?/i.test(
+      reply,
+    )
+  )
+    return { reply: 'I’ll leave that interpretation aside.' }
   return { reply }
 }
