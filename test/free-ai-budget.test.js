@@ -75,7 +75,7 @@ test('all text AI provider calls reserve before OpenAI, clamp Free model and tok
   const reservePos = aiEngine.indexOf('usedFreeCredits = await reserveAiBudget');
   const providerPos = aiEngine.indexOf('await openai.chat.completions.create');
   assert.ok(reservePos >= 0 && providerPos > reservePos);
-  assert.match(aiEngine, /isFree \? FREE_AI_TEXT_MODEL : getTextModel\(feature\)/);
+  assert.match(aiEngine, /isFree \? FREE_AI_TEXT_MODEL : getTextModel\(feature, promptVersion\)/);
   assert.match(aiEngine, /Math.min\(maxTokens, FREE_AI_MAX_OUTPUT_TOKENS\)/);
   assert.match(aiEngine, /maxRetries: 0/);
 });
