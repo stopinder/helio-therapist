@@ -515,6 +515,7 @@ export default async function handler(req, res) {
       success: true,
       data: {
         clientsCreated: 4,
+        danielId: danielWorked ? daniel.id : null,
         transcriptInboxItems: inboxTranscript ? 1 : 0,
         transcriptHistoryItems: alexTranscripts.length,
         reviewedSessionCaptures: alexTranscripts.length + (danielWorked ? 1 : 0),

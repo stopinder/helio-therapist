@@ -53,7 +53,8 @@
   </main>
 
   <template v-else-if="session">
-    <AppShell data-testid="workspace-shell"><router-view :key="route.name === 'SessionWorkspace' ? [route.params.clientId,route.params.sessionId,route.query.transcriptId || ''].join(':') : undefined" /></AppShell>
+    <FirstVisit v-if="showWelcome && route.path === '/overview'" @done="showWelcome = false" />
+    <AppShell v-else data-testid="workspace-shell"><router-view :key="route.name === 'SessionWorkspace' ? [route.params.clientId,route.params.sessionId,route.query.transcriptId || ''].join(':') : undefined" /></AppShell>
     <GlobalWhisperFallback />
   </template>
 
@@ -71,6 +72,8 @@
         <router-link :to="trialEntry ? '/get-started?redirect=%2Fsettings%23subscription' : '/get-started'" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signup' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Create account</router-link>
       </div>
 
+      <button v-if="googleEnabled" type="button" class="button-secondary mt-6 w-full justify-center" :disabled="submitting" @click="continueGoogle">Continue with Google</button>
+      <p v-if="googleEnabled" class="mt-4 text-center text-caption text-ink-muted">or use email</p>
       <form class="mt-6 space-y-4" @submit.prevent="submit">
         <label v-if="mode === 'signup'" class="block">
           <span class="text-body font-medium text-ink-secondary">Full name</span>
@@ -113,10 +116,7 @@
           <span v-if="mode === 'signup'" class="mt-1 block text-caption text-ink-subtle">At least 8 characters</span>
         </label>
 
-        <label v-if="mode === 'signup'" class="flex items-start gap-3 rounded-panel border border-border-muted bg-surface-muted p-3">
-          <input v-model="marketingEmailConsent" type="checkbox" class="mt-1 h-4 w-4 rounded border-border text-action-link focus:ring-action-link" />
-          <span class="text-caption leading-5 text-ink-muted">Send me occasional Helios product updates, practical tips and news. You can unsubscribe at any time.</span>
-        </label>
+
 
         <p v-if="mode === 'signup'" class="text-caption leading-5 text-ink-muted">
           Before creating an account, please review the
@@ -144,6 +144,10 @@ const AppShell = defineAsyncComponent(() => import('./layouts/AppShell.vue'))
 const GlobalWhisperFallback = defineAsyncComponent(() => import('./components/ui/GlobalWhisperFallback.vue'))
 import { supabase } from './lib/supabase.js'
 
+import FirstVisit from './components/FirstVisit.vue'
+import { onboarding, googleAvailable } from './lib/onboarding.js'
+const showWelcome = ref(false)
+const googleEnabled = ref(false)
 const route = useRoute()
 const router = useRouter()
 const session = ref(null)
@@ -157,7 +161,27 @@ const mode = ref(route.meta.authEntry === 'signup' ? 'signup' : 'signin')
 const fullName = ref('')
 const email = ref('')
 const password = ref('')
-const marketingEmailConsent = ref(false)
+watch(() => route.meta.authEntry, async entry => {
+  if (entry && supabase) googleEnabled.value = await googleAvailable()
+}, { immediate: true })
+
+async function continueGoogle() {
+  if (submitting.value) return
+  submitting.value = true
+  clearFeedback()
+  try {
+    const callback = new URL('/sign-in', window.location.origin)
+    const target = authRedirectTarget()
+    if (target !== '/overview') callback.searchParams.set('redirect', target)
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google', options: { redirectTo: callback.toString() }
+    })
+    if (error) throw error
+  } catch {
+    errorMessage.value = 'Google sign-in is unavailable. Try again or use your email.'
+    submitting.value = false
+  }
+}
 const showPassword = ref(false)
 const submitting = ref(false)
 const message = ref('')
@@ -212,10 +236,13 @@ const checkBilling = async () => {
   billingLoading.value = true
   billingError.value = ''
   try {
+    const introduction = onboarding()
     const response = await fetch('/api/billing/status', { headers: { Authorization: `Bearer ${token}` } })
     const data = await response.json()
+    const welcome = await introduction
     if (token !== session.value?.access_token) return
     if (!response.ok) throw new Error(data.error || 'Unable to check subscription')
+    showWelcome.value = welcome?.welcome === true
     billingSubscription.value = data.subscription
     billingAllowed.value = data.hasWorkspaceAccess === true
   } catch (error) {
@@ -228,6 +255,7 @@ const checkBilling = async () => {
 }
 
 watch(session, (nextSession) => {
+  showWelcome.value = false
   billingAllowed.value = false
   if (nextSession) checkBilling()
   else { billingLoading.value = true; billingSubscription.value = null }
@@ -329,13 +357,12 @@ const submit = async () => {
         password: password.value,
         options: {
           emailRedirectTo: authEmailRedirectUrl(),
-          data: { full_name: fullName.value, marketing_email_consent: marketingEmailConsent.value }
+          data: { full_name: fullName.value, marketing_email_consent: false }
         }
       })
       if (error) throw error
       if (!data.session) {
         password.value = ''
-        marketingEmailConsent.value = false
         if (trialEntry.value) await router.replace(trialSignIn.value)
         else await router.replace('/sign-in')
         message.value = 'If this email can be used to create an account, you’ll receive a confirmation link. Check your inbox before signing in. If you already have a Helios account, use your existing password or reset it below.'
