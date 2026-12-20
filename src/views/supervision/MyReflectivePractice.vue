@@ -72,6 +72,7 @@
           </button>
         </div>
       </section>
+      <JournalPatterns :key="JSON.stringify([client,theme,unresolved])" :rows="filtered" :label="label" />
       <section v-if="comparison.length === 2" class="space-y-3">
         <div class="flex justify-between">
           <h2 class="font-serif text-xl">Then and now</h2>
@@ -173,6 +174,7 @@
   </div>
 </template>
 <script setup>
+import JournalPatterns from "../../components/workspace/JournalPatterns.vue"
 import { computed, ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
