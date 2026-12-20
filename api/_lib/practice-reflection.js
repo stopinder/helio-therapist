@@ -368,6 +368,19 @@ export async function reflectOnPractice({
   return answer
 }
 
+// A transcript may give words alone. Do not ask the reader to recall
+// nonverbal events that were never recorded.
+export function unsupportedCue(question, sources) {
+  const material = sources.flatMap((s) => s.passages).join(' ')
+  return [
+    /\bpause(?:d|s)?\b/i,
+    /\btone\b/i,
+    /\bsilence\b/i,
+    /\bsmil(?:e|ed|ing)\b/i,
+    /\bnod(?:ded|ding)?\b/i,
+  ].some((cue) => cue.test(question) && !cue.test(material))
+}
+
 export function distinctSentences(...parts) {
   const seen = new Set()
   return parts
@@ -452,17 +465,25 @@ export async function generatePracticeReflection(sources, generate, userId) {
     !/[“”"]|\b(?:session|source)\s*#?\d+|\b(?:why|should|need|fear|anxiety|discomfort|urge|felt|wanted|avoiding)\b/i.test(
       candidate,
     ) &&
+    !unsupportedCue(candidate, sources.slice(-1)) &&
     candidate.toLowerCase() !== clean(result.supervision).toLowerCase()
       ? candidate
       : personalQuestion(sources, observations, result.angle)
-  if (/\b(?:turn|source|session)\s*#?\d+\b/i.test(clean(result.supervision)))
+  if (
+    unsupportedCue(clean(result.supervision), sources) ||
+    /\b(?:turn|source|session)\s*#?\d+\b/i.test(clean(result.supervision))
+  )
     result.supervision =
       'How might I check what the client made of my invitation without deciding for them?'
   const reflection = distinctSentences(
     result.reflection,
     sources.length > 1 ? result.together : '',
   )
-  if (!clean(result.reflection) || (sources.length > 1 && !clean(result.together))) invalid()
+  if (
+    !clean(result.reflection) ||
+    (sources.length > 1 && !clean(result.together))
+  )
+    invalid()
   const checked = checkedReflection(
     { ...result, reflection, observations, noticed },
     sources,
