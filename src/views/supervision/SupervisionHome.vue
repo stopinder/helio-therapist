@@ -173,9 +173,11 @@ function lowercaseFirst(value) {
 }
 
 const navigation = [
+  { label: 'My reflective practice', description: 'Compare your own responses over time and revisit unresolved questions.', path: '/supervision/my-practice' },
   { label: 'Reflections', description: 'Revisit your reflective journal.', path: '/supervision/reflections' },
   { label: 'Therapist Stance', description: 'Explore how you work in 15 questions.', path: '/supervision/practice-reflection' },
   { label: 'Map', description: 'See recurring themes in your reflections.', path: '/supervision/insights' },
   { label: 'Growth', description: 'Explore how your practice is changing.', path: '/supervision/growth' }
 ]
 </script>
+

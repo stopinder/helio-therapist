@@ -13,10 +13,18 @@
       v-if="expanded || started"
       class="mt-4 space-y-4 text-body-sm text-ink"
     >
-      <p class="text-ink-secondary">
-        What did you notice in yourself? Write privately, or invite Helios to
-        suggest questions. This stays outside the clinical record.
-      </p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-ink-secondary">Private · Outside the clinical record</p>
+        <a
+          class="text-action-link underline"
+          :href="
+            '/supervision/my-practice?client=' + encodeURIComponent(clientId)
+          "
+          target="_blank"
+          rel="noopener"
+          >My reflective practice ↗</a
+        >
+      </div>
       <fieldset v-if="!single" :disabled="locked" class="space-y-2">
         <legend class="font-semibold">
           Choose 2–5 sessions for this client
@@ -43,61 +51,182 @@
       <p v-if="chosen.length" class="text-caption text-ink-muted">
         {{ dates }}
       </p>
-      <div v-if="!saved && !answer" class="space-y-2">
-        <p v-if="blocked" role="status">
-          Resolve the source review before using AI. You can still write your
-          own reflection.
-        </p>
-        <template v-else>
-          <p class="text-ink-secondary">
-            Helios uses labelled transcript excerpts or the completed record when speaker roles are unclear or no transcript is linked. One AI action. Your private writing is excluded.
-          </p>
-          <button
-            type="button"
-            class="button-secondary"
-            :disabled="!ready || !!busy || mic.busy.value"
-            @click="generate"
-          >
-            {{
-              busy === 'generate'
-                ? 'Reading the selected material…'
-                : single
-                  ? 'Explore this session'
-                  : 'Compare sessions'
-            }}
-          </button>
-        </template>
-      </div>
-      <template v-if="answer && !saved">
-        <div class="space-y-2">
-          <h3 class="font-semibold">
-            {{ single ? 'A moment to consider' : 'Patterns and differences' }}
-          </h3>
-          <p class="leading-relaxed">{{ answer.reflection }}</p>
-          <p class="text-caption text-ink-muted">
-            AI suggestions based on excerpts. Check the wording and who was
-            speaking. This does not replace supervision.
-          </p>
-        </div>
-        <details class="rounded-control bg-surface-subtle p-3">
-          <summary class="cursor-pointer text-action-link">
-            Check the evidence ({{ answer.evidence.length }})
-          </summary>
-          <article
-            v-for="e in answer.evidence"
-            :key="e.source"
-            class="mt-3 space-y-1"
-          >
-            <strong>{{ e.source }} · {{ date(e.date) }} · {{ e.kind }}</strong>
-            <blockquote class="border-l-2 border-action-link pl-3">
-              <strong>{{ e.speaker }}</strong> · “{{ e.fragment }}”
-            </blockquote>
-            <p>{{ e.observation }}</p>
-          </article>
-        </details>
-      </template>
       <template v-if="!saved">
-        <details v-if="ready" :open="!!answer">
+        <div v-if="ready" class="space-y-3">
+          <h3 class="font-serif text-xl">Start with your own experience</h3>
+          <p>
+            Open any question or write freely below. You can save without asking
+            Helios.
+          </p>
+          <div
+            class="divide-y divide-border-muted rounded-control border border-border-muted"
+          >
+            <details
+              v-for="(area, i) in areas"
+              :key="i"
+              :open="active === i"
+              class="p-3"
+              @toggle="changeArea($event, i)"
+            >
+              <summary class="cursor-pointer font-semibold">
+                {{ i + 1 }}. {{ area.title }}
+                <span
+                  v-if="guide[i].tags.length || guide[i].text.trim()"
+                  class="text-action-link text-caption"
+                >
+                  · Added</span
+                >
+              </summary>
+              <p class="my-3 text-ink-secondary">{{ area.prompt }}</p>
+              <div v-if="area.options" class="mb-3 flex flex-wrap gap-2">
+                <button
+                  v-for="tag in area.options"
+                  :key="tag"
+                  type="button"
+                  class="theme rounded-full border border-border px-3 py-2"
+                  :aria-pressed="guide[i].tags.includes(tag)"
+                  :disabled="!!busy"
+                  @click="toggleTag(i, tag)"
+                >
+                  {{ tag }}
+                </button>
+              </div>
+              <div class="relative">
+                <textarea
+                  v-model="guide[i].text"
+                  :aria-label="area.title"
+                  :disabled="!!busy || mic.busy.value"
+                  class="w-full rounded-control border border-border bg-surface p-3 pr-14"
+                  rows="3"
+                  maxlength="4000"
+                  placeholder="In my own words…"
+                />
+                <WhisperMicButton
+                  v-if="!mic.busy.value || recordingField === i"
+                  class="absolute right-2 bottom-3"
+                  :label="'Dictate ' + area.title"
+                  :recording="mic.recording.value"
+                  :transcribing="mic.transcribing.value"
+                  :disabled="!!busy"
+                  @toggle="dictate(i)"
+                />
+              </div>
+            </details>
+          </div>
+          <label class="block font-semibold" :for="inputId">Free writing</label>
+          <div class="relative">
+            <textarea
+              :id="inputId"
+              v-model="note"
+              :disabled="!!busy || mic.busy.value"
+              maxlength="18000"
+              rows="4"
+              class="w-full rounded-control border border-border bg-surface p-3 pr-14"
+              placeholder="Anything else I want to remember…"
+            />
+            <WhisperMicButton
+              v-if="!mic.busy.value || recordingField === -1"
+              class="absolute right-2 bottom-3"
+              label="Dictate private reflection"
+              :recording="mic.recording.value"
+              :transcribing="mic.transcribing.value"
+              :disabled="!!busy"
+              @toggle="dictate(-1)"
+            />
+          </div>
+          <p class="text-caption text-ink-muted">
+            Your words, selections and session dates are saved privately.
+            Unsaved changes are lost if you leave.
+          </p>
+          <p v-if="body.length > 18000" role="alert">
+            Shorten your reflection to 18,000 characters before saving.
+          </p>
+          <div class="flex flex-wrap gap-3">
+            <button
+              type="button"
+              class="button-primary"
+              :disabled="
+                !!busy || mic.busy.value || !body || body.length > 18000
+              "
+              @click="save"
+            >
+              {{ busy === 'save' ? 'Saving…' : 'Save privately' }}
+            </button>
+            <button
+              v-if="(answer || body) && !busy"
+              type="button"
+              class="text-action-link"
+              :disabled="mic.busy.value"
+              @click="reset"
+            >
+              Start over
+            </button>
+          </div>
+        </div>
+      </template>
+      <section
+        v-if="!saved"
+        class="border-t border-border-muted pt-4 space-y-3"
+      >
+        <h3 class="font-semibold">A second perspective · Optional AI</h3>
+        <div v-if="!saved && !answer" class="space-y-2">
+          <p v-if="blocked" role="status">
+            Resolve the source review before using AI. You can still write your
+            own reflection.
+          </p>
+          <template v-else>
+            <p class="text-ink-secondary">
+              Helios uses labelled transcript excerpts or the completed record
+              when speaker roles are unclear or no transcript is linked. One AI
+              action. Your private writing is excluded.
+            </p>
+            <button
+              type="button"
+              class="button-secondary"
+              :disabled="!ready || !!busy || mic.busy.value"
+              @click="generate"
+            >
+              {{
+                busy === 'generate'
+                  ? 'Reading the selected material…'
+                  : single
+                    ? 'Explore this session'
+                    : 'Compare sessions'
+              }}
+            </button>
+          </template>
+        </div>
+        <template v-if="answer && !saved">
+          <div class="space-y-2">
+            <h3 class="font-semibold">
+              {{ single ? 'A moment to consider' : 'Patterns and differences' }}
+            </h3>
+            <p class="leading-relaxed">{{ answer.reflection }}</p>
+            <p class="text-caption text-ink-muted">
+              AI suggestions based on excerpts. Check the wording and who was
+              speaking. This does not replace supervision.
+            </p>
+          </div>
+          <details class="rounded-control bg-surface-subtle p-3">
+            <summary class="cursor-pointer text-action-link">
+              Check the evidence ({{ answer.evidence.length }})
+            </summary>
+            <article
+              v-for="e in answer.evidence"
+              :key="e.source"
+              class="mt-3 space-y-1"
+            >
+              <strong
+                >{{ e.source }} · {{ date(e.date) }} · {{ e.kind }}</strong
+              >
+              <blockquote class="border-l-2 border-action-link pl-3">
+                <strong>{{ e.speaker }}</strong> · “{{ e.fragment }}”
+              </blockquote>
+              <p>{{ e.observation }}</p>
+            </article>
+          </details>
+        </template>
+        <details v-if="answer" :open="!!answer">
           <summary class="cursor-pointer font-semibold">
             Questions for reflection
           </summary>
@@ -118,54 +247,7 @@
             </button>
           </div>
         </details>
-        <div v-if="ready" class="space-y-2">
-          <label class="block font-semibold" :for="inputId"
-            >My private reflection</label
-          >
-          <div class="relative">
-            <textarea
-              :id="inputId"
-              v-model="note"
-              :disabled="!!busy || mic.busy.value"
-              maxlength="18000"
-              rows="4"
-              class="w-full rounded-control border border-border bg-surface p-3 pr-14"
-              placeholder="What fits? What would I question or bring to supervision?"
-            />
-            <WhisperMicButton
-              class="absolute right-2 bottom-3"
-              label="Dictate private reflection"
-              :recording="mic.recording.value"
-              :transcribing="mic.transcribing.value"
-              :disabled="!!busy"
-              @toggle="mic.toggle('practice')"
-            />
-          </div>
-          <p class="text-caption text-ink-muted">
-            Only the dates and text in this box are saved. Review any AI wording
-            before saving. Unsaved text is lost if you leave.
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <button
-              type="button"
-              class="button-primary"
-              :disabled="!!busy || mic.busy.value || !note.trim()"
-              @click="save"
-            >
-              {{ busy === 'save' ? 'Saving…' : 'Save privately' }}
-            </button>
-            <button
-              v-if="(answer || note) && !busy"
-              type="button"
-              class="text-action-link"
-              :disabled="mic.busy.value"
-              @click="reset"
-            >
-              Start over
-            </button>
-          </div>
-        </div>
-      </template>
+      </section>
       <div v-else class="space-y-3">
         <p role="status">
           {{
@@ -174,7 +256,7 @@
               : 'Saved to your private reflections.'
           }}
         </p>
-        <p class="whitespace-pre-wrap">{{ note }}</p>
+        <p class="whitespace-pre-wrap">{{ body }}</p>
         <div class="flex flex-wrap gap-3">
           <button
             v-if="!included"
@@ -207,6 +289,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { areas, blankGuide, guideBody } from '../../lib/guidedPractice.js'
 import { authenticatedFetch } from '../../lib/api.js'
 import {
   createQuickReflection,
@@ -232,7 +315,31 @@ const expanded = ref(false),
   error = ref(''),
   saved = ref(null),
   included = ref(false)
-const mic = useWhisperDictation({ onText: append })
+const active = ref(0),
+  guide = ref(blankGuide()),
+  recordingField = ref(-1)
+const body = computed(() => guideBody(guide.value, note.value))
+function changeArea(event, i) {
+  if (event.target.open) active.value = i
+  else if (active.value === i) active.value = -1
+}
+function toggleTag(i, tag) {
+  const tags = guide.value[i].tags
+  if (tags.includes(tag)) tags.splice(tags.indexOf(tag), 1)
+  else tags.push(tag)
+}
+function dictate(i) {
+  recordingField.value = i
+  mic.toggle(String(i))
+}
+const mic = useWhisperDictation({
+  onText(text, context) {
+    const i = Number(context)
+    if (i === -1) return append(text)
+    const field = guide.value[i]
+    field.text = [field.text, text].filter(Boolean).join(' ')
+  },
+})
 const chosen = computed(() =>
   props.sessions
     .filter((s) => props.single || selection.value.includes(s.id))
@@ -260,7 +367,7 @@ const locked = computed(
     !!(
       busy.value ||
       answer.value ||
-      note.value ||
+      body.value ||
       saved.value ||
       mic.busy.value
     ),
@@ -276,7 +383,8 @@ function append(text) {
   }
   const next = [note.value, text].filter(Boolean).join('\n\n')
   if (next.length > 18000) {
-    error.value = 'This addition would exceed 18,000 characters. Shorten your note first.'
+    error.value =
+      'This addition would exceed 18,000 characters. Shorten your note first.'
     return
   }
   note.value = next
@@ -284,10 +392,12 @@ function append(text) {
 function reset() {
   if (
     !saved.value &&
-    note.value &&
+    body.value &&
     !window.confirm('Discard your unsaved reflection?')
   )
     return
+  guide.value = blankGuide()
+  active.value = 0
   note.value = error.value = ''
   saved.value = answer.value = null
   included.value = false
@@ -325,15 +435,28 @@ async function generate() {
   }
 }
 async function save() {
-  if (!ready.value || busy.value || saved.value || !note.value.trim()) return
+  if (
+    !ready.value ||
+    busy.value ||
+    saved.value ||
+    !body.value ||
+    body.value.length > 18000 ||
+    mic.busy.value
+  )
+    return
   busy.value = 'save'
   error.value = ''
   try {
     // A standalone client reflection avoids replacing the session's structured private worksheet.
     const row = await createQuickReflection({
       clientId: props.clientId,
-      body:
-        'Reflect on my practice · ' + dates.value + '\n\n' + note.value.trim(),
+      guidedPractice: {
+        version: 1,
+        tags: guide.value.flatMap((g) => g.tags),
+        sessions: chosen.value.map((s) => ({ id: s.id, date: s.startedAt })),
+        unresolved: !!guide.value[4].text.trim(),
+      },
+      body: 'Reflect on my practice · ' + dates.value + '\n\n' + body.value,
     })
     saved.value = row.id
   } catch {
@@ -362,6 +485,14 @@ async function include() {
 </script>
 
 <style scoped>
+.theme[aria-pressed='true'] {
+  background: #165955;
+  color: white;
+  border-color: #165955;
+}
+.theme[aria-pressed='true']::before {
+  content: '✓ ';
+}
 .practice {
   overflow-wrap: anywhere;
 }
