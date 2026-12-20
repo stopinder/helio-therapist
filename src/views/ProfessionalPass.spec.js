@@ -21,7 +21,7 @@ it('starts only on request, updates the summary and keeps billing separate',asyn
  await flushPromises()
  expect(requests[1].method).toBe('POST')
  expect(JSON.parse(requests[1].body)).toEqual({action:'start-trial'})
- expect(wrapper.text()).toContain('60 trial AI actions remaining')
+ expect(wrapper.text()).toContain('60 advanced trial AI actions remaining')
  expect(wrapper.text()).not.toContain('Start my 14-day trial')
  expect(wrapper.text()).not.toContain('Free plan:')
  wrapper.unmount()
