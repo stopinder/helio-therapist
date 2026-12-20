@@ -14,7 +14,7 @@ Write one open supervision question. Only supervision uses the first person. All
 function focus(count) {
   return count === 1
     ? `Stay within this encounter. Find a hinge where the therapist's words shape what can happen next. Trace client cue, exact therapist wording and immediate client reply. Who introduced the frame and who supplied the content? Examine how the therapist takes up or redirects the client's own language. Give a competing reading grounded in the same words and one thing the reply cannot settle.`
-    : `Read all selected encounters in order. Trace one reciprocal pattern, prioritising where something outside therapy happens between the two people. Anchor the original interaction, the response to feedback and the final exchange by session number. Separate a later recollection from the event. Describe how the therapist participated and any attempted repair without assuming success. Look for evidence against repetition, especially the client's requests before the last exchange. End with what is newly uncertain about the therapist's contribution. No recap. Never infer pauses, tone or timing from plain text.`
+    : `Read all selected encounters in order. The final session is source ${count}. Write connected prose with no dialogue blocks. Trace one reciprocal pattern, prioritising where something outside therapy happens between the two people. Anchor the original interaction, the response to feedback and the final exchange by session number. Separate a later recollection from the event. Describe how the therapist participated and any attempted repair without assuming success. Look for evidence against repetition, especially the client's requests before the last exchange. End with what is newly uncertain about the therapist's contribution. No recap. Never infer pauses, tone or timing from plain text.`
 }
 
 function object(properties) {
@@ -52,6 +52,7 @@ function numberedEvidence({ kind, passages, source }) {
 }
 
 function formatFor(numbered) {
+  const end = numbered.at(-1).data.source
   const observations = Object.fromEntries(
     numbered.map(({ data, quotes }) => [
       'session_' + data.source,
@@ -73,24 +74,24 @@ function formatFor(numbered) {
           description:
             numbered.length === 1
               ? 'Two sentences. Trace the client cue and what YOU introduced. Who first used the key word? Never credit the client with the therapist’s wording.'
-              : 'Three sentences. Start where the client gave feedback on your intervention. Connect it to life outside. Separate your immediate response from later repair. Cite session numbers.',
+              : 'Two sentences. Name the initial relational tension (session number), then any later attempt to address it (session number). Keep events in order.',
         },
         exchange: {
           type: 'string',
           description:
             numbered.length === 1
               ? 'Tell the therapist what the client actually offered in response to your words, preserving specifics and qualifiers.'
-              : 'Include the penultimate client request, your final move AND the specific final client reply, with numbers. Never invent missing replies.',
+              : `Write plain prose. From session ${end-1}, identify what the client asked of you if stated. In session ${end}, describe your words and the final client reply with its concrete detail. No speaker labels or turn codes.`,
         },
         tension: {
           type: 'string',
           description:
-            'One sentence. How could the same specific wording both make room for the client and shape what counts as an answer? Keep both readings tentative.',
+            'In one sentence examine a word from your LAST intervention. How might it offer choice while defining the terms of the reply? Check whether it echoes the client’s earlier wording.',
         },
         supervision: {
           type: 'string',
           description:
-            'Start How might I or What might I. Focus on one word or decision of mine and its possible role in our interaction. No session numbers.',
+            'Start How might I or What might I. Focus on one word from my last intervention and its possible role in our interaction. No session numbers.',
         },
       }),
     },
