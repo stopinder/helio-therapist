@@ -1,4 +1,6 @@
 // Fixed fictional cases only. No account data, database reads, or user budgets.
+import { writing } from './daniel-journal.js'
+import { analyseWriting } from '../../api/_lib/journal-patterns.js'
 import OpenAI from 'openai'
 import { daniel } from './daniel-sessions.js'
 import {
@@ -19,7 +21,7 @@ const release =
   )
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/guided-reflective-practice'
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/consented-journal-patterns'
 if (!release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
@@ -46,6 +48,12 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
       response_format: responseFormat,
     })
     return { completion }
+  }
+  try {
+    const data = await analyseWriting(writing, generate)
+    console.info('DanielJournal', model, JSON.stringify(data))
+  } catch (e) {
+    console.info('DanielJournal', model, 'failed', Number(e.status) || 0)
   }
   for (const selected of [daniel.slice(-1), daniel]) {
     const sources = selected.map(({ text }, index) => ({

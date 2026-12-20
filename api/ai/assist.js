@@ -1,3 +1,4 @@
+import { reviewJournal } from '../_lib/journal-patterns.js';
 import { reflectOnPractice } from '../_lib/practice-reflection.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
 import { requireAuthenticatedUser, getSupabaseUserClient } from '../_lib/supabase.js';
@@ -113,6 +114,19 @@ export default async function handler(req, res) {
     const { supabase: service, user } = await requireAuthenticatedUser(req);
     const db = getSupabaseUserClient(req);
     const mode = req.body?.mode;
+    if (mode === 'journal_patterns') {
+      try {
+        const data = await reviewJournal({db,userId:user.id,body:req.body,
+          generate: options => runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS})});
+        return res.status(200).json({success:true,data});
+      } catch (error) {
+        const status = [400,401,404,413,429,502,503].includes(error.status) ? error.status : 500;
+        const message = status === 502 ? 'Helios could not verify the quoted evidence. No interpretation is displayed.'
+          : status === 429 ? 'Your AI allowance or request limit has been reached.'
+          : 'Unable to review this selection. Check your entries and try again.';
+        return res.status(status).json({success:false,error:{message}});
+      }
+    }
     if (mode === 'practice_reflection') {
       // No conversation history, client chart writes or automatic reflection saves.
       try {
