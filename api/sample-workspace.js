@@ -317,6 +317,11 @@ async function ensureDanielWorkedExample({ service, userId, daniel }) {
     zoomSummary: DANIEL_WORKED.zoomSummary
   }));
 
+  const history = await service.rpc('ensure_daniel_reflection_history', {
+    p_user_id: userId, p_client_id: daniel.id
+  });
+  if (history.error) throw history.error;
+
   const capture = sampleCaptureDraftForTranscript(
     { ...transcript, zoom_note_id: DANIEL_WORKED.noteId, source: SAMPLE_TRANSCRIPT_SOURCE },
     { sampleVerified: true }

@@ -1,0 +1,92 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { daniel } from '../scripts/qa/daniel-sessions.js'
+import {
+  roleText,
+  checkedReflection,
+  generatePracticeReflection,
+} from '../api/_lib/practice-reflection.js'
+
+test('all five synthetic encounters match deployed seed and label boundaries', () => {
+  const sql = readFileSync(
+    new URL(
+      '../supabase/migrations/20261220171000_daniel_reflection_history.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  )
+  assert.deepEqual(JSON.parse(sql.split('$story$')[1]), daniel)
+  for (const session of daniel) {
+    const text = roleText(session.text)
+    assert.equal(text, roleText(session.text.replaceAll('\n', '\\n')))
+    assert.equal(text.match(/^Therapist:/gm).length, 3)
+    assert.equal(text.match(/^Client:/gm).length, 4)
+  }
+})
+test('client coffee suggestion cannot serve as therapist evidence', () => {
+  const sources = [
+    { kind: 'Transcript', source: 1, passages: [roleText(daniel.at(-1).text)] },
+  ]
+  const item = {
+    source: 1,
+    fragment: 'A coffee with someone from work.',
+    observation: 'The therapist suggested coffee.',
+  }
+  const result = {
+    observations: [item],
+    reflection: 'Reflection',
+    noticed: 'What?',
+    assumptions: 'How?',
+    pace: 'When?',
+    unexplored: 'Where?',
+    supervision: 'Why?',
+  }
+  assert.throws(() => checkedReflection(result, sources), {
+    code: 'PRACTICE_EVIDENCE',
+  })
+  item.fragment =
+    'What would be small enough to test without making this an ordeal?'
+  item.observation = 'The therapist asked about scale.'
+  assert.equal(
+    checkedReflection(result, sources).evidence[0].speaker,
+    'Therapist',
+  )
+})
+test('unknown speakers and inline attributions are not primary evidence', () => {
+  assert.equal(roleText('Speaker 2: Where shall we begin?'), '')
+  assert.equal(roleText('Client: Therapist: Where shall we begin?'), '')
+})
+test('the five-session case fits the AI budget and requires evidence from all five sources', async () => {
+  const sources = daniel.map(({ text }, i) => ({
+    source: i + 1,
+    kind: 'Transcript',
+    passages: [roleText(text)],
+  }))
+  let sent = false
+  await assert.rejects(
+    generatePracticeReflection(sources, async (request) => {
+      sent = true
+      assert.ok(JSON.stringify(request).length < 12000)
+      assert.equal(JSON.parse(request.messages[1].content).length, 5)
+      return {
+        completion: {
+          choices: [{ message: { content: '{"observations":[]}' } }],
+        },
+      }
+    }),
+    { code: 'PRACTICE_EVIDENCE' },
+  )
+  assert.ok(sent)
+})
+
+test('confirmed identities override apparent labels and resolve numbered speakers', () => {
+  assert.equal(
+    roleText('Therapist: Would you like coffee?', { Therapist: 'Client' }),
+    '',
+  )
+  assert.equal(
+    roleText('Speaker 2: Where shall we begin?', { 'Speaker 2': 'Therapist' }),
+    'Therapist: Where shall we begin?',
+  )
+})

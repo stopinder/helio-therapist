@@ -24,8 +24,7 @@ function fixture() {
     therapist_user_id: userId,
     source_version: 1,
     deleted_at: null,
-    original_transcript:
-      'Fictional Client: Silence. Therapist: What did you notice?',
+    original_transcript: 'Client: Silence.\nTherapist: What did you notice?',
   }
   const tables = {
     clients: [
@@ -33,6 +32,7 @@ function fixture() {
     ],
     sessions,
     zoom_transcripts: [transcript],
+    session_capture_drafts: [],
   }
   const db = {
     from(table) {
@@ -86,7 +86,9 @@ function fixture() {
       const result = {
         observations: sources.map(({ source, passages }) => ({
           source,
-          fragment: passages[0].slice(0, 30),
+          fragment: passages[0].includes('Therapist:')
+            ? 'What did you notice?'
+            : passages[0].slice(0, 30),
           observation: 'Pause',
         })),
         reflection: 'Possible pause',
@@ -140,7 +142,7 @@ test('rejects a fabricated quote', async () => {
     const out = await run(r)
     out.completion.choices[0].message.content =
       out.completion.choices[0].message.content.replace(
-        '[client]',
+        'What did you notice?',
         'fabricated',
       )
     return out

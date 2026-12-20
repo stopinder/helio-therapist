@@ -50,8 +50,7 @@
         </p>
         <template v-else>
           <p class="text-ink-secondary">
-            Helios uses excerpts from each linked transcript or, if absent, the
-            completed record. One AI action. Your private writing is excluded.
+            Helios uses labelled transcript excerpts or the completed record when speaker roles are unclear or no transcript is linked. One AI action. Your private writing is excluded.
           </p>
           <button
             type="button"
@@ -91,7 +90,7 @@
           >
             <strong>{{ e.source }} · {{ date(e.date) }} · {{ e.kind }}</strong>
             <blockquote class="border-l-2 border-action-link pl-3">
-              “{{ e.fragment }}”
+              <strong>{{ e.speaker }}</strong> · “{{ e.fragment }}”
             </blockquote>
             <p>{{ e.observation }}</p>
           </article>
