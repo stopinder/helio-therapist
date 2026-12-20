@@ -91,7 +91,7 @@ function fixture() {
           ]),
         ),
         reflection: 'Possible pause',
-        ...(sources.length > 1 ? { together: 'What happened next remains open.' } : {}),
+        together: 'Might a reply invite you to ask again?', difference: 'They chose to continue.' ,
         exchange: 'A reply.',
         tension: 'Two readings.',
         assumptions: 'How?',
@@ -113,6 +113,7 @@ for (const count of [1, 2, 5])
     const { params, sessions, calls } = fixture()
     params.sessionIds = sessions.slice(0, count).map((s) => s.id)
     const answer = await reflectOnPractice(params)
+    assert.match(answer.reflection,/Might a reply invite you/)
     assert.equal(calls(), 1)
     assert.equal(answer.evidence.length, count)
     assert.equal(answer.evidence[0].kind, 'Transcript')

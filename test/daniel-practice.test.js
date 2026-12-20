@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { daniel } from '../scripts/qa/daniel-sessions.js'
 import {
   unsupportedCue,
+  combineReflection,
   distinctSentences,
   roleText,
   personalQuestion,
@@ -213,4 +214,26 @@ test('do not presume a pause or tone in Daniel’s last exchange', () => {
       { passages: ['Client: I wanted to fill that silence.'] },
     ]),
   )
+})
+
+test('retain a shared possibility with a counterpoint, never a verdict', () => {
+  const reflection = 'You asked about size.'
+  const together =
+    'Could a precise answer invite you to start measuring together?'
+  const difference = 'They also chose the activity themselves.'
+  assert.equal(
+    combineReflection({ reflection, together, difference }),
+    [reflection, together, difference].join(' '),
+  )
+  for (const q of [
+    'You both avoid uncertainty.',
+    'Could you be unconsciously avoiding silence?',
+    'Are you both avoiding this?',
+  ]) {
+    assert.equal(
+      combineReflection({ reflection, together: q, difference }),
+      reflection,
+    )
+  }
+  assert.equal(combineReflection({ reflection, together }), reflection)
 })
