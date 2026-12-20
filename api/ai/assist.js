@@ -1,3 +1,4 @@
+import { reflectOnPractice } from '../_lib/practice-reflection.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
 import { requireAuthenticatedUser, getSupabaseUserClient } from '../_lib/supabase.js';
 import { AI_FEATURES, runTextAI } from '../_lib/ai-execution.js';
@@ -112,6 +113,24 @@ export default async function handler(req, res) {
     const { supabase: service, user } = await requireAuthenticatedUser(req);
     const db = getSupabaseUserClient(req);
     const mode = req.body?.mode;
+    if (mode === 'practice_reflection') {
+      // No conversation history, client chart writes or automatic reflection saves.
+      try {
+        const data = await reflectOnPractice({
+          db, userId: user.id, clientId: req.body.clientId, sessionIds: req.body.sessionIds,
+          generate: options => runTextAI({ ...options, feature: AI_FEATURES.REFLECTION_ANALYSIS })
+        });
+        return res.status(200).json({ success: true, data });
+      } catch (error) {
+        if (error.status === 409 || error.code === 'PRACTICE_EVIDENCE') {
+          const message = error.status === 409
+            ? 'Check that each selected session has one available transcript or a completed record. Resolve any source reviews and refresh.'
+            : 'There was not enough verifiable material for every session. Try a different selection or write your own reflection.';
+          return res.status(error.status).json({success:false,error:{message}});
+        }
+        throw error;
+      }
+    }
     const query = typeof req.body?.query === 'string' ? req.body.query.trim() : '';
     const clientId = req.body?.clientId || null;
     const clinicalContext = req.body?.clinicalContext && typeof req.body.clinicalContext === 'object' ? req.body.clinicalContext : null;

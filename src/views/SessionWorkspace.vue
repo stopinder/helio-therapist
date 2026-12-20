@@ -37,6 +37,9 @@
                 </div>
               </section>
         <div class="min-w-0 space-y-6">
+          <PracticeReflection v-if="client && !client.archived && ['completed','source_ready'].includes(session.status)"
+            :key="session.id" single :client-id="session.clientId"
+            :sessions="[{ ...session, reviewTranscriptId: sourceReview || summaryUnsafe || transcript?.sourceReview?.state === 'needs_review' }]" />
           <template v-if="activeView === 'clinical'">
             <div v-if="session.status === 'completed'" class="space-y-6">
               <section class="rounded-panel border border-action-link/20 bg-surface-elevated p-5 space-y-3" data-testid="longitudinal-record-entry">
@@ -319,6 +322,7 @@
 </template>
 
 <script setup>
+import PracticeReflection from '../components/workspace/PracticeReflection.vue'
 import NewDocument from '../components/documents/NewDocument.vue'
 const choosingDocument=ref(false)
 import {listSummaryMessagePeriod} from '../lib/clientDocuments.js'
