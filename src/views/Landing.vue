@@ -67,31 +67,26 @@
       <a href="#capture">Session Capture</a>
     </nav>
     <section id="workspace" class="workspace-section">
-      <div class="landing-container workspace-intro">
-        <div>
-          <p class="eyebrow">The clinical workspace</p>
-          <h2>Start with the client. Keep the whole thread in view.</h2>
-        </div>
-        <p>After a session, review and edit your draft notes. Before the next appointment, open Therapy Focus to revisit your client’s aims and see how the work has developed across sessions.</p>
-      </div>
-
       <div class="landing-container workspace-proof">
+        <div class="workspace-intro">
+          <p class="eyebrow">The clinical workspace</p>
+          <h2>Everything you need for your next session.</h2>
+          <div class="clinical-thread" aria-label="Clinical workflow stages">
+            <article v-for="stage in clinicalStages" :key="stage.number">
+              <span class="stage-number">{{ stage.number }}</span>
+              <div>
+                <h3>{{ stage.title }}</h3>
+                <p>{{ stage.body }}</p>
+              </div>
+            </article>
+          </div>
+        </div>
         <div class="workspace-screen">
           <img
             :src="clientWorkspace"
             alt="Helios Client Workspace for a fictional sample client showing Therapy Focus, Session Capture, Transcript and Summary"
             class="workspace-screenshot"
           />
-        </div>
-
-        <div class="clinical-thread" aria-label="Clinical workflow stages">
-          <article v-for="stage in clinicalStages" :key="stage.number">
-            <span class="stage-number">{{ stage.number }}</span>
-            <div>
-              <h3>{{ stage.title }}</h3>
-              <p>{{ stage.body }}</p>
-            </div>
-          </article>
         </div>
       </div>
     </section>
@@ -462,9 +457,9 @@ import clientWorkspace from '../assets/client-workspace-final/index.js'
 onMounted(captureLandingPageView)
 
 const clinicalStages = [
-  { number: '01', title: 'Before the session', body: 'Current focus, aims, follow-ups and recent work stay close enough to be useful.' },
-  { number: '02', title: 'During and after', body: 'Bring in transcript material and shape the session record deliberately.' },
-  { number: '03', title: 'Carry it forward', body: 'Return to Therapy Focus, documents and the next session with the wider thread intact.' },
+  { number: '01', title: 'Before the session', body: 'Review your client’s aims, recent sessions and agreed follow-ups in Therapy Focus.' },
+  { number: '02', title: 'After the session', body: 'Generate, edit and approve your session notes.' },
+  { number: '03', title: 'Across sessions', body: 'Spot recurring themes, changes and questions to explore next.' },
 ]
 
 const askModes = [
@@ -793,29 +788,26 @@ const trustPrinciples = [
   background: #e7e9e3;
 }
 
-.workspace-intro {
+.workspace-proof {
   display: grid;
-  grid-template-columns: minmax(0, 760px) minmax(300px, 390px);
-  gap: 72px;
-  align-items: end;
-  justify-content: space-between;
+  grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
 }
 
 .workspace-intro h2 {
-  max-width: 760px;
   margin-top: 12px;
-  font-size: clamp(46px, 4vw, 56px);
-  line-height: 1.03;
+  font-size: clamp(34px, 3.2vw, 46px);
+  line-height: 1.06;
+  text-wrap: balance;
 }
 
-.workspace-intro > p {
-  color: var(--landing-muted);
-  font-size: 14px;
-  line-height: 1.65;
-}
-
-.workspace-proof {
-  margin-top: 30px;
+@media (max-width: 900px) {
+  .workspace-proof {
+    grid-template-columns: 1fr;
+    max-width: 680px;
+    gap: 24px;
+  }
 }
 
 .workspace-screen {
@@ -838,27 +830,20 @@ const trustPrinciples = [
 }
 
 .clinical-thread {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin-top: 20px;
-  border-top: 1px solid #b4beb6;
-  border-bottom: 1px solid #b4beb6;
+  margin-top: 22px;
 }
 
 .clinical-thread article {
   display: grid;
-  grid-template-columns: 34px 1fr;
-  gap: 14px;
-  min-height: 108px;
-  padding: 19px 24px;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid #b4beb6;
 }
 
-.clinical-thread article:first-child {
-  padding-left: 0;
-}
-
-.clinical-thread article + article {
-  border-left: 1px solid #b4beb6;
+.workspace-intro .clinical-thread p {
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 .stage-number {
@@ -1839,14 +1824,12 @@ const trustPrinciples = [
     max-width: 780px;
   }
 
-  .split-heading,
-  .workspace-intro {
+  .split-heading {
     grid-template-columns: 1fr;
     gap: 18px;
   }
 
-  .split-heading > p,
-  .workspace-intro > p {
+  .split-heading > p {
     max-width: 620px;
   }
 
@@ -1943,19 +1926,6 @@ const trustPrinciples = [
   .trust-heading h2,
   .tools-heading h2 {
     font-size: clamp(40px, 11vw, 50px);
-  }
-
-  .clinical-thread {
-    grid-template-columns: 1fr;
-  }
-
-  .clinical-thread article {
-    padding: 18px 0;
-  }
-
-  .clinical-thread article + article {
-    border-top: 1px solid #b4beb6;
-    border-left: 0;
   }
 
   .ask-panel {
