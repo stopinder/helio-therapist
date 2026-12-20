@@ -201,7 +201,7 @@
             <h3 class="font-semibold">
               {{ single ? 'A moment to consider' : 'Patterns and differences' }}
             </h3>
-            <p class="leading-relaxed">{{ answer.reflection }}</p>
+            <p class="whitespace-pre-line leading-relaxed">{{ answer.reflection }}</p>
             <p class="text-caption text-ink-muted">
               AI suggestions based on excerpts. Check the wording and who was
               speaking. This does not replace supervision.

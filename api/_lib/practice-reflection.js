@@ -71,8 +71,8 @@ function formatFor(numbered, closing) {
           type: 'string',
           description: closing
             ? numbered.length > 1
-              ? 'One earlier session MUST be named by number. Choose client feedback to YOU about your way of working. Set it alongside your latest wording. Where is the fit uncertain? Two sentences. No retelling the closing lines.'
-              : 'The closing lines will be shown. Write one sentence about your choice of words and what in their reply complicates your framing. Address the therapist as you. Avoid speculating about future behaviour.'
+              ? 'Contrast earlier feedback about YOUR interventions with the final therapist line in the last session. Name the earlier session. What echoes or differs in your word choice? Avoid inferring agreement.'
+              : 'The closing lines will be shown. Attend to a small qualification, hesitation or change of wording in the final client line if present. What does it leave open about your invitation? No conclusions.'
             : numbered.length === 1
               ? 'Trace what you introduced and the specific reply. Keep any qualifying word verbatim. Finish with what that word leaves open between you, without guessing feelings.'
               : 'Contrast one earlier moment of direct feedback with the final exchange, citing session numbers. Preserve the final qualification verbatim. Notice a link between the two without claiming a trend. Do not list sessions.',
@@ -434,6 +434,9 @@ export async function generatePracticeReflection(sources, generate, userId) {
     candidate.toLowerCase() !== clean(result.supervision).toLowerCase()
       ? candidate
       : personalQuestion(sources, observations, result.angle)
+  if (/\b(?:turn|source|session)\s*#?\d+\b/i.test(clean(result.supervision)))
+    result.supervision =
+      'How might I check what the client made of my invitation without deciding for them?'
   const checked = checkedReflection(
     { ...result, observations, noticed },
     sources,

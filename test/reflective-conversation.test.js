@@ -64,3 +64,32 @@ test('a correction starts from the new words without carrying an earlier interpr
     },
   })
 })
+test('a correction cannot yield an invented bodily explanation or another question', async () => {
+  for (const content of [
+    'That caused tension.',
+    'Why was that?',
+    'I held my breath.',
+  ]) {
+    const { reply } = await reviewJournal({
+      body: { ...body, writing: 'No. I held my breath.' },
+      generate: async () => ({
+        completion: { choices: [{ message: { content } }] },
+      }),
+    })
+    assert.equal(
+      reply,
+      content === 'I held my breath.'
+        ? '“I held my breath.”'
+        : 'I’ll leave that interpretation aside.',
+    )
+  }
+})
+test('keeps quiet requests free of follow-up questions', async () => {
+  const { reply } = await reviewJournal({
+    body: { ...body, writing: 'No more questions please.' },
+    generate: async () => ({
+      completion: { choices: [{ message: { content: 'What happened?' } }] },
+    }),
+  })
+  assert.ok(!reply.includes('?'))
+})

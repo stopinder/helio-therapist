@@ -47,7 +47,6 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
       ...buildTokenLimitParams(model, maxTokens),
       response_format: responseFormat,
     })
-    if(preview && responseFormat?.json_schema?.name==='journal_patterns')console.info('SyntheticDebug',model,completion.choices[0].message.content?.slice(0,1600))
     return { completion }
   }
   try {
