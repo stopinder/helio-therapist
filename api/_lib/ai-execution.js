@@ -26,8 +26,12 @@ export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
   'gpt-5.6-terra': { input: 2.00, cachedInput: 0.20, output: 12.00 }
 });
 
-export function getTextModel(feature, promptVersion = null) {
-  if (feature === AI_FEATURES.REFLECTION_ANALYSIS && ['practice-reflection-v5', 'journal-patterns-v1','journal-dialogue-v1'].includes(promptVersion)) return process.env.OPENAI_PRACTICE_MODEL || 'gpt-4.1';
+// The three reflective practice workflows share a model. Entitlements and
+// output limits remain independent of model selection.
+const practiceVersions = new Set(['practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
+export function getTextModel(feature, promptVersion = null, isFree = false) {
+  if (feature === AI_FEATURES.REFLECTION_ANALYSIS && practiceVersions.has(promptVersion)) return 'gpt-4.1';
+  if (isFree) return FREE_AI_TEXT_MODEL;
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS || feature === AI_FEATURES.REFLECTION_REPHRASE) return process.env.OPENAI_REFLECTION_MODEL || DEFAULT_TEXT_MODEL;
   if (feature === AI_FEATURES.GROWTH_LONGITUDINAL_SUMMARY) return process.env.OPENAI_GROWTH_MODEL || GROWTH_LONGITUDINAL_MODEL;
   if (feature === AI_FEATURES.THERAPEUTIC_STANCE_REPORT) return process.env.OPENAI_THERAPEUTIC_STANCE_MODEL || THERAPEUTIC_STANCE_REPORT_MODEL;
@@ -88,7 +92,7 @@ export async function runTextAI({
   });
 
   const isFree = usedFreeCredits !== null;
-  const model = isFree ? FREE_AI_TEXT_MODEL : getTextModel(feature, promptVersion);
+  const model = getTextModel(feature, promptVersion, isFree);
   const outputLimit = isFree ? freeOutputLimit : maxTokens;
   const startedAt = Date.now();
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout, ...(isFree ? { maxRetries: 0 } : maxRetries === undefined ? {} : { maxRetries }) });
