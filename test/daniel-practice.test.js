@@ -90,3 +90,38 @@ test('confirmed identities override apparent labels and resolve numbered speaker
     'Therapist: Where shall we begin?',
   )
 })
+test('the model selects a therapist turn, never supplies the quotation itself', async () => {
+  const sources = [
+    { source: 1, kind: 'Transcript', passages: [roleText(daniel.at(-1).text)] },
+  ]
+  const run = (turn) =>
+    generatePracticeReflection(sources, async (request) => {
+      assert.deepEqual(
+        request.responseFormat.json_schema.schema.properties.observations
+          .properties.session_1.properties.turn.enum,
+        [1, 2, 3],
+      )
+      const result = {
+        observations: {
+          session_1: { turn, observation: 'Asks about a manageable step.' },
+        },
+        reflection: 'Reflection',
+        noticed: 'What?',
+        assumptions: 'How?',
+        pace: 'When?',
+        unexplored: 'Where?',
+        supervision: 'Why?',
+      }
+      return {
+        completion: {
+          choices: [{ message: { content: JSON.stringify(result) } }],
+        },
+      }
+    })
+  const result = await run(3)
+  assert.equal(
+    result.evidence[0].fragment,
+    'What would be small enough to test without making this an ordeal?',
+  )
+  await assert.rejects(run(4), { code: 'PRACTICE_EVIDENCE' })
+})
