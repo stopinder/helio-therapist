@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-5xl space-y-6 p-4 pb-20 md:p-9">
+  <div class="mx-auto max-w-5xl space-y-6 journal-page px-4 pt-4 md:px-9 md:pt-9">
     <header class="space-y-2 border-b border-border-muted pb-5">
       <h1 class="type-page-title text-ink">My reflective practice</h1>
       <p class="text-ink-secondary">
@@ -268,8 +268,12 @@ async function select(row) {
 }
 </script>
 <style scoped>
+.journal-page {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
 .chip[aria-pressed='true'] {
   background: #165955;
   color: white;
 }
 </style>
+
