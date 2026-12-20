@@ -208,6 +208,7 @@ test('do not presume a pause or tone in Daniel’s last exchange', () => {
   const last = [{ passages: [roleText(daniel.at(-1).text)] }]
   assert.ok(unsupportedCue('Recall your pause before asking.', last))
   assert.ok(unsupportedCue('What about their tone?', last))
+  assert.ok(unsupportedCue('Did you notice yourself leaning in?', last))
   assert.ok(!unsupportedCue('Where was your attention?', last))
   assert.ok(
     !unsupportedCue('What happened in the silence?', [
@@ -236,4 +237,18 @@ test('retain a shared possibility with a counterpoint, never a verdict', () => {
     )
   }
   assert.equal(combineReflection({ reflection, together }), reflection)
+})
+
+test('keep the qualified question and omit appended speculation', () => {
+  const question = 'Could their answer invite you to keep planning together?'
+  const reflection = 'You offered a choice.'
+  const difference = 'They named their own idea.'
+  assert.equal(
+    combineReflection({
+      reflection,
+      together: question + ' That must be the reason.',
+      difference,
+    }),
+    [reflection, question, difference].join(' '),
+  )
 })

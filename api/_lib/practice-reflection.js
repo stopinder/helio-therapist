@@ -84,7 +84,7 @@ function formatFor(numbered, closing) {
         together: {
           type: 'string',
           description:
-            'Start with Could their or Might their. Ask how a concrete detail of the LAST client reply might invite YOU to do something that keeps the exchange going in the same direction. Include the effect on both of you. No quotes or guessed motives. Use an empty string only if there is no recorded client reply.',
+            'One question only. Could their last reply draw you into a move that keeps both of you doing something familiar? Specify that move in everyday words. Never say must or assume a hidden purpose. End at the question mark. Empty if unsupported.',
         },
         difference: {
           type: 'string',
@@ -94,7 +94,7 @@ function formatFor(numbered, closing) {
         personal: {
           type: 'string',
           description:
-            'Ask you about one fleeting moment of listening, attention or impulse. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
+            'Ask where your attention went on hearing one precise phrase. No gestures. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
         },
         angle: {
           type: 'string',
@@ -377,6 +377,7 @@ export function unsupportedCue(question, sources) {
   return [
     /\bpause(?:d|s)?\b/i,
     /\btone\b/i,
+    /\blean(?:ed|ing)? (?:in|forward|back)\b/i,
     /\bsilence\b/i,
     /\bsmil(?:e|ed|ing)\b/i,
     /\bnod(?:ded|ding)?\b/i,
@@ -398,7 +399,9 @@ export function distinctSentences(...parts) {
 
 // Exclude a speculative reading if it becomes a verdict or lacks a counterpoint.
 export function combineReflection({ reflection, together, difference }) {
-  const question = clean(together).replace(/\bdraw me to\b/g, 'draw you to'),
+  const question = clean(together)
+      .replace(/\?\s+.*$/, '?')
+      .replace(/\bdraw me to\b/g, 'draw you to'),
     counter = clean(difference)
   if (
     !counter ||
