@@ -19,7 +19,7 @@ const release =
   )
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/practice-dialogue-v3'
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/relational-practice-v4'
 if (!release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
@@ -29,7 +29,7 @@ if (!process.env.OPENAI_API_KEY) {
 const ai = new OpenAI({ timeout: 60000, maxRetries: 0 })
 const chosen = getTextModel(
   AI_FEATURES.REFLECTION_ANALYSIS,
-  'practice-reflection-v3',
+  'practice-reflection-v4',
 )
 for (const model of new Set(['gpt-4o-mini', chosen])) {
   async function generate({
