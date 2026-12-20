@@ -89,7 +89,7 @@ function formatFor(numbered, closing) {
         difference: {
           type: 'string',
           description:
-            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Look in previous meetings as well. Paraphrase in third person. Empty if no counterexample.',
+            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Use a qualifier or an alternative reading of the same exchange. No unrelated history. Empty if no counterexample.',
         },
         personal: {
           type: 'string',
@@ -432,6 +432,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
     !/[<>@]|\[client\]|\d{6}/i.test(pair[0])
       ? { therapist: pair[1], client: pair[2] }
       : null
+  if (closing) user.at(-1).finalExchange = closing
   const responseFormat = formatFor(numbered, closing)
   const request = {
     messages: [
@@ -442,7 +443,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. Always consider the last answer alongside the earlier feedback before deciding if a mutual reading fits.'
+            ? ' Use only finalExchange.client as the latest reply. Anchor together to its specific detail. Never attribute timing or speed. The earlier meetings supply context only. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. Always consider the last answer alongside the earlier feedback before deciding if a mutual reading fits.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },

@@ -92,6 +92,10 @@ test('the five-session case fits the AI budget and requires evidence from all fi
       assert.match(request.messages[0].content, /reciprocal pattern/)
       assert.equal(request.promptVersion, 'practice-reflection-v5')
       assert.equal(JSON.parse(request.messages[1].content).length, 5)
+      assert.equal(
+        JSON.parse(request.messages[1].content).at(-1).finalExchange.client,
+        'A coffee with someone from work. Twenty minutes, maybe.',
+      )
       return {
         completion: {
           choices: [{ message: { content: '{"observations":[]}' } }],
