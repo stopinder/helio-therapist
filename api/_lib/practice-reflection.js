@@ -63,8 +63,25 @@ function formatFor(numbered) {
       strict: true,
       schema: object({
         observations: object(observations),
-        reflection: string,
-        ...Object.fromEntries(keys.map((key) => [key, string])),
+        reflection: {
+          type: 'string',
+          description:
+            numbered.length === 1
+              ? 'Identify the intervention AND concrete client reply, distinguishing who chose what. Two possible readings, no claims about feelings.'
+              : 'Contrast specific early and late interactions by session number. Include client replies, a counterexample and what remains uncertain.',
+        },
+        ...Object.fromEntries(
+          keys.map((key) => [
+            key,
+            {
+              type: 'string',
+              description:
+                key === 'supervision'
+                  ? 'A specific first-person question for my supervisor, ending with a question mark.'
+                  : 'One open question beginning What or How and ending in ?. Address the therapist as you and refer to specific words in the material. No statements.',
+            },
+          ]),
+        ),
       }),
     },
   }
@@ -239,7 +256,7 @@ export async function collectPracticeSources(db, userId, clientId, ids) {
       kind: transcript ? 'Transcript' : 'Clinical record',
       passages: (transcript ? practicePassages : excerpts)(
         text,
-        Math.floor(6600 / ids.length),
+        Math.floor(5400 / ids.length),
       ),
       date: item.occurred_at,
       id: item.id,
