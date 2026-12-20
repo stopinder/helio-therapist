@@ -1,3 +1,4 @@
+import { AI_FEATURES, getTextModel } from '../api/_lib/ai-execution.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -75,7 +76,7 @@ test('all text AI provider calls reserve before OpenAI, clamp Free model and tok
   const reservePos = aiEngine.indexOf('usedFreeCredits = await reserveAiBudget');
   const providerPos = aiEngine.indexOf('await openai.chat.completions.create');
   assert.ok(reservePos >= 0 && providerPos > reservePos);
-  assert.match(aiEngine, /isFree \? FREE_AI_TEXT_MODEL : getTextModel\(feature, promptVersion\)/);
+  assert.match(aiEngine, /const model = getTextModel\(feature, promptVersion, isFree\)/);
   assert.match(aiEngine, /Math.min\(maxTokens, FREE_AI_MAX_OUTPUT_TOKENS\)/);
   assert.match(aiEngine, /maxRetries: 0/);
 });
@@ -94,4 +95,16 @@ test('RPC is service-role-only', () => {
   assert.match(migration, /set search_path = ''/);
   assert.match(migration, /to service_role/);
   assert.match(migration, /revoke all on function public\.reserve_free_ai_action/);
+});
+
+test('reflective practice has model parity without changing other Free features', () => {
+  for (const version of ['practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']) {
+    for (const isFree of [true, false]) {
+      assert.equal(getTextModel(AI_FEATURES.REFLECTION_ANALYSIS, version, isFree), 'gpt-4.1');
+    }
+    assert.equal(getTextModel(AI_FEATURES.CLIENT_SESSION_SUMMARY, version, true), FREE_AI_TEXT_MODEL);
+  }
+  for (const feature of Object.values(AI_FEATURES)) {
+    assert.equal(getTextModel(feature, null, true), FREE_AI_TEXT_MODEL);
+  }
 });

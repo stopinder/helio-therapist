@@ -1,6 +1,7 @@
 // Fixed fictional cases only. No account data, database reads, or user budgets.
 import { writing } from './daniel-journal.js'
 import { dialogue, analyseWriting } from '../../api/_lib/journal-patterns.js'
+import { FREE_AI_MAX_OUTPUT_TOKENS } from '../../api/_lib/ai-budget.js'
 import OpenAI from 'openai'
 import { daniel } from './daniel-sessions.js'
 import {
@@ -29,31 +30,45 @@ if (!process.env.OPENAI_API_KEY) {
   process.exit(0)
 }
 const ai = new OpenAI({ timeout: 60000, maxRetries: 0 })
-const chosen = getTextModel(
-  AI_FEATURES.REFLECTION_ANALYSIS,
-  'practice-reflection-v5',
-)
-for (const model of new Set(['gpt-4o-mini', chosen])) {
+for (const isFree of [true, false]) {
+  const tier = isFree ? 'Free' : 'Professional'
   async function generate({
     messages,
     temperature,
     responseFormat,
     maxTokens,
+    promptVersion,
   }) {
+    const selectedModel = getTextModel(
+      AI_FEATURES.REFLECTION_ANALYSIS,
+      promptVersion,
+      isFree,
+    )
+    const limit = isFree
+      ? Math.min(maxTokens, FREE_AI_MAX_OUTPUT_TOKENS)
+      : maxTokens
     const completion = await ai.chat.completions.create({
-      model,
+      model: selectedModel,
       messages,
-      ...buildTemperatureParams(model, temperature),
-      ...buildTokenLimitParams(model, maxTokens),
+      ...buildTemperatureParams(selectedModel, temperature),
+      ...buildTokenLimitParams(selectedModel, limit),
       response_format: responseFormat,
     })
+    console.info(
+      'DanielModel',
+      tier,
+      promptVersion,
+      selectedModel,
+      completion.model,
+      limit,
+    )
     return { completion }
   }
   try {
     const data = await analyseWriting(writing, generate)
-    console.info('DanielJournal', model, JSON.stringify(data))
+    console.info('DanielJournal', tier, JSON.stringify(data))
   } catch (e) {
-    console.info('DanielJournal', model, 'failed', Number(e.status) || 0)
+    console.info('DanielJournal', tier, 'failed', Number(e.status) || 0)
   }
   // Fixed fictional dialogue only. Never read or log user submissions.
   const history = []
@@ -73,10 +88,10 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
         },
         generate,
       )
-      console.info('DanielDialogue', model, history.length + 1, reply)
+      console.info('DanielDialogue', tier, history.length + 1, reply)
       history.push({ you: line, reply })
     } catch (e) {
-      console.info('DanielDialogue', model, 'failed', Number(e.status) || 0)
+      console.info('DanielDialogue', tier, 'failed', Number(e.status) || 0)
       break
     }
   }
@@ -92,7 +107,7 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
       console.info(
         'DanielQA',
         selected.length,
-        model,
+        tier,
         JSON.stringify(reflection),
       )
       for (const entry of evidence)
@@ -101,7 +116,7 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
       console.info(
         'DanielQA',
         selected.length,
-        model,
+        tier,
         'failed',
         Number(error.status) || 0,
         error.code === 'PRACTICE_EVIDENCE' ? 'unverified evidence' : 'provider',
