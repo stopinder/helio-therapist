@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full bg-surface-canvas overflow-hidden relative">
+  <div class="flex h-full min-h-0 flex-col bg-surface-canvas overflow-hidden relative">
     <div class="absolute inset-0 pointer-events-none overflow-hidden z-0">
       <div class="absolute top-0 right-0 w-[40%] h-[40%] bg-surface-muted/20 blur-3xl rounded-full translate-x-1/2 -translate-y-1/2"></div>
       <div class="absolute bottom-0 left-0 w-[35%] h-[35%] bg-surface-muted/20 blur-3xl rounded-full -translate-x-1/2 translate-y-1/2"></div>
@@ -12,7 +12,7 @@
       </router-link>
     </header>
 
-    <main class="h-full overflow-auto z-10 relative">
+    <main class="min-h-0 flex-1 overflow-auto z-10 relative">
       <router-view v-slot="{ Component }">
         <transition name="fade-up" mode="out-in" appear>
           <component
@@ -239,3 +239,4 @@ provide('loadData', loadData);
 .fade-up-enter-from { opacity: 0; transform: translateY(20px); }
 .fade-up-leave-to { opacity: 0; transform: translateY(-10px); }
 </style>
+
