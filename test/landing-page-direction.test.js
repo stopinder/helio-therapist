@@ -8,8 +8,15 @@ describe('Landing Page Direction', () => {
   const landingSource = fs.readFileSync(landingPath, 'utf8')
 
   test('restores the light photographic splash while keeping the clinical-workspace positioning', () => {
-    assert.match(landingSource, /Keep the thread of the work together\./)
-    assert.match(landingSource, /Clients, sessions, clinical thinking, documents, reflection and research/)
+    assert.match(landingSource, /Pick up where you left off\./)
+    assert.match(landingSource, /Before your next session/)
+    const hero = landingSource.match(/<h1>[\s\S]*?<\/section>/)?.[0] || ''
+    assert.match(hero, /Free for up to five active clients/)
+    assert.match(hero, /No card required/)
+    assert.match(hero, /playTour/)
+    for (const [, target] of landingSource.matchAll(/href="#([\w-]+)"/g)) {
+      assert.ok(landingSource.includes(`id="${target}"`), `Missing anchor ${target}`)
+    }
     assert.match(landingSource, /Helios · Clinical workspace for therapists/)
     assert.match(landingSource, /helios-opening-light\.webp/)
     assert.match(landingSource, /class="hero-background"/)
