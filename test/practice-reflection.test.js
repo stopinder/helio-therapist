@@ -24,8 +24,7 @@ function fixture() {
     therapist_user_id: userId,
     source_version: 1,
     deleted_at: null,
-    original_transcript:
-      'Fictional Client: Silence. Therapist: What did you notice?',
+    original_transcript: 'Client: Silence.\nTherapist: What did you notice?',
   }
   const tables = {
     clients: [
@@ -33,6 +32,7 @@ function fixture() {
     ],
     sessions,
     zoom_transcripts: [transcript],
+    session_capture_drafts: [],
   }
   const db = {
     from(table) {
@@ -84,11 +84,12 @@ function fixture() {
       )
       const sources = JSON.parse(request.messages[1].content)
       const result = {
-        observations: sources.map(({ source, passages }) => ({
-          source,
-          fragment: passages[0].slice(0, 30),
-          observation: 'Pause',
-        })),
+        observations: Object.fromEntries(
+          sources.map(({ source }) => [
+            'session_' + source,
+            { turn: 1, observation: 'Pause' },
+          ]),
+        ),
         reflection: 'Possible pause',
         noticed: 'What?',
         assumptions: 'How?',
@@ -138,11 +139,9 @@ test('rejects a fabricated quote', async () => {
     run = params.generate
   params.generate = async (r) => {
     const out = await run(r)
-    out.completion.choices[0].message.content =
-      out.completion.choices[0].message.content.replace(
-        '[client]',
-        'fabricated',
-      )
+    const payload = JSON.parse(out.completion.choices[0].message.content)
+    payload.observations.session_1.fragment = 'fabricated'
+    out.completion.choices[0].message.content = JSON.stringify(payload)
     return out
   }
   await assert.rejects(reflectOnPractice(params), { status: 502 })

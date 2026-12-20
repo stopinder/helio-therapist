@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node node_modules/vite/bin/vite.js build",
+    "postbuild": "node scripts/qa/daniel-reflection-check.mjs",
     "preview": "vite preview",
     "test": "node --test \"test/**/*.test.js\"",
     "test:e2e": "playwright test",
