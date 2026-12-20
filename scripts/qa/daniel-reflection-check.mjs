@@ -19,7 +19,7 @@ const release =
   )
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/daniel-practice-evidence'
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/practice-dialogue-v3'
 if (!release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
@@ -27,36 +27,52 @@ if (!process.env.OPENAI_API_KEY) {
   process.exit(0)
 }
 const ai = new OpenAI({ timeout: 60000, maxRetries: 0 })
-const model = getTextModel(AI_FEATURES.REFLECTION_ANALYSIS)
-async function generate({ messages, temperature, responseFormat, maxTokens }) {
-  const completion = await ai.chat.completions.create({
-    model,
+const chosen = getTextModel(
+  AI_FEATURES.REFLECTION_ANALYSIS,
+  'practice-reflection-v3',
+)
+for (const model of new Set(['gpt-4o-mini', chosen])) {
+  async function generate({
     messages,
-    ...buildTemperatureParams(model, temperature),
-    ...buildTokenLimitParams(model, maxTokens),
-    response_format: responseFormat,
-  })
-  return { completion }
-}
-for (const selected of [daniel.slice(-1), daniel]) {
-  const sources = selected.map(({ text }, index) => ({
-    source: index + 1,
-    kind: 'Transcript',
-    passages: [roleText(text)],
-  }))
-  try {
-    const result = await generatePracticeReflection(sources, generate)
-    const { evidence, ...reflection } = result
-    console.info('DanielQA', selected.length, model, JSON.stringify(reflection))
-    for (const entry of evidence)
-      console.info('DanielEvidence', selected.length, JSON.stringify(entry))
-  } catch (error) {
-    console.info(
-      'DanielQA',
-      selected.length,
-      'failed',
-      Number(error.status) || 0,
-      error.code === 'PRACTICE_EVIDENCE' ? 'unverified evidence' : 'provider',
-    )
+    temperature,
+    responseFormat,
+    maxTokens,
+  }) {
+    const completion = await ai.chat.completions.create({
+      model,
+      messages,
+      ...buildTemperatureParams(model, temperature),
+      ...buildTokenLimitParams(model, maxTokens),
+      response_format: responseFormat,
+    })
+    return { completion }
+  }
+  for (const selected of [daniel.slice(-1), daniel]) {
+    const sources = selected.map(({ text }, index) => ({
+      source: index + 1,
+      kind: 'Transcript',
+      passages: [roleText(text)],
+    }))
+    try {
+      const result = await generatePracticeReflection(sources, generate)
+      const { evidence, ...reflection } = result
+      console.info(
+        'DanielQA',
+        selected.length,
+        model,
+        JSON.stringify(reflection),
+      )
+      for (const entry of evidence)
+        console.info('DanielEvidence', selected.length, JSON.stringify(entry))
+    } catch (error) {
+      console.info(
+        'DanielQA',
+        selected.length,
+        model,
+        'failed',
+        Number(error.status) || 0,
+        error.code === 'PRACTICE_EVIDENCE' ? 'unverified evidence' : 'provider',
+      )
+    }
   }
 }

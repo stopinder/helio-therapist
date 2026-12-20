@@ -39,7 +39,7 @@ it('keeps unsent writing private and adds to supervision only by request', async
       success: true,
       data: {
         evidence: [{ source: 1, date: '2026-04-01', fragment: 'excerpt' }],
-        pace: 'Was I rushing?',
+        noticed: 'Was I rushing?', supervision: 'What did I hear?',
       },
     }),
   })
@@ -52,6 +52,7 @@ it('keeps unsent writing private and adds to supervision only by request', async
     sessionIds: [1],
   })
   expect(createQuickReflection).not.toHaveBeenCalled()
+  expect(w.findAll('[aria-label^="Add question:"]')).toHaveLength(2)
   await w.get('[aria-label="Add question: Was I rushing?"]').trigger('click')
   createQuickReflection.mockResolvedValue({ id: 'mine' })
   await btn(w, 'Save privately').trigger('click')
