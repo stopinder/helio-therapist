@@ -222,9 +222,6 @@ const props = defineProps({
 })
 const questions = {
   noticed: 'What might I have overlooked?',
-  assumptions: 'Where might my assumptions have influenced the work?',
-  pace: 'Was there a moment when I moved too quickly towards an intervention?',
-  unexplored: 'What remained unexplored?',
   supervision: 'What would I like to take to supervision?',
 }
 const expanded = ref(false),
