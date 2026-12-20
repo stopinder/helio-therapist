@@ -62,6 +62,16 @@ for (const isFree of [true, false]) {
       completion.model,
       limit,
     )
+    if (preview && promptVersion === 'practice-reflection-v5') {
+      const { reflection, together, difference } = JSON.parse(
+        completion.choices[0].message.content,
+      )
+      console.info(
+        'DanielRaw',
+        tier,
+        JSON.stringify({ reflection, together, difference }),
+      )
+    }
     return { completion }
   }
   try {

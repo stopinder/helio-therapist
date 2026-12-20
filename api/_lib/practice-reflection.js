@@ -77,19 +77,19 @@ function formatFor(numbered, closing) {
           description:
             numbered.length === 1
               ? closing
-                ? 'Name only what YOU introduced in the displayed question. Leave their reply for the next field. Under 14 words.'
+                ? 'Begin with You. Name what the therapist introduced in the displayed exchange. Under 14 words.'
                 : 'One short observation about an evidenced exchange. State any missing reply.'
               : 'Paraphrase earlier feedback about being with you in under 18 words. Include the session number. No quotations.',
         },
         together: {
           type: 'string',
           description:
-            'Start with Could their or Might their. Ask how a concrete detail of the LAST client reply might invite YOU to do something that keeps the exchange going in the same direction. Include the effect on both of you. No quotes or guessed motives. Empty if unsupported.',
+            'Start with Could their or Might their. Ask how a concrete detail of the LAST client reply might invite YOU to do something that keeps the exchange going in the same direction. Include the effect on both of you. No quotes or guessed motives. Use an empty string only if there is no recorded client reply.',
         },
         difference: {
           type: 'string',
           description:
-            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Never infer tone, resistance or enthusiasm. Empty if unsupported.',
+            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Look in previous meetings as well. Paraphrase in third person. Empty if no counterexample.',
         },
         personal: {
           type: 'string',
@@ -398,7 +398,7 @@ export function distinctSentences(...parts) {
 
 // Exclude a speculative reading if it becomes a verdict or lacks a counterpoint.
 export function combineReflection({ reflection, together, difference }) {
-  const question = clean(together),
+  const question = clean(together).replace(/\bdraw me to\b/g, 'draw you to'),
     counter = clean(difference)
   if (
     !counter ||
@@ -439,7 +439,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. In together, start from the final reply and ask what it might draw YOU into doing next, never what the client secretly means.'
+            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. Always consider the last answer alongside the earlier feedback before deciding if a mutual reading fits.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },
@@ -497,7 +497,13 @@ export async function generatePracticeReflection(sources, generate, userId) {
     result.supervision =
       'How might I check what the client made of my invitation without deciding for them?'
   if (!clean(result.reflection)) invalid()
-  const reflection = combineReflection(result)
+  const reflection = combineReflection({
+    ...result,
+    reflection: clean(result.reflection).replace(
+      /^I (invited|asked|offered|suggested|introduced)\b/,
+      'You $1',
+    ),
+  })
   const checked = checkedReflection(
     { ...result, reflection, observations, noticed },
     sources,
