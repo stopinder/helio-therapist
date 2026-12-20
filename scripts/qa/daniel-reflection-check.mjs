@@ -22,7 +22,7 @@ const release =
   )
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
-  process.env.VERCEL_GIT_COMMIT_REF === 'codex/relational-reflections'
+  process.env.VERCEL_GIT_COMMIT_REF === 'codex/shared-reflective-enquiry'
 if (!release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {

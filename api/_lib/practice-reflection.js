@@ -13,9 +13,12 @@ Per source choose a local numbered Therapist turn and describe that exact choice
 Separate observations from hypotheses. Never invent feelings, motives, dialogue, pauses or effects, even in questions. Respect explicit feedback. Agreement alone proves no benefit. Address the practitioner as you except for first-person supervision. Paraphrase clients in third person. No turn codes. Do not speak as the therapist in the reflection. No session references in questions. Describe only what you said or did. Never attribute a wish, need or feeling to the therapist.
 Write like a colleague speaking quietly to you. Plain British English. Short sentences. Avoid case-report language, jargon, ratings and conclusions about progress. Each field must add something new.`
 function focus(count) {
-  return count === 1
-    ? `Stay within this encounter. Offer one fresh observation about the meeting of your words and their reply. Notice who supplied which detail. Leave a qualification intact without translating it into a judgement about readiness. Stop at one sentence. No summary or further explanation.`
-    : `Look for a possible reciprocal pattern between an earlier meeting and meeting ${count}. Listen for the client's experience of YOU, especially a familiar difficulty that enters the room. How might your offer invite a particular response, and how might that reply draw you back into the same role? Hold this lightly against a detail that points another way. Never assume a shared motive or force a pattern. Speak to you and the two of you. No session-by-session survey.`
+  return (
+    (count === 1
+      ? 'Stay within this encounter. Explore one possible moment, never a habit.'
+      : 'Look for a possible reciprocal pattern linking earlier direct feedback about you to the last meeting. Attend to what might persist even when your approach changes.') +
+    ' Consider what the two of you might inadvertently keep going. Trace both directions: how your words shape the reply and how that reply could draw you back into a familiar move. What might this leave less room for between you? No mind reading. Never claim unconscious knowledge, equal responsibility or a hidden motive. A simple practical exchange is possible. If evidence is thin, leave the question open.'
+  )
 }
 
 function object(properties) {
@@ -74,23 +77,24 @@ function formatFor(numbered, closing) {
           description:
             numbered.length === 1
               ? closing
-                ? 'Only the last two displayed lines. One sentence under 26 words. Notice what the reply adds or leaves open, especially a small qualifier. Do not summarise.'
-                : 'One short sentence linking a documented move of yours and the response, if recorded. Preserve qualifiers.'
-              : 'In 18 words, paraphrase earlier direct feedback about you in third person without quoting it. Name the session. If none, use an observed exchange.',
+                ? 'Begin with You. Name what the therapist introduced in the displayed exchange. Under 14 words.'
+                : 'One short observation about an evidenced exchange. State any missing reply.'
+              : 'Paraphrase earlier feedback about being with you in under 18 words. Include the session number. No quotations.',
         },
-        ...(numbered.length > 1
-          ? {
-              together: {
-                type: 'string',
-                description:
-                  'Start with the latest CLIENT reply. What might that answer invite YOU to do next, and how might that take you both back somewhere familiar? Ask this as one tentative question. Then give a concrete reason you could be wrong. No labels or generic conclusions. Under 48 words.',
-              },
-            }
-          : {}),
+        together: {
+          type: 'string',
+          description:
+            'One question only. Could their last reply draw you into a move that keeps both of you doing something familiar? Specify that move in everyday words. Never say must or assume a hidden purpose. End at the question mark. Empty if unsupported.',
+        },
+        difference: {
+          type: 'string',
+          description:
+            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Use a qualifier or an alternative reading of the same exchange. No unrelated history. Empty if no counterexample.',
+        },
         personal: {
           type: 'string',
           description:
-            'Ask you about one fleeting moment of listening, attention or impulse. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
+            'Ask about hearing finalExchange.client when available. No gesture or quotation. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
         },
         angle: {
           type: 'string',
@@ -101,7 +105,7 @@ function formatFor(numbered, closing) {
         supervision: {
           type: 'string',
           description:
-            'One first-person supervision question about how the reply might shape what I do next. Use a different detail from the personal question. Avoid assumptions and abstract terminology.',
+            'A short question beginning What might I or What might we. What could be left unsaid between us? No assumption that anything is avoided. Do not repeat the shared question.',
         },
       }),
     },
@@ -373,6 +377,7 @@ export function unsupportedCue(question, sources) {
   return [
     /\bpause(?:d|s)?\b/i,
     /\btone\b/i,
+    /\blean(?:ed|ing)? (?:in|forward|back)\b/i,
     /\bsilence\b/i,
     /\bsmil(?:e|ed|ing)\b/i,
     /\bnod(?:ded|ding)?\b/i,
@@ -392,6 +397,37 @@ export function distinctSentences(...parts) {
     .join(' ')
 }
 
+// Exclude a speculative reading if it becomes a verdict or lacks a counterpoint.
+export function verifiedPersonalQuote(question, closing) {
+  const match = question.match(/(?:^|\s)['“"‘](.+?)['”"’](?=[.,?!\s]|$)/)
+  if (!match) return true
+  const phrase = match[1].toLowerCase()
+  if (!closing || !phrase) return false
+  if (/\b(they|the client) said,?\s*$/i.test(question.slice(0, match.index)))
+    return closing.client.toLowerCase().includes(phrase)
+  if (/\byou said,?\s*$/i.test(question.slice(0, match.index)))
+    return closing.therapist.toLowerCase().includes(phrase)
+  return false
+}
+
+export function combineReflection({ reflection, together, difference }) {
+  const question = clean(together)
+      .replace(/\?\s+.*$/, '?')
+      .replace(/\bdraw me to\b/g, 'draw you to'),
+    counter = clean(difference)
+  if (
+    !counter ||
+    !/^[^?]{8,300}\?$/.test(question) ||
+    !/\b(?:could|might|perhaps|possibly|wonder)\b/i.test(question) ||
+    /\b(?:unconscious(?:ly)?|secretly|deep down|clearly|must be|really want)\b/i.test(
+      question + ' ' + counter,
+    ) ||
+    ungroundedState.test(question + ' ' + counter)
+  )
+    return clean(reflection)
+  return distinctSentences(reflection, question, counter)
+}
+
 export async function generatePracticeReflection(sources, generate, userId) {
   const numbered = sources.map(numberedEvidence)
   const user = numbered.map((entry) => entry.data)
@@ -408,6 +444,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
     !/[<>@]|\[client\]|\d{6}/i.test(pair[0])
       ? { therapist: pair[1], client: pair[2] }
       : null
+  if (closing) user.at(-1).finalExchange = closing
   const responseFormat = formatFor(numbered, closing)
   const request = {
     messages: [
@@ -418,7 +455,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task.'
+            ? ' Use only finalExchange.client as the latest reply. Anchor together to its specific detail. Never attribute timing or speed. The earlier meetings supply context only. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. Always consider the last answer alongside the earlier feedback before deciding if a mutual reading fits.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },
@@ -463,6 +500,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
     !/[“”"]|\b(?:session|source)\s*#?\d+|\b(?:why|should|need|fear|anxiety|discomfort|urge|felt|wanted|avoiding)\b/i.test(
       candidate,
     ) &&
+    verifiedPersonalQuote(candidate, closing) &&
     !ungroundedState.test(candidate) &&
     !unsupportedCue(candidate, sources.slice(-1)) &&
     candidate.toLowerCase() !== clean(result.supervision).toLowerCase()
@@ -475,15 +513,14 @@ export async function generatePracticeReflection(sources, generate, userId) {
   )
     result.supervision =
       'How might I check what the client made of my invitation without deciding for them?'
-  const reflection = distinctSentences(
-    result.reflection,
-    sources.length > 1 ? result.together : '',
-  )
-  if (
-    !clean(result.reflection) ||
-    (sources.length > 1 && !clean(result.together))
-  )
-    invalid()
+  if (!clean(result.reflection)) invalid()
+  const reflection = combineReflection({
+    ...result,
+    reflection: clean(result.reflection).replace(
+      /^I (invited|asked|offered|suggested|introduced)\b/,
+      'You $1',
+    ),
+  })
   const checked = checkedReflection(
     { ...result, reflection, observations, noticed },
     sources,

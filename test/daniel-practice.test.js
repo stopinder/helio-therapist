@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { daniel } from '../scripts/qa/daniel-sessions.js'
 import {
   unsupportedCue,
+  verifiedPersonalQuote,
+  combineReflection,
   distinctSentences,
   roleText,
   personalQuestion,
@@ -91,6 +93,10 @@ test('the five-session case fits the AI budget and requires evidence from all fi
       assert.match(request.messages[0].content, /reciprocal pattern/)
       assert.equal(request.promptVersion, 'practice-reflection-v5')
       assert.equal(JSON.parse(request.messages[1].content).length, 5)
+      assert.equal(
+        JSON.parse(request.messages[1].content).at(-1).finalExchange.client,
+        'A coffee with someone from work. Twenty minutes, maybe.',
+      )
       return {
         completion: {
           choices: [{ message: { content: '{"observations":[]}' } }],
@@ -207,10 +213,68 @@ test('do not presume a pause or tone in Daniel’s last exchange', () => {
   const last = [{ passages: [roleText(daniel.at(-1).text)] }]
   assert.ok(unsupportedCue('Recall your pause before asking.', last))
   assert.ok(unsupportedCue('What about their tone?', last))
+  assert.ok(unsupportedCue('Did you notice yourself leaning in?', last))
   assert.ok(!unsupportedCue('Where was your attention?', last))
   assert.ok(
     !unsupportedCue('What happened in the silence?', [
       { passages: ['Client: I wanted to fill that silence.'] },
     ]),
+  )
+})
+
+test('retain a shared possibility with a counterpoint, never a verdict', () => {
+  const reflection = 'You asked about size.'
+  const together =
+    'Could a precise answer invite you to start measuring together?'
+  const difference = 'They also chose the activity themselves.'
+  assert.equal(
+    combineReflection({ reflection, together, difference }),
+    [reflection, together, difference].join(' '),
+  )
+  for (const q of [
+    'You both avoid uncertainty.',
+    'Could you be unconsciously avoiding silence?',
+    'Are you both avoiding this?',
+  ]) {
+    assert.equal(
+      combineReflection({ reflection, together: q, difference }),
+      reflection,
+    )
+  }
+  assert.equal(combineReflection({ reflection, together }), reflection)
+})
+
+test('keep the qualified question and omit appended speculation', () => {
+  const question = 'Could their answer invite you to keep planning together?'
+  const reflection = 'You offered a choice.'
+  const difference = 'They named their own idea.'
+  assert.equal(
+    combineReflection({
+      reflection,
+      together: question + ' That must be the reason.',
+      difference,
+    }),
+    [reflection, question, difference].join(' '),
+  )
+})
+
+test('keep therapist wording out of attributed client quotations', () => {
+  const pair = {
+    client: 'A coffee. Twenty minutes, maybe.',
+    therapist: 'Without making this an ordeal?',
+  }
+  assert.equal(
+    verifiedPersonalQuote(
+      "Where did your attention go when they said, 'without making this an ordeal'?",
+      pair,
+    ),
+    false,
+  )
+  assert.equal(
+    verifiedPersonalQuote(
+      "Where did your attention go when they said, 'Twenty minutes, maybe'?",
+      pair,
+    ),
+    true,
   )
 })
