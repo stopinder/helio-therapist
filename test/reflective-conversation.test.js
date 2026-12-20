@@ -44,3 +44,23 @@ test('only sends reviewed dialogue fields, no lookup or persistence', async () =
   })
   assert.equal(result.reply, 'What did you notice?')
 })
+test('a correction starts from the new words without carrying an earlier interpretation forward', async () => {
+  await reviewJournal({
+    body: {
+      ...body,
+      writing: 'No, it was different.',
+      context: 'older context',
+      history: [{ you: 'older words', reply: 'older theory' }],
+    },
+    generate: async ({ messages }) => {
+      assert.ok(!JSON.stringify(messages).includes('older'))
+      assert.equal(
+        JSON.parse(messages.at(-1).content).latest,
+        'No, it was different.',
+      )
+      return {
+        completion: { choices: [{ message: { content: 'Understood.' } }] },
+      }
+    },
+  })
+})
