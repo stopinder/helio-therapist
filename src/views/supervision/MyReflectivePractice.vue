@@ -1,11 +1,14 @@
 <template>
   <div class="mx-auto max-w-5xl space-y-6 journal-page px-4 pt-4 md:px-9 md:pt-9">
     <header class="space-y-2 border-b border-border-muted pb-5">
-      <h1 class="type-page-title text-ink">My reflective practice</h1>
-      <p class="text-ink-secondary">
-        Your private writing over time. Compare what you noticed, how you
-        responded and what remains open.
-      </p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="type-page-title text-ink">My reflective practice</h1>
+        <div class="flex gap-4 text-action-link text-body-sm">
+          <a href="/supervision/practice-reflection">Therapist Stance</a>
+          <a href="/supervision/workspace">Supervision ↗</a>
+        </div>
+      </div>
+      <p class="text-ink-secondary">Your private journal, recurring themes and changes over time.</p>
     </header>
     <p v-if="loading" role="status">Opening your reflections…</p>
     <div v-else-if="failed" role="alert">
@@ -34,14 +37,31 @@
           Unresolved questions only</label
         >
       </div>
+      <nav class="tabs" aria-label="Reflective practice">
+        <button v-for="(title,key) in views" :key="key" type="button" :aria-pressed="view===key" @click="show(key)">{{title}}</button>
+      </nav>
+      <div class="flex flex-wrap items-center gap-3">
+        <input type="search" aria-label="Search reflections" placeholder="Search reflections…" class="min-w-0 flex-1 rounded-control border border-border bg-surface px-3 py-2" v-model="search" @input="picked=[]"/>
+        <select v-if="allThemes.length" v-model="theme" @change="picked=[]" aria-label="Filter by theme" class="max-w-full rounded-control border border-border bg-surface p-2">
+          <option value="">All themes</option>
+          <option v-for="tag in allThemes" :key="tag" :value="tag">{{tag}}</option>
+        </select>
+        <button v-if="theme||unresolved||search" class="text-action-link underline" @click="clear">Clear filters</button>
+      </div>
+      <div v-if="view==='journal'" class="flex flex-wrap items-center gap-3">
+        <h2 class="font-serif text-xl font-semibold">Private journal · {{filtered.length}}</h2>
+        <button v-if="recurring.length" class="text-action-link underline" @click="show('patterns')">{{recurring.length}} recurring themes →</button>
+        <button class="text-action-link underline" @click="show('patterns')">Explore writing with AI</button>
+      </div>
+      <div v-if="view==='patterns'" class="space-y-5">
+      <JournalPatterns :key="JSON.stringify([client,theme,unresolved,search,filtered.map(r=>r.id)])" :rows="filtered" :label="label" />
       <section
         v-if="scope.length"
         class="space-y-3 rounded-panel bg-surface-muted p-5"
       >
         <h2 class="font-serif text-xl font-semibold">What keeps coming up?</h2>
         <p class="text-body-sm">
-          Based on themes you selected in separate entries. Older free writing
-          stays in your journal and isn’t automatically labelled.
+          Select a recurring theme to see the entries behind it. Counts cover the selected client or practice.
         </p>
         <p v-if="!recurring.length">
           Select a theme in two reflections to see it here.
@@ -66,14 +86,35 @@
           </p>
           <button
             class="text-action-link underline"
-            @click="picked = [filtered.at(-1).id, filtered[0].id]"
+            @click="compareEnds"
           >
             Compare earliest and latest
           </button>
         </div>
       </section>
-      <JournalPatterns :key="JSON.stringify([client,theme,unresolved])" :rows="filtered" :label="label" />
-      <section v-if="comparison.length === 2" class="space-y-3">
+
+      <details v-if="filtered.length" @toggle="mapOpen=$event.target.open">
+        <summary class="cursor-pointer text-action-link">Activity, triggers and recorded themes</summary>
+        <Insights v-if="mapOpen" :reflections="filtered"/>
+      </details>
+      </div>
+      <div v-if="view==='change' && filtered.length" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-serif text-xl font-semibold">How did I respond?</h2>
+          <button v-if="filtered.length>1" class="button-secondary" @click="compareEnds">Compare earliest and latest</button>
+        </div>
+        <ol class="border-l-2 border-border-muted pl-4 space-y-4">
+          <li v-for="r in [...filtered].reverse()" :key="r.id">
+            <button type="button" class="text-left text-action-link" @click="readEntry(r)">{{label(r)}} · {{response(r)}} →</button>
+            <p class="mt-1 text-body-sm text-ink-secondary">{{recognition(r)}}</p>
+          </li>
+        </ol>
+        <details @toggle="growthOpen=$event.target.open">
+          <summary class="cursor-pointer text-action-link">Recurring themes, learning and development</summary>
+          <Growth v-if="growthOpen" :key="JSON.stringify([client,theme,unresolved,search])" :allow-whole-practice="!client&&!theme&&!search&&!unresolved" :reflections="filtered"/>
+        </details>
+      </div>
+      <section ref="comparePanel" tabindex="-1" v-if="comparison.length === 2" class="space-y-3">
         <div class="flex justify-between">
           <h2 class="font-serif text-xl">Then and now</h2>
           <button class="text-action-link" @click="picked = []">
@@ -95,18 +136,7 @@
           familiar?
         </p>
       </section>
-      <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 class="font-serif text-xl">
-          Private journal · {{ filtered.length }}
-        </h2>
-        <button
-          v-if="theme || unresolved"
-          class="text-action-link underline"
-          @click="clear"
-        >
-          Clear filters
-        </button>
-      </div>
+      <h2 v-if="view!=='journal'" class="font-serif text-xl">Related entries · {{filtered.length}}</h2>
       <p v-if="!filtered.length">
         {{
           scope.length
@@ -156,15 +186,22 @@
           }}
           ·
           {{
-            r.workspace_content.guidedPractice.tags.join(' · ') ||
+            r.workspace_content?.guidedPractice?.tags.join(' · ') ||
             'Written reflection'
           }}
         </p>
-        <details class="mt-2">
+        <details class="mt-2" :id="'reflection-'+r.id">
           <summary class="cursor-pointer text-action-link">
-            Read reflection
+            {{entryTitle(r)}}
           </summary>
           <p class="my-3 whitespace-pre-wrap break-words">{{ r.body }}</p>
+          <div class="flex flex-wrap gap-4 text-action-link text-body-sm">
+            <button v-if="r.workspace_content?.quickCaptureState==='captured'" @click="$emit('develop-reflection',r)">Develop reflection</button>
+            <button @click="$emit('open-reflection',r)">Review and map</button>
+            <button v-if="r.client_id && r.session_ref" @click="$emit('go-to-session',r)">Open session</button>
+            <button v-else-if="!r.workspace_content?.guidedPractice && !r.client_id" @click="$emit('edit-reflection',r)">Edit</button>
+            <button @click="$emit('delete-reflection',r)">Delete</button>
+          </div>
         </details>
         <p v-if="saveError === r.id" role="alert">
           Could not update supervision. Try again.
@@ -175,23 +212,30 @@
 </template>
 <script setup>
 import JournalPatterns from "../../components/workspace/JournalPatterns.vue"
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch, nextTick, inject, defineAsyncComponent } from 'vue'
+defineOptions({inheritAttrs:false})
+defineEmits(['open-reflection','edit-reflection','go-to-session','develop-reflection','delete-reflection'])
+const Growth=defineAsyncComponent(()=>import('./SupervisionGrowth.vue'))
+const Insights=defineAsyncComponent(()=>import('./SupervisionInsights.vue'))
 import { useRoute } from 'vue-router'
 import {
   practiceHistory,
   setReflectionSupervisionSelection,
 } from '../../lib/reflections.js'
-import { areas, patterns } from '../../lib/guidedPractice.js'
+import { areas } from '../../lib/guidedPractice.js'
 const route = useRoute()
-const rows = ref([]),
+const shared=inject('practiceJournal',null)
+const views={journal:'Journal',patterns:'Patterns',change:'Change over time'}
+const view=ref('journal'), search=ref(''), comparePanel=ref(null), mapOpen=ref(false),growthOpen=ref(false)
+const rows = shared?.rows || ref([]),
   client = ref(
     typeof route.query.client === 'string' ? route.query.client : '',
   ),
   picked = ref([]),
   theme = ref(''),
   unresolved = ref(false)
-const loading = ref(true),
-  failed = ref(false),
+const loading = shared?.loading || ref(true),
+  failed = shared?.failed || ref(false),
   saving = ref(false),
   saveError = ref(null)
 const clients = computed(() => {
@@ -205,12 +249,29 @@ const clients = computed(() => {
 const scope = computed(() =>
   rows.value.filter((r) => !client.value || r.client_id === client.value),
 )
-const recurring = computed(() => patterns(scope.value))
+const rowTags=r=>[...new Set([...(r.workspace_content?.guidedPractice?.tags||[]),r.theme,r.workspace_content?.reflectiveMap?.innerPosition].filter(Boolean))]
+const allThemes=computed(()=>[...new Set(scope.value.flatMap(rowTags))].sort())
+const recurring = computed(() => allThemes.value.map(tag=>[tag,scope.value.filter(r=>rowTags(r).includes(tag))]).filter(([,rs])=>rs.length>=2).sort((a,b)=>b[1].length-a[1].length))
+const entryTitle=r=>r.workspace_content?.fictionalSample ? r.body.split('\n')[0].replace(/^Reflect on my practice · /,'') : 'Read reflection'
+const recognition=r=>r.body?.split('What am I beginning to recognise?\n')[1]?.split('\n\n')[0] || r.workspace_content?.reflectiveMap?.spaceCreated || r.body?.slice(0,160)
+function show(key){view.value=key;mapOpen.value=growthOpen.value=false}
+function compareEnds(){picked.value=[filtered.value.at(-1).id,filtered.value[0].id]}
+async function readEntry(row){
+  await nextTick()
+  const el=document.getElementById('reflection-'+row.id)
+  if(el){el.open=true;el.scrollIntoView?.({block:'center'})}
+}
+watch(()=>route.query.view, v=>show(Object.hasOwn(views,v)?v:'journal'),{immediate:true})
+watch(()=>route.query.client,v=>{client.value=typeof v==='string'?v:'';clear()})
+watch(comparisonSource, async pair=>{if(pair.length===2){await nextTick();comparePanel.value?.focus()}})
+function comparisonSource(){return picked.value}
+
 const filtered = computed(() =>
   scope.value.filter((r) => {
     const g = r.workspace_content?.guidedPractice
     return (
-      (!theme.value || g?.tags.includes(theme.value)) &&
+      (!theme.value || rowTags(r).includes(theme.value)) &&
+      (!search.value.trim() || [r.body,r.clients?.display_name,r.session_ref,...rowTags(r)].join(' ').toLowerCase().includes(search.value.trim().toLowerCase())) &&
       (!unresolved.value || g?.unresolved || r.supervision_question?.trim())
     )
   }),
@@ -219,9 +280,9 @@ const comparison = computed(() =>
   filtered.value.filter((r) => picked.value.includes(r.id)).reverse(),
 )
 const response = (r) =>
-  r.workspace_content.guidedPractice.tags
+  r.workspace_content?.guidedPractice?.tags
     .filter((t) => areas[2].options.includes(t))
-    .join(' · ') || 'No response selected'
+    .join(' · ') || r.workspace_content?.reflectiveMap?.innerPosition || 'No response selected'
 const label = (r) =>
   [
     new Date(r.created_at).toLocaleString('en-GB', {
@@ -237,11 +298,13 @@ function toggleTheme(tag) {
   picked.value = []
 }
 function clear() {
+  search.value=''
   theme.value = ''
   picked.value = []
   unresolved.value = false
 }
 async function load() {
+  if(shared)return shared.load()
   loading.value = true
   failed.value = false
   try {
@@ -252,7 +315,7 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(()=>{if(!shared) load()})
 async function select(row) {
   saving.value = true
   saveError.value = null
@@ -268,6 +331,11 @@ async function select(row) {
 }
 </script>
 <style scoped>
+.tabs {display:flex;gap:1.4rem;border-bottom:1px solid #cad7d6;flex-wrap:wrap;row-gap:0}
+.tabs button {padding:.75rem 0;border-bottom:3px solid transparent;font-weight:600}
+.tabs button[aria-pressed=true] {border-color:#15655f;color:#155f59}
+@media(max-width:520px){.tabs{gap:.85rem;font-size:.875rem}}
+
 .journal-page {
   padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
@@ -276,4 +344,5 @@ async function select(row) {
   color: white;
 }
 </style>
+
 

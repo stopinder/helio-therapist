@@ -2,7 +2,7 @@
   <div class="mx-auto max-w-6xl space-y-10 p-4 pb-20 md:p-10">
     <header class="max-w-4xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3"><p class="type-eyebrow text-action-link">Reflective mapping</p><HelpLink topic="practice-map" label="How Practice Map works" /></div>
-      <h1 class="text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">Practice Map</h1>
+      <h2 class="text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">Recorded themes and activity</h2>
       <p class="max-w-3xl text-base leading-7 text-ink-secondary">
         A changing picture of what you have noticed in yourself across the work — alongside recurring themes in your reflections.
       </p>
@@ -204,13 +204,14 @@ const themeTrends = computed(() => {
   const previousBoundary = daysAgo(60)
   const counts = new Map()
   for (const reflection of props.reflections) {
-    if (!reflection.theme) continue
-    if (!counts.has(reflection.theme)) counts.set(reflection.theme, { name: reflection.theme, total: 0, recent: 0, previous: 0 })
-    const entry = counts.get(reflection.theme)
+    for (const tag of new Set([reflection.theme,...(reflection.workspace_content?.guidedPractice?.tags || [])].filter(Boolean))) {
+    if (!counts.has(tag)) counts.set(tag, { name: tag, total: 0, recent: 0, previous: 0 })
+    const entry = counts.get(tag)
     entry.total += 1
     const date = new Date(reflection.created_at)
     if (date >= recentBoundary) entry.recent += 1
     else if (date >= previousBoundary) entry.previous += 1
+    }
   }
   return [...counts.values()]
     .map(entry => {
@@ -238,3 +239,4 @@ const reflectiveQuestions = [
   'Which of these observations deserves a human supervision conversation rather than a private conclusion?'
 ]
 </script>
+

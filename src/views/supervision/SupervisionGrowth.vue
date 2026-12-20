@@ -2,7 +2,7 @@
   <div class="mx-auto max-w-6xl space-y-8 px-4 pt-4 pb-24 md:px-10 md:pt-10 md:pb-28">
     <header class="max-w-4xl space-y-4">
       <p class="type-eyebrow text-action-link">Professional development</p>
-      <h1 class="text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">Growth</h1>
+      <h2 class="text-3xl font-semibold tracking-[-0.03em] text-ink md:text-4xl">Learning and development</h2>
       <p class="max-w-3xl text-base leading-7 text-ink-secondary">
         See what is recurring, what has appeared recently, and where your own reflections suggest a useful learning edge.
       </p>
@@ -14,18 +14,19 @@
     </section>
 
     <template v-else>
-      <section class="rounded-panel border border-border-muted bg-surface-subtle p-6 shadow-sm md:p-7">
+      <section v-if="allowWholePractice && directPracticeReflections.length >= 2" class="rounded-panel border border-border-muted bg-surface-subtle p-6 shadow-sm md:p-7">
         <div class="max-w-4xl">
           <p class="type-eyebrow text-action-link">AI longitudinal reflection</p>
           <h2 class="mt-2 text-2xl font-semibold text-ink">What is changing in your practice?</h2>
           <p class="mt-3 text-sm leading-6 text-ink-secondary">
             Helios compares your directly practice-based reflections across time and looks for recurring tensions, shifts in how you notice and respond, contradictions worth exploring, and specific questions for supervision.
           </p>
+          <label class="mt-4 flex gap-2"><input type="checkbox" v-model="consent" :disabled="aiSummaryLoading" /> I consent to sending eligible practice reflections across all clients to OpenAI for this summary.</label>
           <div class="mt-4 flex flex-wrap items-center gap-3">
             <AppButton
               variant="primary"
               @click="generateLongitudinalSummary"
-              :disabled="aiSummaryLoading || directPracticeReflections.length < 2"
+              :disabled="!consent || aiSummaryLoading || directPracticeReflections.length < 2"
               class="px-5 py-3"
             >
               <span v-if="aiSummaryLoading" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>
@@ -230,9 +231,11 @@ import AppButton from '../../components/ui/AppButton.vue'
 const props = defineProps({
   reflections: { type: Array, default: () => [] },
   loading: Boolean,
+  allowWholePractice: Boolean,
   themes: { type: Array, default: () => [] }
 })
 
+const consent = ref(false)
 const aiSummaryLoading = ref(false)
 const aiSummary = ref(null)
 const aiSummaryError = ref('')
@@ -242,7 +245,8 @@ const directPracticeReflections = computed(() => props.reflections.filter(reflec
 ))
 
 async function generateLongitudinalSummary() {
-  if (aiSummaryLoading.value || directPracticeReflections.value.length < 2) return
+  if (!props.allowWholePractice || !consent.value || aiSummaryLoading.value || directPracticeReflections.value.length < 2) return
+  consent.value = false
   aiSummaryLoading.value = true
   aiSummaryError.value = ''
 
@@ -330,10 +334,7 @@ function buildCounts(items) {
   return [...counts.values()].sort((a, b) => b.count - a.count)
 }
 
-const themeThreads = computed(() => buildCounts(props.reflections.map(reflection => ({
-  label: reflection.theme,
-  date: reflectionDate(reflection)
-}))).filter(item => item.count > 1))
+const themeThreads = computed(() => buildCounts(props.reflections.flatMap(reflection => [...new Set([reflection.theme,...(reflection.workspace_content?.guidedPractice?.tags || [])])].map(label => ({label,date:reflectionDate(reflection)})))).filter(item => item.count > 1))
 
 const positionThreads = computed(() => buildCounts(mappedReflections.value.map(({ reflection, map }) => ({
   label: map.innerPosition,
@@ -375,6 +376,7 @@ function countLabels(reflections) {
   for (const reflection of reflections) {
     const labels = [
       clean(reflection.theme),
+      ...(reflection.workspace_content?.guidedPractice?.tags || []),
       clean(reflectiveMapFor(reflection)?.innerPosition)
     ].filter(Boolean)
 
@@ -455,3 +457,4 @@ const nextSteps = computed(() => learningEdges.value.slice(0, 4).map(edge => {
   }
 }))
 </script>
+
