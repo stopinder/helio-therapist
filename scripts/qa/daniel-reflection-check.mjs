@@ -45,6 +45,7 @@ for (const model of new Set(['gpt-4o-mini', chosen])) {
       ...buildTokenLimitParams(model, maxTokens),
       response_format: responseFormat,
     })
+    if (preview) console.info('SyntheticDraft', model, completion.choices[0].message.content)
     return { completion }
   }
   for (const selected of [daniel.slice(-1), daniel]) {
