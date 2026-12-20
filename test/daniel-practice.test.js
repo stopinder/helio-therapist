@@ -85,6 +85,8 @@ test('the five-session case fits the AI budget and requires evidence from all fi
     generatePracticeReflection(sources, async (request) => {
       sent = true
       assert.ok(JSON.stringify(request).length < 12000)
+      assert.match(request.messages[0].content, /reciprocal pattern/)
+      assert.equal(request.promptVersion, 'practice-reflection-v4')
       assert.equal(JSON.parse(request.messages[1].content).length, 5)
       return {
         completion: {
@@ -113,6 +115,7 @@ test('the model selects a therapist turn, never supplies the quotation itself', 
   ]
   const run = (turn) =>
     generatePracticeReflection(sources, async (request) => {
+      assert.match(request.messages[0].content, /Stay within this encounter/)
       assert.deepEqual(
         request.responseFormat.json_schema.schema.properties.observations
           .properties.session_1.properties.turn.enum,
