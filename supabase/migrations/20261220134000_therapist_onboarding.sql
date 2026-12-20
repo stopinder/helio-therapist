@@ -37,6 +37,12 @@ end $body$;
 revoke all on function public.therapist_onboarding(text) from public,anon;
 grant execute on function public.therapist_onboarding(text) to authenticated;
 
+-- Only full Supabase Auth schemas supply confirmation and soft-deletion dates.
+-- The onboarding RPC also works with minimal Auth installations.
+do $report$
+begin
+if (select count(*) from information_schema.columns where table_schema='auth'
+    and table_name='users' and column_name in ('created_at','email_confirmed_at','deleted_at')) = 3 then
 create view private.onboarding_totals as
 select (u.created_at at time zone 'UTC')::date signup_day,
   count(*) registrations,
@@ -50,3 +56,5 @@ select (u.created_at at time zone 'UTC')::date signup_day,
 from auth.users u left join private.therapist_onboarding o on o.user_id=u.id
 where u.deleted_at is null group by 1;
 revoke all on private.onboarding_totals from public,anon,authenticated;
+end if;
+end $report$;
