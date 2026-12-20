@@ -59,7 +59,7 @@ export function buildTemperatureParams(model, temperature) {
 }
 
 export async function runTextAI({
-  feature, userId, promptVersion = null, messages, temperature,
+  feature, userId, standardSummary = false, promptVersion = null, messages, temperature,
   maxTokens, responseFormat, maxRetries, timeout = 20000
 }) {
   if (!Object.values(AI_FEATURES).includes(feature)) throw new Error(`Unknown AI feature: ${feature}`);
@@ -75,12 +75,15 @@ export async function runTextAI({
   // reserves one Free action. A missing DB/RPC fails CLOSED, before OpenAI.
   // Validation occurs in Postgres before consuming an allowance unit.
   const requestChars = JSON.stringify({ messages, responseFormat }).length;
+  // Keep the original feature for model selection and analytics.
+  const standard = feature === AI_FEATURES.TRANSCRIPT_CLINICAL_SUMMARY ||
+    (feature === AI_FEATURES.CLIENT_SESSION_SUMMARY && standardSummary === true);
   const freeOutputLimit = Number.isInteger(maxTokens) && maxTokens > 0
-    ? Math.min(maxTokens, FREE_AI_MAX_OUTPUT_TOKENS)
+    ? (standard ? Math.min(maxTokens, 4000) : Math.min(maxTokens, FREE_AI_MAX_OUTPUT_TOKENS))
     : FREE_AI_MAX_OUTPUT_TOKENS;
 
   let usedFreeCredits = await reserveAiBudget({
-    userId, feature, requestChars, maxOutputTokens: freeOutputLimit
+    userId, feature: standard ? 'client.standard_summary' : feature, requestChars, maxOutputTokens: freeOutputLimit
   });
 
   const isFree = usedFreeCredits !== null;

@@ -21,7 +21,7 @@ function client(data, error = null) {
 }
 
 test('Free budget is deliberately bounded and low cost', () => {
-  assert.equal(FREE_AI_MONTHLY_ACTIONS, 5);
+  assert.equal(FREE_AI_MONTHLY_ACTIONS, 20);
   assert.equal(FREE_AI_MAX_INPUT_CHARS, 12000);
   assert.equal(FREE_AI_MAX_OUTPUT_TOKENS, 1000);
   assert.equal(FREE_AI_TEXT_MODEL, 'gpt-4o-mini');
@@ -63,7 +63,7 @@ test('Oversize requests, missing RPC and malformed data fail closed', async () =
     }), e => e.status === status && isBudgetError(e));
   }
   await assert.rejects(reserveAiBudget({
-    userId: 'free-user', feature: 'reflection.analysis', supabase: client(6)
+    userId: 'free-user', feature: 'reflection.analysis', supabase: client(21)
   }), { code: 'AI_BUDGET_UNAVAILABLE', status: 503 });
   await assert.rejects(reserveAiBudget({
     userId: 'free-user', feature: 'reflection.analysis',
