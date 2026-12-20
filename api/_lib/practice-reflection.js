@@ -77,19 +77,19 @@ function formatFor(numbered, closing) {
           description:
             numbered.length === 1
               ? closing
-                ? 'One short observation contrasting your wording with a small detail of their reply. No recap. Under 18 words.'
+                ? 'Name only what YOU introduced in the displayed question. Leave their reply for the next field. Under 14 words.'
                 : 'One short observation about an evidenced exchange. State any missing reply.'
-              : 'One short sentence paraphrasing earlier feedback about being with you. Name the session. If none, use an earlier exchange.',
+              : 'Paraphrase earlier feedback about being with you in under 18 words. Include the session number. No quotations.',
         },
         together: {
           type: 'string',
           description:
-            'One tentative question to you. Could your move and their reply together keep a particular way of relating going? Show the return pull on YOU in their actual words. No labels. Under 32 words. Empty if unsupported.',
+            'Start with Could their or Might their. Ask how a concrete detail of the LAST client reply might invite YOU to do something that keeps the exchange going in the same direction. Include the effect on both of you. No quotes or guessed motives. Empty if unsupported.',
         },
         difference: {
           type: 'string',
           description:
-            'One short detail that genuinely challenges that reading or supports a simpler explanation. Empty if unavailable or no shared question.',
+            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Never infer tone, resistance or enthusiasm. Empty if unsupported.',
         },
         personal: {
           type: 'string',
@@ -105,7 +105,7 @@ function formatFor(numbered, closing) {
         supervision: {
           type: 'string',
           description:
-            'One brief first-person question about what might be harder for us to say or notice together. Use a specific detail. No advice, presumed avoidance or repetition.',
+            'A short question beginning What might I or What might we. What could be left unsaid between us? No assumption that anything is avoided. Do not repeat the shared question.',
         },
       }),
     },
@@ -439,7 +439,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task.'
+            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. In together, start from the final reply and ask what it might draw YOU into doing next, never what the client secretly means.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },
