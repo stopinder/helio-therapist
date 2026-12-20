@@ -10,11 +10,11 @@ const instruction = `Support a psychotherapist reflecting on their own practice.
 For each source choose one numbered Therapist turn [1], [2], etc. Cite the local number as turn, then briefly describe the practitioner choice in that exact line. Client and Other turns are context only. For a numbered Record excerpt describe only what was documented. If evidence is insufficient, leave the observation empty. Never assign a client's suggestion to the therapist. Distinguish the invitation from who proposed the actual plan. Never infer inner states, diagnosis, risk or causal impact. No names, grading or prescriptions.
 Write to the therapist as you. Every claim, including the premise of each question, must be observable. Never supply the therapist's emotions, motives or wishes even hypothetically or in the first person. Describe choices. Do not equate agreement with benefit. No invented dialogue.
 Study what the two people create together. Write directly to the practitioner. Use short everyday words. Paraphrase client speech in third person to avoid confusing speakers. Quote only short therapist phrases. Keep turn numbers out of prose. Keep tentative language tentative. Distinguish the client's actual reply from your interpretation. Respect explicit feedback as evidence. Never ask whether something happened when the client already said it did. With records alone, name gaps rather than imagining an exchange.
-Ask two distinct open questions, one sentence each. No session numbers in questions. No generic prompts, praise, jargon or further tasks. Plain British English, under 165 words total.`
+Write one open supervision question. The app separately asks about my inner response to the selected final therapist turn. No session numbers in questions. No generic prompts, praise, jargon or further tasks. Plain British English, under 165 words total.`
 function focus(count) {
   return count === 1
     ? `Stay within this encounter. Find a hinge where the therapist's words shape what can happen next. Trace client cue, exact therapist wording and immediate client reply. Who introduced the frame and who supplied the content? Examine how the therapist takes up or redirects the client's own language. Give a competing reading grounded in the same words and one thing the reply cannot settle.`
-    : `Read all selected encounters in order. Trace one reciprocal pattern, prioritising where something outside therapy happens between the two people. Anchor the original interaction, the response to feedback and the final exchange by session number. Separate a later recollection from the event. Describe how the therapist participated and any attempted repair without assuming success. Look for evidence against repetition, especially the client's requests before the last exchange. End with what is newly uncertain about the therapist's contribution. No recap.`
+    : `Read all selected encounters in order. Trace one reciprocal pattern, prioritising where something outside therapy happens between the two people. Anchor the original interaction, the response to feedback and the final exchange by session number. Separate a later recollection from the event. Describe how the therapist participated and any attempted repair without assuming success. Look for evidence against repetition, especially the client's requests before the last exchange. End with what is newly uncertain about the therapist's contribution. No recap. Never infer pauses, tone or timing from plain text.`
 }
 
 function object(properties) {
@@ -72,21 +72,14 @@ function formatFor(numbered) {
           type: 'string',
           description:
             numbered.length === 1
-              ? 'Name the concrete proposal and who made it. Contrast what your exact phrase made possible with what your wording had already decided. Keep any hesitation visible.'
-              : 'Compare an early exchange with the final one using (session N) after each. What specifically did the client request before that final moment? How does that change the meaning of your later move? Include attempted repair.',
+              ? 'Begin with the specific detail of the final client reply, including any qualifiers, then examine your contribution. Contrast what your exact phrase made possible with what your wording had already decided. Keep any hesitation visible.'
+              : 'Compare an early exchange with the final one using (session N) after each. What specifically did the client request before that final moment? How does that change the meaning of your later move? Include attempted repair AND the concrete final client reply.',
         },
-        ...Object.fromEntries(
-          keys.map((key) => [
-            key,
-            {
-              type: 'string',
-              description:
-                key === 'supervision'
-                  ? 'One short How or What question in my voice. Pick a specific phrase from my final intervention. Could the very way I give room also constrain the reply between us? No session numbers.'
-                  : 'Ask what the therapist noticed in themselves as they made a concrete move shown in the transcript. Under 24 words. No session numbers or presumed reactions.',
-            },
-          ]),
-        ),
+        supervision: {
+          type: 'string',
+          description:
+            'One short How or What question in my voice. Pick a specific phrase from my intervention. Explore my part in a possible tension between us without predicting the answer. No session numbers.',
+        },
       }),
     },
   }
@@ -318,7 +311,7 @@ export function checkedReflection(output, sources) {
   if (
     new Set(prompts).size !== keys.length ||
     prompts.some((q) => /\b(?:session|source)\s*#?\d+/i.test(q)) ||
-    Object.values(fields)
+    [fields.reflection, fields.supervision, fields.noticed.replace(/“.*”/, '')]
       .concat(evidence.map((e) => e.observation))
       .some((line) =>
         /\b(?:(?:my|your|the therapist['’]s) (?:own )?(?:discomfort|anxiety|fear|urge|need|frustration|desire|unease)|(?:you|I|the therapist) (?:seemed |might have |may have )?(?:felt|feared|wanted|needed|were anxious|was anxious))\b/i.test(
@@ -396,5 +389,12 @@ export async function generatePracticeReflection(sources, generate, userId) {
     const fragment = quotes[row.turn - 1].slice(0, 160).trim()
     return { source: data.source, fragment, observation: row.observation }
   })
-  return checkedReflection({ ...result, observations }, sources)
+  const last = observations.at(-1)
+  const noticed =
+    sources.at(-1).kind === 'Transcript'
+      ? 'As you said “' +
+        last.fragment +
+        '”, what, if anything, did you notice in yourself?'
+      : 'What, if anything, do you recall noticing in yourself during the exchange described in the last record?'
+  return checkedReflection({ ...result, observations, noticed }, sources)
 }

@@ -139,6 +139,8 @@ test('the model selects a therapist turn, never supplies the quotation itself', 
       }
     })
   const result = await run(3)
+  assert.ok(result.noticed.includes(result.evidence[0].fragment))
+  assert.match(result.noticed, /notice in yourself/)
   assert.equal(
     result.evidence[0].fragment,
     'What would be small enough to test without making this an ordeal?',
