@@ -48,8 +48,22 @@ test('client coffee suggestion cannot serve as therapist evidence', () => {
   item.fragment =
     'What would be small enough to test without making this an ordeal?'
   item.observation = 'The therapist asked about scale.'
-  for (const change of [{ supervision: 'How do I navigate my discomfort?' }, { reflection: 'In session 3, you asked.' }, { supervision: 'What?' }, { supervision: 'Why a list in session 3?' }]) {
-    assert.throws(() => checkedReflection({ ...result, ...change }, sources), { code: 'PRACTICE_EVIDENCE' })
+  assert.equal(
+    checkedReflection(
+      { ...result, reflection: 'In session_1, you asked.' },
+      sources,
+    ).reflection,
+    'In session 1, you asked.',
+  )
+  for (const change of [
+    { supervision: 'How do I navigate my discomfort?' },
+    { reflection: 'In session 3, you asked.' },
+    { supervision: 'What?' },
+    { supervision: 'Why a list in session 3?' },
+  ]) {
+    assert.throws(() => checkedReflection({ ...result, ...change }, sources), {
+      code: 'PRACTICE_EVIDENCE',
+    })
   }
   assert.equal(
     checkedReflection(result, sources).evidence[0].speaker,

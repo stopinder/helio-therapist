@@ -304,7 +304,10 @@ export function checkedReflection(output, sources) {
     }
   })
   const fields = Object.fromEntries(
-    ['reflection', ...keys].map((key) => [key, clean(output[key])]),
+    ['reflection', ...keys].map((key) => [
+      key,
+      clean(output[key]).replace(/\b(session|source)_(\d+)\b/gi, '$1 $2'),
+    ]),
   )
   if (Object.values(fields).some((s) => !s || s.length > 1600)) invalid()
   const prompts = keys.map((k) => fields[k].toLowerCase().trim())
