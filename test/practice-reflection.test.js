@@ -91,6 +91,7 @@ function fixture() {
           ]),
         ),
         reflection: 'Possible pause',
+        ...(sources.length > 1 ? { together: 'What happened next remains open.' } : {}),
         exchange: 'A reply.',
         tension: 'Two readings.',
         assumptions: 'How?',

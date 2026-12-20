@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { daniel } from '../scripts/qa/daniel-sessions.js'
 import {
+  unsupportedCue,
+  distinctSentences,
   roleText,
   personalQuestion,
   checkedReflection,
@@ -188,5 +190,27 @@ test('five full record excerpts fit the existing request budget', async () => {
       },
     ),
     stop,
+  )
+})
+
+test('remove duplicate sentences without removing a qualification', () => {
+  assert.equal(
+    distinctSentences(
+      'You paused. You paused.',
+      'You paused. They added a qualification.',
+    ),
+    'You paused. They added a qualification.',
+  )
+})
+
+test('do not presume a pause or tone in Daniel’s last exchange', () => {
+  const last = [{ passages: [roleText(daniel.at(-1).text)] }]
+  assert.ok(unsupportedCue('Recall your pause before asking.', last))
+  assert.ok(unsupportedCue('What about their tone?', last))
+  assert.ok(!unsupportedCue('Where was your attention?', last))
+  assert.ok(
+    !unsupportedCue('What happened in the silence?', [
+      { passages: ['Client: I wanted to fill that silence.'] },
+    ]),
   )
 })
