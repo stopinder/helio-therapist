@@ -72,16 +72,16 @@ function formatFor(numbered, closing) {
           description:
             numbered.length === 1
               ? closing
-                ? 'One sentence under 28 words. Put one small detail of your wording alongside a detail of the reply. The words are already shown. No recap.'
+                ? 'Only the last two displayed lines. One sentence under 26 words. Notice what the reply adds or leaves open, especially a small qualifier. Do not summarise.'
                 : 'One short sentence linking a documented move of yours and the response, if recorded. Preserve qualifiers.'
-              : 'One earlier moment when the client told you what being with you was like, in their terms. Give the session number. If unavailable, ground this in an earlier observed exchange. One sentence.',
+              : 'In 18 words, recall one earlier piece of direct feedback about you in ordinary speech. Name the session. If none, use an observed exchange.',
         },
         ...(numbered.length > 1
           ? {
               together: {
                 type: 'string',
                 description:
-                  'In everyday speech, wonder how each of you might invite the next move from the other in the latest exchange. Include a detail that complicates this possibility. Two brief sentences, 48 words maximum. If unsupported, name what remains open instead.',
+                  'Start with the latest CLIENT reply. What might that answer invite YOU to do next, and how might that take you both back somewhere familiar? Ask this as one tentative question. Then give a concrete reason you could be wrong. No labels or generic conclusions. Under 48 words.',
               },
             }
           : {}),
@@ -407,7 +407,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Do not repeat the displayed dialogue.'
+            ? ' The last Therapist line is YOUR wording. Only the following Client line is theirs. These two lines will already be displayed. Stay anchored to that exact pair. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },
@@ -462,7 +462,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
     result.reflection,
     sources.length > 1 ? result.together : '',
   )
-  if (sources.length > 1 && !clean(result.together)) invalid()
+  if (!clean(result.reflection) || (sources.length > 1 && !clean(result.together))) invalid()
   const checked = checkedReflection(
     { ...result, reflection, observations, noticed },
     sources,
