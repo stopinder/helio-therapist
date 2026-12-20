@@ -2,7 +2,7 @@
   <section class="py-stack-md" data-testid="therapy-focus-summary">
     <header class="flex flex-wrap items-start justify-between gap-inline-md">
       <h2 class="text-h2 font-semibold text-ink">Therapy Focus</h2>
-      <button type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="$emit('open-focus')">View full Therapy Focus →</button>
+      <button type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="$emit('open-focus')">Open full Therapy Focus</button>
     </header>
 
     <div v-if="editingLegacyNote" class="mt-stack-md rounded-control border border-border-muted bg-surface-subtle p-inline-md py-stack-md">
