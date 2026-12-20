@@ -1,3 +1,4 @@
+import './authReturn.js';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env.VITE_SUPABASE_URL : process.env.VITE_SUPABASE_URL;
@@ -27,3 +28,4 @@ if (!isUrlValid || !supabaseAnonKey) {
 export const supabase = (isUrlValid && supabaseAnonKey) 
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
+
