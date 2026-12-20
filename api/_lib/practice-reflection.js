@@ -94,7 +94,7 @@ function formatFor(numbered, closing) {
         personal: {
           type: 'string',
           description:
-            'Ask where your attention went on hearing one precise phrase. No gestures. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
+            'Ask about hearing finalExchange.client when available. No gesture or quotation. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
         },
         angle: {
           type: 'string',
@@ -398,6 +398,18 @@ export function distinctSentences(...parts) {
 }
 
 // Exclude a speculative reading if it becomes a verdict or lacks a counterpoint.
+export function verifiedPersonalQuote(question, closing) {
+  const match = question.match(/(?:^|\s)['“"‘](.+?)['”"’](?=[.,?!\s]|$)/)
+  if (!match) return true
+  const phrase = match[1].toLowerCase()
+  if (!closing || !phrase) return false
+  if (/\b(they|the client) said,?\s*$/i.test(question.slice(0, match.index)))
+    return closing.client.toLowerCase().includes(phrase)
+  if (/\byou said,?\s*$/i.test(question.slice(0, match.index)))
+    return closing.therapist.toLowerCase().includes(phrase)
+  return false
+}
+
 export function combineReflection({ reflection, together, difference }) {
   const question = clean(together)
       .replace(/\?\s+.*$/, '?')
@@ -488,6 +500,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
     !/[“”"]|\b(?:session|source)\s*#?\d+|\b(?:why|should|need|fear|anxiety|discomfort|urge|felt|wanted|avoiding)\b/i.test(
       candidate,
     ) &&
+    verifiedPersonalQuote(candidate, closing) &&
     !ungroundedState.test(candidate) &&
     !unsupportedCue(candidate, sources.slice(-1)) &&
     candidate.toLowerCase() !== clean(result.supervision).toLowerCase()

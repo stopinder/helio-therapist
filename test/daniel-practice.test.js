@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { daniel } from '../scripts/qa/daniel-sessions.js'
 import {
   unsupportedCue,
+  verifiedPersonalQuote,
   combineReflection,
   distinctSentences,
   roleText,
@@ -254,5 +255,26 @@ test('keep the qualified question and omit appended speculation', () => {
       difference,
     }),
     [reflection, question, difference].join(' '),
+  )
+})
+
+test('keep therapist wording out of attributed client quotations', () => {
+  const pair = {
+    client: 'A coffee. Twenty minutes, maybe.',
+    therapist: 'Without making this an ordeal?',
+  }
+  assert.equal(
+    verifiedPersonalQuote(
+      "Where did your attention go when they said, 'without making this an ordeal'?",
+      pair,
+    ),
+    false,
+  )
+  assert.equal(
+    verifiedPersonalQuote(
+      "Where did your attention go when they said, 'Twenty minutes, maybe'?",
+      pair,
+    ),
+    true,
   )
 })
