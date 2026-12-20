@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { daniel } from '../scripts/qa/daniel-sessions.js'
 import {
   roleText,
+  personalQuestion,
   checkedReflection,
   generatePracticeReflection,
 } from '../api/_lib/practice-reflection.js'
@@ -86,7 +87,7 @@ test('the five-session case fits the AI budget and requires evidence from all fi
       sent = true
       assert.ok(JSON.stringify(request).length < 12000)
       assert.match(request.messages[0].content, /reciprocal pattern/)
-      assert.equal(request.promptVersion, 'practice-reflection-v4')
+      assert.equal(request.promptVersion, 'practice-reflection-v5')
       assert.equal(JSON.parse(request.messages[1].content).length, 5)
       return {
         completion: {
@@ -141,10 +142,51 @@ test('the model selects a therapist turn, never supplies the quotation itself', 
     })
   const result = await run(3)
   assert.ok(result.noticed.includes(result.evidence[0].fragment))
-  assert.match(result.noticed, /notice in yourself/)
+  assert.match(result.noticed, /attention/)
   assert.equal(
     result.evidence[0].fragment,
     'What would be small enough to test without making this an ordeal?',
   )
   await assert.rejects(run(4), { code: 'PRACTICE_EVIDENCE' })
+})
+
+test('same evidence yields different open questions by mode and focus', () => {
+  const transcript = { kind: 'Transcript' }
+  const evidence = [{ fragment: 'We can take our time.' }]
+  const questions = [1, 5].flatMap((n) =>
+    ['pace', 'choice', 'attention'].map((angle) =>
+      personalQuestion(
+        Array(n).fill(transcript),
+        Array(n).fill(evidence[0]),
+        angle,
+      ),
+    ),
+  )
+  assert.equal(new Set(questions).size, 6)
+  assert.ok(
+    questions.every((q) => q.includes(evidence[0].fragment) && q.endsWith('?')),
+  )
+  assert.doesNotMatch(
+    personalQuestion([{ kind: 'Clinical record' }], evidence, 'pace'),
+    /We can take/,
+  )
+})
+
+test('five full record excerpts fit the existing request budget', async () => {
+  const sources = Array.from({ length: 5 }, (_, i) => ({
+    source: i + 1,
+    kind: 'Clinical record',
+    passages: ['Record line. '.repeat(84).slice(0, 1080)],
+  }))
+  const stop = new Error('verified request')
+  await assert.rejects(
+    generatePracticeReflection(
+      sources,
+      async ({ messages, responseFormat }) => {
+        assert.ok(JSON.stringify({ messages, responseFormat }).length <= 12000)
+        throw stop
+      },
+    ),
+    stop,
+  )
 })
