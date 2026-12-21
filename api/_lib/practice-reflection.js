@@ -84,17 +84,17 @@ function formatFor(numbered, closing) {
         together: {
           type: 'string',
           description:
-            'One question only. Link their last detail to what you might do next and what that could invite them to repeat. Ask what this leaves harder to say. Plain words, no hidden purpose. End at the question mark. Empty if unsupported.',
+            'One question only. Start Could or Might. Name the client’s precise last detail, then your possible response to it, then what room that might leave them. No motives or assumed effects. End at the question mark. Empty if unsupported.',
         },
         difference: {
           type: 'string',
           description:
-            'Offer a genuine competing reading of the same detail, including how the client might be choosing freely. Do not cancel a stated preference or repeat the question. Empty if no counterexample.',
+            'One simple alternative meaning of the specific detail. Use a possibility. Never contrast with speculation about motives. Empty if no counterexample.',
         },
         personal: {
           type: 'string',
           description:
-            'Ask about hearing finalExchange.client when available. No gesture or quotation. Use a concrete detail. Invite recall, not a rationale for the intervention. No presumed feeling or invented detail. Under 18 words.',
+            'Ask what you found yourself about to do on hearing one exact detail of their reply. No quotation, assumed feeling or gesture. Under 18 words.',
         },
         angle: {
           type: 'string',
@@ -455,7 +455,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' Use only finalExchange.client as the latest reply. Anchor together to its specific detail. Never attribute timing or speed. The earlier meetings supply context only. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. Always consider the last answer alongside the earlier feedback before deciding if a mutual reading fits.'
+            ? ' Use only finalExchange.client as the latest reply. Anchor together to its specific detail. Never attribute timing or speed. The earlier meetings supply context only. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. In together, explore how you might take up a detail of their actual reply. Never turn an invitation to choose into a task you proposed. No assumed avoidance or pleasing.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },
