@@ -64,6 +64,36 @@ for (const isFree of [true, false]) {
     )
     return { completion }
   }
+  if (
+    release &&
+    process.env.VERCEL_GIT_COMMIT_MESSAGE.includes('(dialogue-replay)')
+  ) {
+    const history = []
+    for (const line of [
+      'I felt relieved when Daniel suggested coffee. I almost missed his “maybe”. What might we both be doing here?',
+      'That just repeats my words. I said “test” after he’d told me he didn’t want lunch to become a test. What part did I play?',
+      'I disagree. The difference matters. He was saying no to a test. I was inviting him into one. What question could I take to supervision about my relief?',
+    ]) {
+      try {
+        const { reply } = await dialogue(
+          {
+            consent: true,
+            version: 'journal-dialogue-v1',
+            context: '',
+            history,
+            writing: line,
+          },
+          generate,
+        )
+        console.info('DanielReplay', tier, history.length + 1, reply)
+        history.push({ you: line, reply })
+      } catch {
+        console.info('DanielReplay', tier, 'failed')
+        break
+      }
+    }
+    continue
+  }
   try {
     const data = await analyseWriting(writing, generate)
     console.info('DanielJournal', tier, JSON.stringify(data))

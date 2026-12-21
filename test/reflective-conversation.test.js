@@ -76,12 +76,7 @@ test('a correction cannot yield an invented bodily explanation or another questi
         completion: { choices: [{ message: { content } }] },
       }),
     })
-    assert.equal(
-      reply,
-      content === 'I held my breath.'
-        ? '“I held my breath.”'
-        : 'I’ll leave that interpretation aside.',
-    )
+    assert.equal(reply, 'I’ll leave that interpretation aside.')
   }
 })
 test('keeps quiet requests free of follow-up questions', async () => {
@@ -92,4 +87,56 @@ test('keeps quiet requests free of follow-up questions', async () => {
     }),
   })
   assert.ok(!reply.includes('?'))
+})
+
+const prior = [{ you: 'He used the word test.', reply: 'You both said test.' }]
+async function exchange(writing, content, check = () => {}) {
+  return (
+    await reviewJournal({
+      body: { ...body, writing, history: prior },
+      generate: async ({ messages }) => {
+        check(messages)
+        return { completion: { choices: [{ message: { content } }] } }
+      },
+    })
+  ).reply
+}
+test('correction with an enquiry retains reviewed context and permits a fresh observation', async () => {
+  const line =
+    'That just repeats my words. He refused a test. I offered one. What part did I play?'
+  const observation =
+    'Could your offer have put him in the position of refusing again?'
+  assert.equal(
+    await exchange(line, observation, (m) => {
+      assert.deepEqual(JSON.parse(m[1].content).previous, prior)
+      assert.match(m.at(-2).content, /Reconsider/)
+    }),
+    observation,
+  )
+})
+test('disagreement with a request for supervision prioritises the requested question', async () => {
+  const question = 'How did my relief affect what I heard in his hesitation?'
+  assert.equal(
+    await exchange(
+      'I disagree. What question can I take to supervision?',
+      question,
+      (m) => {
+        assert.match(m.at(-2).content, /first-person/)
+      },
+    ),
+    question,
+  )
+})
+test('rejects a recycled answer even with punctuation changes', async () => {
+  const line = 'You missed the difference. What was my part?'
+  assert.doesNotMatch(
+    await exchange(line, 'YOU BOTH SAID “TEST”!'),
+    /both said/i,
+  )
+})
+test('quiet takes priority over correction without another model call', async () => {
+  assert.equal(
+    await exchange('I disagree. Please stop.', '', () => assert.fail()),
+    'Of course.',
+  )
 })
