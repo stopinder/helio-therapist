@@ -35,7 +35,7 @@
           <p class="hero-lede">Before your next session, see what your client wanted to work on, what’s changed and what you agreed to come back to.</p>
           <div class="hero-actions">
             <router-link to="/get-started" class="button button-light">Start free →</router-link>
-            <a href="#tour" @click.prevent="playTour" class="button button-ghost">▶ &nbsp; Watch the 2-minute tour</a>
+            <button type="button" class="button button-ghost" aria-controls="daniel-tour" @click="playTour"><span aria-hidden="true">▶</span> See how Helios works</button>
           </div>
           <a class="trial-link" href="#pricing-cta">Free for up to five active clients · No card required · Compare plans →</a>
         </div>
@@ -53,11 +53,11 @@
       <div>
         <p class="eyebrow">Two-minute tour</p>
         <h2 id="tour-heading">See how Helios works</h2>
-        <p>Follow a fictional client from one appointment to the next. See how to edit a session note, spot a change and take a question to supervision.</p>
+        <p>Follow Daniel Reed, a fictional client, from session notes to a question for supervision. See what his therapist nearly missed in the words “Twenty minutes, maybe.”</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
         <div><a href="#worked-example">See a sample session note →</a></div>
       </div>
-      <video ref="tourVideo" aria-label="Helios two-minute walkthrough with on-screen instructions" controls playsinline preload="none" :poster="clientWorkspace" src="/helios-tour.mp4"></video>
+      <video id="daniel-tour" ref="tourVideo" aria-label="Helios two-minute walkthrough with narration and captions" controls playsinline preload="none" :poster="clientWorkspace" src="/daniel-reed-tour.mp4"></video>
     </section>
 
     <nav class="landing-container feature-links" aria-label="Explore features">
@@ -1715,6 +1715,7 @@ const trustPrinciples = [
   font-weight: 600;
 }
 .tour-layout a {margin-top: 18px}
+.hero-actions button.button-ghost { cursor: pointer; gap: .6rem; }
 .tour-layout video {
   width: 100%;
   aspect-ratio: 16/9;
