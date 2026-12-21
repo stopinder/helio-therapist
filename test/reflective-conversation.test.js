@@ -169,3 +169,21 @@ test('allows an open reciprocal hypothesis without extra calls or extra history'
   )
   assert.equal(calls, 1)
 })
+
+test('shared questions cannot reverse speakers or put the AI into the therapy room', async () => {
+  const { combineReflection } =
+    await import('../api/_lib/practice-reflection.js')
+  for (const together of [
+    'Could this be something I might explore with you?',
+    'Could the idea, as you suggested, leave them an option?',
+  ]) {
+    assert.equal(
+      combineReflection({
+        reflection: 'You asked about a next step.',
+        together,
+        difference: 'They might be choosing freely.',
+      }),
+      'You asked about a next step.',
+    )
+  }
+})

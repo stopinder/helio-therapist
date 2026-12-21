@@ -84,17 +84,17 @@ function formatFor(numbered, closing) {
         together: {
           type: 'string',
           description:
-            'One question only. Start Could or Might. Name the client’s precise last detail, then your possible response to it, then what room that might leave them. No motives or assumed effects. End at the question mark. Empty if unsupported.',
+            'One question only. One question under 30 words. Could their reply invite you to do X, leaving them to do Y again? Replace X and Y with specific moves. You = therapist, they = client. End at the question mark. Empty if unsupported.',
         },
         difference: {
           type: 'string',
           description:
-            'One simple alternative meaning of the specific detail. Use a possibility. Never contrast with speculation about motives. Empty if no counterexample.',
+            'One simple practical reading of their choice. Affirm agency without conjecturing distress. No comparisons or negation. Empty if no counterexample.',
         },
         personal: {
           type: 'string',
           description:
-            'Ask what you found yourself about to do on hearing one exact detail of their reply. No quotation, assumed feeling or gesture. Under 18 words.',
+            'Ask what you noticed on hearing their qualification. No quotes, invented details or assumptions. Under 16 words.',
         },
         angle: {
           type: 'string',
@@ -417,6 +417,9 @@ export function combineReflection({ reflection, together, difference }) {
     counter = clean(difference)
   if (
     !counter ||
+    /\b(?:I|me|my|myself|as you (?:suggested|proposed|offered)|you (?:suggested|proposed|offered) that)\b/i.test(
+      question + ' ' + counter,
+    ) ||
     !/^[^?]{8,300}\?$/.test(question) ||
     !/\b(?:could|might|perhaps|possibly|wonder)\b/i.test(question) ||
     /\b(?:unconscious(?:ly)?|secretly|deep down|clearly|must be|really want)\b/i.test(
@@ -455,7 +458,7 @@ export async function generatePracticeReflection(sources, generate, userId) {
           '\n' +
           focus(sources.length) +
           (closing
-            ? ' Use only finalExchange.client as the latest reply. Anchor together to its specific detail. Never attribute timing or speed. The earlier meetings supply context only. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. In together, explore how you might take up a detail of their actual reply. Never turn an invitation to choose into a task you proposed. No assumed avoidance or pleasing.'
+            ? ' Use only finalExchange.client as the latest reply. Anchor together to its specific detail. Never attribute timing or speed. The earlier meetings supply context only. Avoid jargon like dynamic, autonomy, ownership or tension between. A question inviting an idea is not a proposed task. Use second person (you) in reflection and together. Only the client offered details in finalExchange.client. Use their qualification to explore how you might close or open space for a different answer. Link to earlier direct feedback if present.'
             : ''),
       },
       { role: 'user', content: JSON.stringify(user) },
@@ -514,6 +517,20 @@ export async function generatePracticeReflection(sources, generate, userId) {
     result.supervision =
       'How might I check what the client made of my invitation without deciding for them?'
   if (!clean(result.reflection)) invalid()
+  // Avoid turning an open invitation into a proposal attributed to the therapist.
+  if (closing) {
+    for (const field of ['together', 'difference']) {
+      const phrase = clean(result[field])
+      if (
+        closing.therapist.endsWith('?') &&
+        /\b(?:you (?:suggested|proposed|offered|mentioned)|your (?:suggestion|proposal|offer|mention) of)\b/i.test(
+          phrase,
+        ) &&
+        !/\b(?:suggest|propose|offer)\b/i.test(closing.therapist)
+      )
+        result[field] = ''
+    }
+  }
   const reflection = combineReflection({
     ...result,
     reflection: clean(result.reflection).replace(
