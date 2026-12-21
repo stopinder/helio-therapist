@@ -75,8 +75,6 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useStripeStatus } from '../../lib/payments.js'
 import { useRoute } from 'vue-router'
 import {
   CircleHelp,
@@ -102,8 +100,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'sign-out'])
 const route = useRoute()
 
-const stripe = useStripeStatus()
-const navGroups = computed(() => [
+const navGroups = [
   {
     label: 'Workspace',
     items: [
@@ -120,13 +117,13 @@ const navGroups = computed(() => [
       { name: 'Reflect', path: '/supervision', icon: GraduationCap, iconTone: 'icon-surface-reflection' }
     ]
   },
-  ...(stripe.value.connected ? [{
+  {
     label: 'Practice',
     items: [
       { name: 'Payments', path: '/payments', icon: CreditCard, iconTone: 'icon-surface-accent' }
     ]
-  }] : [])
-])
+  }
+]
 
 function isNavActive(path) {
   return route.path === path || route.path.startsWith(`${path}/`)

@@ -60,6 +60,7 @@ function example() {
     ],
   }
 }
+const setupMessage = ref('')
 let timer
 async function load() {
   if (busy.value) return
@@ -73,7 +74,18 @@ async function load() {
       if (!(await payments('status')).preview)
         throw Error('Sample unavailable.')
       report.value = example()
-    } else report.value = await payments('report')
+    } else {
+      const status = await payments('status')
+      if (!status.connected) {
+        report.value = null
+        setupMessage.value = status.eligible === false
+          ? 'Stripe payments require Professional access. Check your plan in Settings.'
+          : 'Open Connection settings to check your Stripe connection and set up payments.'
+        return
+      }
+      setupMessage.value = ''
+      report.value = await payments('report')
+    }
   } catch (e) {
     report.value = null
     error.value = e.message
@@ -215,6 +227,7 @@ function download() {
         >Connection settings</RouterLink
       >
     </header>
+    <p v-if="setupMessage && !error" role="status" class="rounded-panel border border-border-muted p-5">{{ setupMessage }}</p>
     <p v-if="sample" class="rounded-panel bg-teal-50 p-4 text-teal-900">
       Sample data only · No Stripe account connected to this view.
     </p>
