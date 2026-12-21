@@ -30,31 +30,34 @@ const transcript = [
 ]
 const player=ref(null)
 const chapters=[[0,"Introduction"],[9.75,"Session preparation"],[19.74,"Transcript search"],[23.39,"Draft and review"],[43.56,"Therapy Focus"],[53.32,"Private reflection"],[61.76,"Challenging the AI"],[97.02,"Patterns over time"],[106.92,"Supervision"]]
-let pendingChapter = null
-function seekWhenReady() {
+let chapterRequest = 0
+async function jump(seconds) {
+  const request = ++chapterRequest
   const video = player.value
-  if (pendingChapter === null || !video || video.readyState < 1) return
-  const target = pendingChapter
-  const ranges = video.seekable
-  for (let i = 0; i < ranges.length; i++) {
-    if (ranges.start(i) <= target && ranges.end(i) >= target) {
-      if (Math.abs(video.currentTime - target) > 0.4) video.currentTime = target
-      if (Math.abs(video.currentTime - target) <= 0.4 && video.readyState >= 2 && !video.seeking) pendingChapter = null
-      return
+  try {
+    await video.play()
+  } catch {
+    video.focus()
+    return
+  }
+  if (chapterRequest !== request || !player.value) return
+  player.value.currentTime = seconds
+  // Some browsers reset the initial seek when the first media load settles.
+  const check = () => {
+    const current = player.value
+    if (request === chapterRequest && current && !current.paused &&
+        !current.seeking && current.currentTime < seconds - 0.5) {
+      current.currentTime = seconds
     }
   }
-}
-function jump(seconds) {
-  const video = player.value
-  pendingChapter = seconds
-  seekWhenReady()
-  video.play().catch(() => video.focus())
+  setTimeout(check, 400)
+  setTimeout(check, 1200)
 }
 </script>
 <template>
   <PublicPageShell title="A session in Helios" eyebrow="Two-minute tour" summary="See how a therapist checks a draft against Daniel’s words and challenges an AI reply. The replies come from a Helios test with this fictional case.">
     <section>
-      <video ref="player" @canplay="seekWhenReady" @playing="seekWhenReady" @progress="seekWhenReady" @seeked="seekWhenReady" @timeupdate="seekWhenReady" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-reflective-practice.mp4" />
+      <video ref="player" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-reflective-practice.mp4" />
       <div class="mt-4 flex flex-wrap gap-2">
         <button v-for="[seconds,label] in chapters" :key="seconds" class="border border-border rounded-control py-2 px-3 text-action-link text-sm" @click="jump(seconds)">{{ label }}</button>
       </div>
