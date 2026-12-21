@@ -187,3 +187,13 @@ test('shared questions cannot reverse speakers or put the AI into the therapy ro
     )
   }
 })
+test('drops prefatory recap before a standalone shared enquiry', async () => {
+  const question = 'Could your question invite another effort to get it right?'
+  assert.equal(
+    await exchange(
+      'What might we be doing together?',
+      'You both noticed it at the same time. ' + question,
+    ),
+    question,
+  )
+})

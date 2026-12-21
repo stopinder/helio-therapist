@@ -258,7 +258,7 @@ Style example from an unrelated case: a client apologises whenever they take up 
           ? 'Brief correction. Drop the earlier interpretation. Acknowledge the correction without an explanation, repetition or question.'
           : correction
             ? 'Reconsider using the latest account. Let go of the previous reading. If the client declined something and the writer reintroduced it, consider what the client might now have to do again with this therapist. One short tentative observation. No preamble, quotation, recap or follow-up.'
-            : 'For a shared enquiry, use one short question. Otherwise offer one tentative observation or a question as fits the request. Start from the therapist’s particular response. What might this lead them to hear, do or overlook, and what room could that leave the client? If both are trying to solve a difficulty, ask whether their way of helping each other could recreate it. No summary, no shared intention, no guesses about events outside the session.',
+            : 'For a shared enquiry, begin immediately with Could or Might. One question only, no summary. Only when the writer reports nearly missing a qualification to a proposal, explore whether their stated reaction might lead them both to treat it as settled. Preserve the client’s actual qualifier. Otherwise explore whether their respective efforts may recreate the difficulty between them. Leave timing unknown. Never describe a client suggestion as an offer to the therapist.',
     },
     { role: 'user', content: JSON.stringify({ latest: writing }) },
   ]
@@ -280,6 +280,16 @@ Style example from an unrelated case: a client apologises whenever they take up 
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim()
+  // Keep the enquiry alone if the model prepends a summary with invented timing.
+  if (
+    !supervision &&
+    !correction &&
+    reply.endsWith('?') &&
+    /\b(?:both|together|between us)\b/i.test(writing)
+  ) {
+    const enquiry = reply.match(/^.*?[.!]\s+((?:Could|Might) [^?]+\?)$/s)
+    if (enquiry) reply = enquiry[1]
+  }
   const words = normalise(reply)
   const supplied = normalise(writing)
   const repeated =

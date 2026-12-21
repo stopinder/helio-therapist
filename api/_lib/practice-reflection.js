@@ -84,7 +84,9 @@ function formatFor(numbered, closing) {
         together: {
           type: 'string',
           description:
-            'One question only. One question under 30 words. Could their reply invite you to do X, leaving them to do Y again? Replace X and Y with specific moves. You = therapist, they = client. End at the question mark. Empty if unsupported.',
+            numbered.length === 1
+              ? 'One question. Could taking up one detail of their answer leave less space to hear another? Name both details. Do not imply repetition, agreement or doubt. Empty if unsupported.'
+              : 'One short question. Could the way you respond to the client’s latest detail recreate an earlier difficulty between you? Name the two roles. Empty if unsupported.',
         },
         difference: {
           type: 'string',
@@ -518,6 +520,13 @@ export async function generatePracticeReflection(sources, generate, userId) {
       'How might I check what the client made of my invitation without deciding for them?'
   if (!clean(result.reflection)) invalid()
   // Avoid turning an open invitation into a proposal attributed to the therapist.
+  if (
+    sources.length === 1 &&
+    /\b(?:repeatedly|as usual|habitually|once again|as they always)\b/i.test(
+      clean(result.together),
+    )
+  )
+    result.together = ''
   if (closing) {
     for (const field of ['together', 'difference']) {
       const phrase = clean(result[field])
