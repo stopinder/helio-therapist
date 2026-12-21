@@ -30,15 +30,24 @@ const transcript = [
 ]
 const player=ref(null)
 const chapters=[[0,"Introduction"],[9.75,"Session preparation"],[19.74,"Transcript search"],[23.39,"Draft and review"],[43.56,"Therapy Focus"],[53.32,"Private reflection"],[61.76,"Challenging the AI"],[97.02,"Patterns over time"],[106.92,"Supervision"]]
+let pendingChapter = null
+function seekWhenReady() {
+  const video = player.value
+  if (pendingChapter === null || !video || video.readyState < 1) return
+  video.currentTime = pendingChapter
+  pendingChapter = null
+}
 function jump(seconds) {
-  player.value.currentTime=seconds
-  player.value.play().catch(()=>player.value.focus())
+  const video = player.value
+  pendingChapter = seconds
+  seekWhenReady()
+  video.play().catch(() => video.focus())
 }
 </script>
 <template>
   <PublicPageShell title="A session in Helios" eyebrow="Two-minute tour" summary="See how a therapist checks a draft against Daniel’s words and challenges an AI reply. The replies come from a Helios test with this fictional case.">
     <section>
-      <video ref="player" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-reflective-practice.mp4" />
+      <video ref="player" @loadedmetadata="seekWhenReady" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-reflective-practice.mp4" />
       <div class="mt-4 flex flex-wrap gap-2">
         <button v-for="[seconds,label] in chapters" :key="seconds" class="border border-border rounded-control py-2 px-3 text-action-link text-sm" @click="jump(seconds)">{{ label }}</button>
       </div>
