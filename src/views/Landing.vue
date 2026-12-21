@@ -53,7 +53,7 @@
       <div>
         <p class="eyebrow">Two-minute tour · Fictional client</p>
         <h2 id="tour-heading">“Twenty minutes, maybe.”</h2>
-        <p>Daniel suggests coffee with a colleague. His therapist feels relieved to have a plan. What did that relief make harder to hear?</p>
+        <p>Did Daniel agree to twenty minutes, or just suggest it? Watch his therapist search the transcript, check the draft note and challenge Helios’s AI response before supervision.</p>
         <button type="button" class="try" @click="explore">Explore Daniel’s sample practice free →</button>
         <p>No account or client details needed for this preview.</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
@@ -67,7 +67,7 @@
     <dialog ref="cinema" id="daniel-tour" aria-label="Daniel Reed demonstration" @close="tourVideo.pause()" @click.self="cinema.close()">
       <div class="film-body">
         <div class="bar"><span>Helios　/　Daniel Reed · Fictional client</span><button type="button" autofocus @click="cinema.close()">Close ✕</button></div>
-        <video ref="tourVideo" aria-label="Daniel Reed, narrated and captioned tour" controls playsinline preload="none" src="/daniel-practice.mp4"></video>
+        <video ref="tourVideo" aria-label="Daniel Reed, narrated and captioned tour" controls playsinline preload="none" src="/daniel-session-review.mp4"></video>
         <div class="bar"><button class="try" @click="explore">Explore Daniel’s sample practice free →</button><router-link to="/tour">Transcript</router-link></div>
       </div>
     </dialog>
