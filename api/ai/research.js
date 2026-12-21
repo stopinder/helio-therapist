@@ -5,7 +5,9 @@ import { isClearlyWorkspaceQuestion } from '../../src/lib/askHeliosIntent.js';
 import { isBudgetError } from '../_lib/ai-budget.js';
 import { buildNiceGuidanceReply, isNiceGuidanceRequest } from '../../src/lib/niceGuidance.js';
 
-export default async function handler(req, res) {
+import { liveResponse } from '../_lib/live-response.js'
+export default async function handler(req, raw) {
+  const { res, delta } = liveResponse(req, raw)
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ success: false, error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } });
   try {
@@ -37,7 +39,7 @@ export default async function handler(req, res) {
     // model, reserve a credit or retrieve NICE content for this source request.
     const result = isNiceGuidanceRequest(query)
       ? buildNiceGuidanceReply()
-      : await runResearchAI({ userId: user.id, query, history });
+      : await runResearchAI({ delta, userId: user.id, query, history });
     let activeId = conversationId, saved = true;
     try {
       if (!activeId) {
@@ -66,3 +68,4 @@ export default async function handler(req, res) {
     return res.status(status).json({ success: false, error: { code: error.code || 'RESEARCH_FAILED', message } });
   }
 }
+

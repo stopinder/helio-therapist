@@ -14,7 +14,9 @@ import { randomUUID } from 'node:crypto';
 import { buildSampleClientSummary } from '../_lib/sample-practice.js';
 import { clientAcrossSessionReviewSystemPrompt, CLIENT_SESSION_SUMMARY_LENSES, CLIENT_SESSION_SUMMARY_PROMPT_VERSION, buildClientSessionSummaryInput, buildClinicalIntelligenceEvidenceMap, buildClinicalIntelligenceSessionCandidates, clientSessionSummarySystemPrompt, renderClientSessionSummary, selectClinicalIntelligenceSources } from '../_lib/ai-client-session-summary.js';
 
-export default async function handler(req, res) {
+import { liveResponse, fields, strings } from '../_lib/live-response.js'
+export default async function handler(req, raw) {
+  const { res, delta } = liveResponse(req, raw)
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ success:false, error:{ code:'METHOD_NOT_ALLOWED', message:'Method not allowed' } }); }
   try {
@@ -216,7 +218,7 @@ export default async function handler(req, res) {
       messages:[{role:'system',content:(window === 'current' ? clientSessionSummarySystemPrompt(lens,summaryOptions) : clientAcrossSessionReviewSystemPrompt(lens,summaryOptions)).replace('Return JSON only with exactly two fields:','For a ready result, supply these clinical fields:')+'\n'+SUMMARY_OUTCOME_RULES+(completedResources.length?'\n'+resourceEvidenceInstruction:'')},{role:'user',content:buildClientSessionSummaryInput({lens,window,therapistName,captures:selectedCaptures,careItems:careItems||[],therapistGuidance:approvedGuidance,refinementRequest,previousDraft,summaryOptions,originalGuidance:therapistGuidance,clientMessages,completedResources})}],
       responseFormat:summaryOutcomeResponseFormat(validSourceIds), temperature:0.2, maxTokens:8000, timeout:60000
     };
-    let { completion, model } = await runTextAI(request);
+    let { completion, model } = await runTextAI(delta ? {...request, onText: strings(fields.summary, delta)} : request);
     const finishReason = completion.choices?.[0]?.finish_reason || null;
     const evidenceSources=evidenceMap.reviewedSessions.map(item=>({id:item.id,
       ...(typeof item.content.existingSessionSummary==='string'?{session_summary:item.content.existingSessionSummary}:{}),
@@ -267,3 +269,4 @@ export default async function handler(req, res) {
     const status=error.status||500; return res.status(status).json({ success:false, error:{ code:status===401?'UNAUTHORIZED':(error.code||'INTERNAL_SERVER_ERROR'), message:status===401?'Please sign in again.':'Client summary generation is temporarily unavailable. Nothing has been saved.' } });
   }
 }
+

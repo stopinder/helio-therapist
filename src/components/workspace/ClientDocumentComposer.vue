@@ -123,7 +123,8 @@
               </div>
             </div>
 
-            <SummaryRefinementPanel v-if="hasExistingSummary && !finalised" :body="form.body" :context-key="refinementContext"
+            <LiveDraft v-if="liveText" :text="liveText" />
+          <SummaryRefinementPanel v-if="hasExistingSummary && !finalised" :body="form.body" :context-key="refinementContext"
               :record-label="isLongitudinalClinicalRecord ? 'clinical record' : 'client summary'"
               :busy="generatingSummary || saving" :disabled="!!sourceReview || summaryUnsafe || sourceSafetyChecking || loadingEvidence || !evidenceWindow.length || !!evidenceError || guidanceDictation.busy.value"
               :candidate="pendingSummary" :error="summaryGenerationError ? summaryGenerationMessage : ''"
@@ -159,6 +160,10 @@
   </teleport>
 </template>
 <script setup>
+import LiveDraft from '../../components/ui/LiveDraft.vue'
+const liveText = ref('')
+function showDraft(text) { liveText.value = text }
+
 import { setDocumentSignature } from '../../lib/signaturePosition.js'
 const signingEditor = ref(null)
 import DocumentTools from '../documents/DocumentTools.vue'
@@ -379,7 +384,7 @@ async function generateSummary(payload=null){
   generatingSummary.value=true;summaryGenerationError.value=false;summaryGenerationMessage.value='Preparing an editable summary...';pendingSummary.value=null
   await scrollToComposerTarget(composerGenerationProgress)
   try{
-    const result=await generateClientSessionSummary({messageIds:messageIds.value,resourceAssignmentIds:resourceAssignmentIds.value,clientId:props.client.id,lens:summaryLens.value,window:summaryWindow.value,sessionCount:summaryWindow.value==='last_n'?customSessionCount.value:undefined,therapistGuidance:therapistGuidance.value,
+    const result=await generateClientSessionSummary({onText:showDraft,messageIds:messageIds.value,resourceAssignmentIds:resourceAssignmentIds.value,clientId:props.client.id,lens:summaryLens.value,window:summaryWindow.value,sessionCount:summaryWindow.value==='last_n'?customSessionCount.value:undefined,therapistGuidance:therapistGuidance.value,
       refinementRequest:refinement?.instruction||'',previousDraft:refinement?baseBody.slice(0,10000):'',summaryOptions:refinement?.summaryOptions||{},anchorSessionId:anchorSessionId.value})
     if(contextKey!==refinementContext.value || baseBody!==form.body)throw new Error('The draft or evidence selection changed. Prepare a new preview; nothing has been replaced.')
     sourceReview.value=null
@@ -450,3 +455,4 @@ function formatDate(v) { if (!v) return ''; const d = new Date(v.length === 10 ?
 .summary-generation-placeholder{min-height:360px;border:1px dashed #c9d4d8;border-radius:16px;background:#f7faf9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px}.summary-generation-spinner{width:28px;height:28px;border:3px solid #d7e0e2;border-top-color:#526f68;border-radius:9999px;animation:summary-spin .8s linear infinite;margin-bottom:18px}@keyframes summary-spin{to{transform:rotate(360deg)}}
 .clinical-paper{width:min(210mm,100%);min-height:297mm;padding:18mm 19mm;display:flex;flex-direction:column;font-family:'Noto Sans',Arial,sans-serif;background:#fff;border-left:1px solid #d9e0e3;border-right:1px solid #d9e0e3;box-shadow:0 8px 28px rgba(30,48,55,.12)}@media screen and (max-width:640px){.clinical-paper{padding:24px 16px;min-height:75vh}}
 </style>
+

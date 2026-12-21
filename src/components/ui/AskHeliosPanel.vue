@@ -236,7 +236,8 @@
             </template>
           </div>
         </div></template>
-        <div v-if="isLoading && !isAnswerFocused" class="flex flex-col items-start">
+        <LiveDraft v-if="liveText" :text="liveText" />
+          <div v-if="isLoading && !isAnswerFocused" class="flex flex-col items-start">
           <div class="bg-surface-subtle text-ink rounded-2xl rounded-tl-none border border-border-muted px-4 py-2.5">
             <div class="flex gap-1">
               <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-ink-muted"></span>
@@ -309,6 +310,11 @@
 </template>
 
 <script setup>
+import LiveDraft from '../../components/ui/LiveDraft.vue'
+import { liveRequest } from '../../lib/liveResponse.js'
+const liveText = ref('')
+function showDraft(text) { liveText.value = text }
+
 import { computed, nextTick, ref, watch } from 'vue'
 import { Sparkles, X, Maximize2, Minimize2, Send, ExternalLink, History, MessageSquare, Trash2 } from '@lucide/vue'
 import { useAskHelios } from '../../composables/useAskHelios.js'
@@ -641,7 +647,7 @@ async function sendMessage(override = null, options = {}) {
   await scrollToMessageStart(messages.value.length - 1)
   try {
     const route = sentMode === 'research' ? '/api/ai/research' : '/api/ai/assist'
-    const resp = await authenticatedFetch(route, {
+    const resp = await liveRequest(authenticatedFetch, route, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         mode: sentMode, query: text, conversationId: existingId, history,
@@ -650,7 +656,7 @@ async function sendMessage(override = null, options = {}) {
         clinicalContext: sentMode === 'workspace' ? clinicalContext.value : null,
         // The server revalidates any selected client/session scope against the signed-in therapist.
       })
-    })
+    }, text => { if (isContextCurrent(requestVersion) || !text) showDraft(text) })
     const data = await resp.json()
     if (!isContextCurrent(requestVersion)) return
     if (!resp.ok) {
@@ -685,3 +691,4 @@ async function sendMessage(override = null, options = {}) {
 .slide-right-enter-from,
 .slide-right-leave-to { transform: translateX(100%); opacity: 0; }
 </style>
+

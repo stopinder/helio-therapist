@@ -49,7 +49,9 @@ export function sourceBlock(source, { isCurrent = false, suppressZoomNote = fals
 
 }
 
-export default async function handler(req, res) {
+import { liveResponse, fields, strings } from '../_lib/live-response.js'
+export default async function handler(req, raw) {
+  const { res, delta } = liveResponse(req, raw)
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -238,7 +240,7 @@ export default async function handler(req, res) {
       maxTokens: 6000,
       timeout: 60000
     };
-    let { completion, model } = await runTextAI(request);
+    let { completion, model } = await runTextAI(delta ? {...request, onText: strings(fields.summary, delta)} : request);
     let response=completion;
     let finishReason=response.choices?.[0]?.finish_reason||null;
     const evidenceSources=selectedSources.map((source,index)=>({id:source.id,transcriptId:source.transcriptId,
@@ -452,3 +454,4 @@ export default async function handler(req, res) {
     });
   }
 }
+

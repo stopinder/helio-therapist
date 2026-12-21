@@ -3,7 +3,7 @@ import { researchError } from './research-queries.js';
 
 // An internal server transaction, not a budget-bypass switch. The only route
 // invoking it verifies the user's identity and conversation before it runs.
-export async function executeResearchSession({ userId, query, history, reserve, provider, search, recordUsage,
+export async function executeResearchSession({ delta, userId, query, history, reserve, provider, search, recordUsage,
   paidModel, freeModel, signal }) {
   if (!userId || typeof query !== 'string' || !query.trim() || query.length > 1200) throw researchError('QUERY_REQUIRED', 'Provide a question of up to 1,200 characters.', 400);
   const free = RESEARCH_LIMITS.free;
@@ -15,7 +15,7 @@ export async function executeResearchSession({ userId, query, history, reserve, 
   let calls = 0, inputChars = 0, outputAllocated = 0, status = 'failed', errorCode = null;
   const stages = ['plan', 'review', 'answer', 'retry'];
   const start = Date.now();
-  const complete = async ({ stage, messages, maxTokens }) => {
+  const complete = async ({ onText, stage, messages, maxTokens }) => {
     signal?.throwIfAborted();
     const chars = JSON.stringify({ messages, responseFormat: { type: 'json_object' } }).length;
     if (stage !== stages[calls] || calls >= stages.length || !Number.isInteger(maxTokens) || maxTokens <= 0 ||
@@ -23,7 +23,7 @@ export async function executeResearchSession({ userId, query, history, reserve, 
       throw researchError('RESEARCH_BUDGET_EXCEEDED', 'Research workflow exceeded its limits', 413);
     }
     calls++; inputChars += chars; outputAllocated += maxTokens;
-    const completion = await provider({ model, messages, maxTokens, signal });
+    const completion = await provider({ onText, model, messages, maxTokens, signal });
     const u = completion.usage || {};
     for (const key of ['prompt_tokens', 'completion_tokens', 'total_tokens']) usage[key] += Number(u[key]) || 0;
     usage.prompt_tokens_details.cached_tokens += Number(u.prompt_tokens_details?.cached_tokens) || 0;
@@ -33,7 +33,7 @@ export async function executeResearchSession({ userId, query, history, reserve, 
     return text;
   };
   try {
-    const answer = await researchWorkflow({ query: query.trim(), history, complete, search, limits, signal });
+    const answer = await researchWorkflow({ delta, query: query.trim(), history, complete, search, limits, signal });
     status = 'succeeded';
     return answer;
   } catch (error) {
@@ -46,3 +46,4 @@ export async function executeResearchSession({ userId, query, history, reserve, 
       usage, status, latencyMs: Date.now() - start, errorCode }); } catch { /* Logging never hides a usable answer. */ }
   }
 }
+

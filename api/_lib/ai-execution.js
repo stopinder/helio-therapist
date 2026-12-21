@@ -63,7 +63,8 @@ export function buildTemperatureParams(model, temperature) {
   return { temperature };
 }
 
-export async function runTextAI({
+import { completeChat } from './live-response.js'
+export async function runTextAI({ onText,
   feature, userId, standardSummary = false, promptVersion = null, messages, temperature,
   maxTokens, responseFormat, maxRetries, timeout = 20000
 }) {
@@ -98,12 +99,12 @@ export async function runTextAI({
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout, ...(isFree ? { maxRetries: 0 } : maxRetries === undefined ? {} : { maxRetries }) });
 
   try {
-    const completion = await openai.chat.completions.create({
+    const completion = await completeChat(openai, {
       model, messages,
       ...buildTemperatureParams(model, temperature),
       ...buildTokenLimitParams(model, outputLimit),
       ...(responseFormat === undefined ? {} : { response_format: responseFormat })
-    });
+    }, onText);
     const latencyMs = Date.now() - startedAt;
     await persistUsage(buildUsageRecord({
       feature, userId, model, promptVersion, usage: completion.usage,
@@ -119,3 +120,4 @@ export async function runTextAI({
     throw error;
   }
 }
+

@@ -43,16 +43,16 @@ function renderAnswer(value, sources) {
  * The authenticated execution wrapper reserves ONE allowance before this starts.
  * Model-generated queries never determine URLs, credentials or tool permissions.
  */
-export async function researchWorkflow({ query, history = [], complete, search, limits = RESEARCH_LIMITS.free, signal }) {
+export async function researchWorkflow({ delta, query, history = [], complete, search, limits = RESEARCH_LIMITS.free, signal }) {
   let spent = 0;
   const asked = [];
   const reports = [];
-  const model = async (stage, messages) => {
+  const model = async (stage, messages, onText) => {
     signal?.throwIfAborted();
     const chars = JSON.stringify({ messages, responseFormat: { type: 'json_object' } }).length;
     if (spent + chars > limits.input) throw researchError('RESEARCH_INPUT_LIMIT', 'Research input budget exceeded', 413);
     spent += chars;
-    return complete({ stage, messages, maxTokens: limits.stages[stage], signal });
+    return complete({ onText, stage, messages, maxTokens: limits.stages[stage], signal });
   };
   const prior = history.slice(-6).filter(m => ['user', 'assistant'].includes(m?.role) && typeof m.content === 'string')
     .map(m => ({ role: m.role, content: m.content.slice(0, 400) }));
@@ -120,7 +120,22 @@ export async function researchWorkflow({ query, history = [], complete, search, 
     const canRetry = Boolean(input?.sources.length);
     if (!canRetry) input = evidenceMessages(ANSWER_PROMPT, plan.question, plan.needs, sources, remaining, context);
     const supplied = sources.filter(s => input.sources.some(p => p.id === s.id));
-    let parsed = parseObject(await model('answer', input.messages));
+    // Only release complete paragraphs whose citations pass the final renderer.
+    let buffer = '', shown = ''
+    const preview = chunk => {
+      buffer += chunk
+      if (!chunk.includes('}')) return
+      const end = buffer.lastIndexOf('}')
+      try {
+        const part = JSON.parse(buffer.slice(0, end + 1) + '],"limitations":""}')
+        const { answer } = renderAnswer(part, supplied)
+        if (answer.startsWith(shown) && answer.length > shown.length) {
+          delta(answer.slice(shown.length))
+          shown = answer
+        }
+      } catch { /* Wait for another complete, supported paragraph. */ }
+    }
+    let parsed = parseObject(await model('answer', input.messages, delta && preview));
     try {
       result = renderAnswer(parsed, supplied);
     } catch (error) {
@@ -136,3 +151,4 @@ export async function researchWorkflow({ query, history = [], complete, search, 
   result.answer += '\n\n' + note + (warnings.length ? '\n' + warnings.join(' ') : '');
   return { ...result, research: { queries: asked, refined, retrieved: records.length, coverage: result.coverage, warnings, inputChars: spent } };
 }
+

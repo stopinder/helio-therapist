@@ -229,7 +229,8 @@
               </section>
               <div v-if="!pendingSummary" ref="summaryDisplayedDocument" class="relative min-h-[12rem]">
                 <div v-if="isGenerating" ref="summaryGenerationProgress" tabindex="-1" data-testid="summary-generation-progress" role="status" aria-live="polite" class="py-20 text-center text-ink-muted bg-surface rounded-panel border border-state-selected/40 flex flex-col items-center gap-3 shadow-sm scroll-mt-8">
-                  <span class="w-10 h-10 border-4 border-state-selected border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
+                  <LiveDraft v-if="liveText" :text="liveText" />
+          <span class="w-10 h-10 border-4 border-state-selected border-t-transparent rounded-full motion-safe:animate-spin" aria-hidden="true"></span>
                   <p class="type-body-medium">{{ summaryDocument?.content?.body ? 'Regenerating session summary…' : 'Generating session summary…' }}</p>
                   <p class="text-body-sm">{{ summaryDocument?.content?.body ? 'Your existing draft stays unchanged until you accept a revision.' : 'Preparing an editable draft from the reviewed session material.' }}</p>
                 </div>
@@ -322,6 +323,10 @@
 </template>
 
 <script setup>
+import LiveDraft from '../components/ui/LiveDraft.vue'
+const liveText = ref('')
+function showDraft(text) { liveText.value = text }
+
 import PracticeReflection from '../components/workspace/PracticeReflection.vue'
 import NewDocument from '../components/documents/NewDocument.vue'
 const choosingDocument=ref(false)
@@ -528,7 +533,7 @@ async function generateSummary(payload = null) {
   isGenerating.value=true;generationError.value='';pendingSummary.value=null;
   await scrollToSummaryTarget(summaryGenerationProgress);
   try{
-    const result=await generateSessionSummary({messageIds:messageIds.value,resourceAssignmentIds:resourceAssignmentIds.value,clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,sourceVersion:transcript.value.sourceVersion,
+    const result=await generateSessionSummary({onText:showDraft,messageIds:messageIds.value,resourceAssignmentIds:resourceAssignmentIds.value,clientId:session.value.clientId,sessionId:session.value.id,transcriptId:transcript.value.id,sourceVersion:transcript.value.sourceVersion,
       lens:summaryLens.value,window:summaryWindow.value,excludeEarlierZoomNotes:excludeEarlierZoomNotes.value,therapistGuidance:therapistGuidance.value,
       refinementRequest:refinement?.instruction||'',previousDraft:refinement?baseBody.slice(0,10000):'',summaryOptions:refinement?.summaryOptions||{}});
     if(disposed)return;
@@ -740,3 +745,4 @@ const generatedSummaryLabel = computed(() => {
 const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported transcript encounter':'Clinical session',videoProvider:'zoom',isInPerson:false}});
 onMounted(loadSession);
 </script>
+

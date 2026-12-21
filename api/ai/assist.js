@@ -105,7 +105,9 @@ async function saveConversation(db, userId, mode, query, answer, references, exi
   return id;
 }
 
-export default async function handler(req, res) {
+import { liveResponse, fields, strings } from '../_lib/live-response.js'
+export default async function handler(req, raw) {
+  const { res, delta } = liveResponse(req, raw)
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: { message: 'Method not allowed' } });
@@ -117,7 +119,7 @@ export default async function handler(req, res) {
     if (mode === 'journal_patterns') {
       try {
         const data = await reviewJournal({db,userId:user.id,body:req.body,
-          generate: options => runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS})});
+          generate: options => runTextAI({...options,onText: req.body.version === 'journal-dialogue-v1' ? delta : undefined,feature:AI_FEATURES.REFLECTION_ANALYSIS})});
         return res.status(200).json({success:true,data});
       } catch (error) {
         const status = [400,401,404,413,429,502,503].includes(error.status) ? error.status : 500;
@@ -132,7 +134,7 @@ export default async function handler(req, res) {
       try {
         const data = await reflectOnPractice({
           db, userId: user.id, clientId: req.body.clientId, sessionIds: req.body.sessionIds,
-          generate: options => runTextAI({ ...options, feature: AI_FEATURES.REFLECTION_ANALYSIS })
+          generate: options => runTextAI({ ...options, onText: delta && strings(fields.reflection, delta), feature: AI_FEATURES.REFLECTION_ANALYSIS })
         });
         return res.status(200).json({ success: true, data });
       } catch (error) {
@@ -206,6 +208,7 @@ export default async function handler(req, res) {
               ...safeClinicalHistory(req.body?.history),
               { role:'user', content: buildAskHeliosClinicalInput({ query, lens, context }) }
             ],
+            onText: delta && strings(fields.clinical, delta),
             responseFormat: askHeliosClinicalResponseFormat(),
             temperature: 0.25,
             maxTokens: 1800,
@@ -247,6 +250,7 @@ export default async function handler(req, res) {
       const { completion } = await runTextAI({
         feature: AI_FEATURES.ASK_HELIOS_RESEARCH,
         userId: user.id,
+        onText: delta,
         promptVersion: REFLECT_PROMPT_VERSION,
         messages: [
           { role: 'system', content: REFLECT_SYSTEM },
@@ -287,3 +291,4 @@ export default async function handler(req, res) {
     return res.status(status).json({ success: false, error: { message, code: error.code || 'ASSIST_FAILED' } });
   }
 }
+

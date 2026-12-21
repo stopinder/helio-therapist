@@ -154,7 +154,8 @@
       Saving keeps only your words and ends the exchange. AI replies stay out of
       your journal.
     </p>
-    <p v-if="error || mic.error.value" role="alert">
+    <LiveDraft v-if="liveText" :text="liveText" />
+          <p v-if="error || mic.error.value" role="alert">
       {{ error || mic.error.value }}
     </p>
     <p v-if="saved" role="status">
@@ -169,6 +170,11 @@
   </section>
 </template>
 <script setup>
+import LiveDraft from '../../components/ui/LiveDraft.vue'
+import { liveRequest } from '../../lib/liveResponse.js'
+const liveText = ref('')
+function showDraft(text) { liveText.value = text }
+
 import { computed, ref, watch, nextTick } from 'vue'
 import { areas } from '../../lib/guidedPractice.js'
 import { authenticatedFetch } from '../../lib/api.js'
@@ -276,7 +282,7 @@ async function send() {
   consent.value = false
   error.value = ''
   try {
-    const res = await authenticatedFetch('/api/ai/assist', {
+    const res = await liveRequest(authenticatedFetch, '/api/ai/assist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -287,7 +293,7 @@ async function send() {
         history: history.value,
         writing: message.value,
       }),
-    })
+    }, showDraft)
     const data = await res.json()
     if (!res.ok || !data.data?.reply) {
       error.value =
@@ -364,3 +370,4 @@ button:disabled {
   opacity: 0.55;
 }
 </style>
+

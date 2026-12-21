@@ -277,7 +277,8 @@
           </button>
         </div>
       </div>
-      <p v-if="busy" role="status">
+      <LiveDraft v-if="liveText" :text="liveText" />
+          <p v-if="busy" role="status">
         {{ busy === 'generate' ? 'Preparing questions…' : 'Saving…' }}
       </p>
       <p v-if="error || mic.error.value" role="alert" class="text-state-danger">
@@ -288,6 +289,11 @@
 </template>
 
 <script setup>
+import LiveDraft from '../../components/ui/LiveDraft.vue'
+import { liveRequest } from '../../lib/liveResponse.js'
+const liveText = ref('')
+function showDraft(text) { liveText.value = text }
+
 import { computed, ref, watch } from 'vue'
 import { areas, blankGuide, guideBody } from '../../lib/guidedPractice.js'
 import { authenticatedFetch } from '../../lib/api.js'
@@ -409,7 +415,7 @@ async function generate() {
   busy.value = 'generate'
   error.value = ''
   try {
-    const response = await authenticatedFetch('/api/ai/assist', {
+    const response = await liveRequest(authenticatedFetch, '/api/ai/assist', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -417,7 +423,7 @@ async function generate() {
         clientId: props.clientId,
         sessionIds: chosen.value.map((s) => s.id),
       }),
-    })
+    }, showDraft)
     const result = await response.json()
     if (
       response.ok &&
@@ -500,3 +506,4 @@ async function include() {
   color: currentColor;
 }
 </style>
+

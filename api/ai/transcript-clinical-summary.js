@@ -12,7 +12,9 @@ import {
   validateClinicalSummaryResponse
 } from '../_lib/ai-clinical-summary.js';
 
-export default async function handler(req, res) {
+import { liveResponse, fields, strings } from '../_lib/live-response.js'
+export default async function handler(req, raw) {
+  const { res, delta } = liveResponse(req, raw)
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -89,6 +91,7 @@ export default async function handler(req, res) {
 
     const promptTranscript = applySpeakerIdentities(transcript.original_transcript, speakerIdentities);
     const chunks = splitClinicalSummaryTranscript(promptTranscript);
+    const onText = delta && strings(fields.capture.filter(key => !dismissedFields.includes(key)), delta);
     const partialDrafts = [];
     for (const chunk of chunks) {
       const { completion } = await runTextAI({
@@ -100,6 +103,7 @@ export default async function handler(req, res) {
           { role: 'user', content: buildClinicalSummaryInput(chunk, { therapistGuidance, dismissedFields }) }
         ],
         responseFormat: { type: 'json_object' },
+        onText: chunks.length === 1 ? onText : undefined,
         temperature: 0.2,
         maxTokens: 1400
       });
@@ -119,6 +123,7 @@ export default async function handler(req, res) {
           { role: 'user', content: buildClinicalSummaryMergeInput(partialDrafts) }
         ],
         responseFormat: { type: 'json_object' },
+        onText,
         temperature: 0.1,
         maxTokens: 1800
       });
@@ -143,3 +148,4 @@ export default async function handler(req, res) {
     return res.status(status).json({ success: false, error: { code: status === 401 ? 'UNAUTHORIZED' : (error.code || 'INTERNAL_SERVER_ERROR'), message: status === 401 ? 'Please sign in again.' : 'Clinical summary drafting is temporarily unavailable. Nothing has been saved.' } });
   }
 }
+
