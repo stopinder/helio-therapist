@@ -16,13 +16,12 @@ const transcript = [
   "But why did I feel so relieved to have a plan?",
   "That belongs in my private journal, outside Daniel’s clinical record.",
   "I choose what to share with the AI for one reply.",
-  "It echoes my words. I push back.",
-  "I’d called the coffee a test, after Daniel said he didn’t want one.",
-  "The reply still misses something.",
-  "I disagree. He was saying no to a test. I was inviting him into one.",
-  "I ask for a question to take to supervision.",
-  "This time, one question catches me.",
-  "“What does your relief tell you about what you hoped for?”",
+  "Could your relief make it easier for both of you to treat “maybe” as a definite plan?",
+  "I called it a test. What part did I play?",
+  "You brought “test” back after he had set it aside, which might have put him in a position to refuse it again with you.",
+  "He was saying no to a test. I was inviting him into one.",
+  "I ask for a supervision question.",
+  "How might my relief at his suggestion have shaped the way I invited him into a test, even after he’d said no to one?",
   "In four journal entries, I’d noticed an urge to intervene.",
   "Comparing them, I see a difference. I can feel the urge and wait.",
   "Here’s what I want to take to supervision.",
@@ -30,16 +29,16 @@ const transcript = [
   "Explore Daniel’s sample practice free at Helio dot works."
 ]
 const player=ref(null)
-const chapters=[[0,"Introduction"],[10.22,"Session preparation"],[20.45,"Transcript search"],[24.22,"Draft and review"],[44.87,"Therapy Focus"],[54.87,"Private reflection"],[63.55,"Challenging the AI"],[96.98,"Patterns over time"],[107.12,"Supervision"]]
+const chapters=[[0,"Introduction"],[9.75,"Session preparation"],[19.74,"Transcript search"],[23.39,"Draft and review"],[43.56,"Therapy Focus"],[53.32,"Private reflection"],[61.76,"Challenging the AI"],[97.02,"Patterns over time"],[106.92,"Supervision"]]
 function jump(seconds) {
   player.value.currentTime=seconds
   player.value.play().catch(()=>player.value.focus())
 }
 </script>
 <template>
-  <PublicPageShell title="A session in Helios" eyebrow="Two-minute tour" summary="See how a therapist checks a draft against Daniel’s words and challenges an AI reply. The case is fictional. The AI replies were captured in Helios.">
+  <PublicPageShell title="A session in Helios" eyebrow="Two-minute tour" summary="See how a therapist checks a draft against Daniel’s words and challenges an AI reply. The replies come from a Helios test with this fictional case.">
     <section>
-      <video ref="player" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-session-review.mp4" />
+      <video ref="player" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-reflective-practice.mp4" />
       <div class="mt-4 flex flex-wrap gap-2">
         <button v-for="[seconds,label] in chapters" :key="seconds" class="border border-border rounded-control py-2 px-3 text-action-link text-sm" @click="jump(seconds)">{{ label }}</button>
       </div>
@@ -49,15 +48,15 @@ function jump(seconds) {
         </ol>
       </details>
       <details class="mt-5">
-        <summary class="cursor-pointer">Read the full AI exchange at 1:04</summary>
+        <summary class="cursor-pointer">Read the full AI exchange at 1:02</summary>
         <div class="mt-4 space-y-3">
-          <p>These are the original messages from a recorded demonstration with a fictional client. The therapist’s part was scripted for the tour. Replies can vary.</p>
+          <p>The film uses excerpts from one Free plan test with fictional material. The scripted prompts were kept the same across tests, including the challenge in the second message. The full replies from this run appear below. Responses can vary.</p>
           <p><strong>Therapist</strong>　I felt relieved when Daniel suggested coffee. I almost missed his “maybe”. What might we both be doing here?</p>
-          <p><strong>Helios AI</strong>　You mention “relieved” and “missed”; Daniel says “maybe” and you notice “maybe”.</p>
+          <p><strong>Helios AI</strong>　Could your relief make it easier for both of you to treat “maybe” as a definite plan?</p>
           <p><strong>Therapist</strong>　That just repeats my words. I said “test” after he’d told me he didn’t want lunch to become a test. What part did I play?</p>
-          <p><strong>Helios AI</strong>　You said “test” after Daniel said “test”; Daniel’s “test”, your “test”.</p>
+          <p><strong>Helios AI</strong>　You brought “test” back after he had set it aside, which might have put him in a position to refuse it again with you. What might you have been ready to hear if he had?</p>
           <p><strong>Therapist</strong>　I disagree. The difference matters. He was saying no to a test. I was inviting him into one. What question could I take to supervision about my relief?</p>
-          <p><strong>Helios AI</strong>　Daniel: “didn’t want lunch to become a test”; you: “inviting him into one.” What does your relief tell you about what you hoped for?</p>
+          <p><strong>Helios AI</strong>　How might my relief at his suggestion have shaped the way I invited him into a test, even after he’d said no to one?</p>
         </div>
       </details>
     </section>
