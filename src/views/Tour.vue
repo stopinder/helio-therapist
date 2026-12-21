@@ -40,7 +40,7 @@ function jump(seconds) {
 <template>
   <PublicPageShell title="A session in Helios" eyebrow="Two-minute tour" summary="Follow a fictional case from preparation to supervision. Narration is captioned throughout.">
     <section>
-      <video ref="player" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-reed-tour.mp4" />
+      <video ref="player" aria-label="Helios guided tour with Daniel Reed, narrated and captioned" class="w-full rounded-panel bg-slate-900" controls playsinline preload="metadata" src="/daniel-practice.mp4" />
       <div class="mt-4 flex flex-wrap gap-2">
         <button v-for="[seconds,label] in chapters" :key="seconds" class="border border-border rounded-control py-2 px-3 text-action-link text-sm" @click="jump(seconds)">{{ label }}</button>
       </div>

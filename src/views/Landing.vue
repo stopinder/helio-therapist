@@ -32,7 +32,7 @@
         <div class="hero-copy">
           <p class="eyebrow eyebrow-light">Helios · Clinical workspace for therapists</p>
           <h1>Pick up where you left off.</h1>
-          <p class="hero-lede">Before your next session, see what your client wanted to work on, what’s changed and what you agreed to come back to.</p>
+          <p class="hero-lede">Turn transcripts into editable session notes, follow your client’s progress and reflect on your own part in the therapeutic relationship.</p>
           <div class="hero-actions">
             <router-link to="/get-started" class="button button-light">Start free →</router-link>
             <button type="button" class="button button-ghost" aria-controls="daniel-tour" @click="playTour"><span aria-hidden="true">▶</span> See how Helios works</button>
@@ -44,34 +44,56 @@
 
     <section class="practice-intro" aria-labelledby="practice-heading">
       <div class="landing-container practice-inner">
-        <h2 id="practice-heading">Built by psychotherapists, <em>for psychotherapists.</em></h2>
-        <p class="practice-credit">Helios is part of <strong>Chrysalis Therapy Services</strong>, a practice providing therapy and psychotherapy.</p>
+        <h2 id="practice-heading">Built by a psychotherapist <em>for fellow therapists.</em></h2>
+        <p class="practice-credit">Robert Ormiston, MBACP · Psychotherapist and founder of Helios · Chrysalis Therapy Services</p>
       </div>
     </section>
 
     <section id="tour" aria-labelledby="tour-heading" class="landing-container tour-layout">
       <div>
-        <p class="eyebrow">Two-minute tour</p>
-        <h2 id="tour-heading">See how Helios works</h2>
-        <p>Follow Daniel Reed, a fictional client, from session notes to a question for supervision. See what his therapist nearly missed in the words “Twenty minutes, maybe.”</p>
+        <p class="eyebrow">Two-minute tour · Fictional client</p>
+        <h2 id="tour-heading">“Twenty minutes, maybe.”</h2>
+        <p>Daniel suggests coffee with a colleague. His therapist feels relieved to have a plan. What did that relief make harder to hear?</p>
+        <button type="button" class="try" @click="explore">Explore Daniel’s sample practice free →</button>
+        <p>No account or client details needed for this preview.</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
-        <div><a href="#worked-example">See a sample session note →</a></div>
       </div>
-      <video id="daniel-tour" ref="tourVideo" aria-label="Helios two-minute walkthrough with narration and captions" controls playsinline preload="none" :poster="clientWorkspace" src="/daniel-reed-tour.mp4"></video>
+      <button class="film-cover" type="button" @click="playTour" aria-label="Play Daniel Reed’s two-minute tour">
+        <img :src="clientWorkspace" loading="lazy" alt="" />
+        <span>▶　Watch Daniel’s story　·　2:00</span>
+      </button>
     </section>
 
-    <nav class="landing-container feature-links" aria-label="Explore features">
-      <a href="#workspace">Workspace</a>
-      <a href="#ask-helios">Ask Helios</a>
-      <a href="#reflect">Reflect</a>
-      <a href="#capture">Session Capture</a>
-    </nav>
+    <dialog ref="cinema" id="daniel-tour" aria-label="Daniel Reed demonstration" @close="tourVideo.pause()" @click.self="cinema.close()">
+      <div class="film-body">
+        <div class="bar"><span>Helios　/　Daniel Reed · Fictional client</span><button type="button" autofocus @click="cinema.close()">Close ✕</button></div>
+        <video ref="tourVideo" aria-label="Daniel Reed, narrated and captioned tour" controls playsinline preload="none" src="/daniel-practice.mp4"></video>
+        <div class="bar"><button class="try" @click="explore">Explore Daniel’s sample practice free →</button><router-link to="/tour">Transcript</router-link></div>
+      </div>
+    </dialog>
+    <dialog ref="sample" aria-labelledby="sample-title" class="sample" @click.self="sample.close()">
+      <div class="sample-body">
+        <div class="bar"><span>Fictional practice · Preview</span><button autofocus @click="sample.close()">Close ✕</button></div>
+        <h2 id="sample-title">Daniel Reed</h2>
+        <div class="choices" role="group" aria-label="Explore the session">
+          <button v-for="(step,i) in steps" :key="step.title" :aria-pressed="selected===i" @click="selected=i">{{step.title}}</button>
+        </div>
+        <article aria-live="polite">
+          <h3>{{steps[selected].heading}}</h3>
+          <p>{{steps[selected].body}}</p>
+          <button v-if="selected < steps.length-1" @click="selected++">Next · {{ steps[selected+1].title }} →</button>
+        </article>
+        <router-link to="/get-started" class="try">Start free →</router-link>
+        <p>To try the full workspace, create a free account and choose the sample practice in Clients.</p>
+      </div>
+    </dialog>
+
     <section id="workspace" class="workspace-section">
       <div class="landing-container workspace-proof">
         <div class="workspace-intro">
           <p class="eyebrow">The clinical workspace</p>
           <h2>Everything you need for your next session.</h2>
-          <div class="clinical-thread" aria-label="Clinical workflow stages">
+          <div id="capture" class="clinical-thread" aria-label="Clinical workflow stages">
             <article v-for="stage in clinicalStages" :key="stage.number">
               <span class="stage-number">{{ stage.number }}</span>
               <div>
@@ -91,219 +113,17 @@
       </div>
     </section>
 
-    <section id="ask-helios" class="ask-section">
-      <div class="landing-container ask-layout">
-        <div class="ask-copy">
-          <p class="eyebrow eyebrow-light">Ask Helios</p>
-          <h2>One assistant. Three deliberate ways to think.</h2>
-          <p>Ask a question about recent sessions, look up research or explore your own response to the work. You choose which material Helios can use.</p>
-
-          <div class="ask-mode-list">
-            <article v-for="mode in askModes" :key="mode.number">
-              <span class="stage-number">{{ mode.number }}</span>
-              <div>
-                <h3>{{ mode.title }}</h3>
-                <p>{{ mode.body }}</p>
-              </div>
-            </article>
-          </div>
-
-          <p class="boundary-copy">Ask Helios is not a supervisor, autonomous clinician or clinical-record author. You decide the context and what happens next.</p>
-        </div>
-
-        <div class="ask-panel" aria-label="Ask Helios illustration">
-          <div class="ask-panel-top">
-            <span class="mini-label">Ask Helios</span>
-            <span class="pill">Private workspace</span>
-          </div>
-          <div class="ask-tabs" aria-hidden="true">
-            <span class="active">Workspace</span>
-            <span>Research</span>
-            <span>Reflect</span>
-          </div>
-          <div class="ask-query">
-            <span class="mini-label">You</span>
-            <p>What changed the last time we spoke about uncertainty?</p>
-          </div>
-          <div class="ask-answer">
-            <span class="mini-label">Helios</span>
-            <h3>A pattern worth noticing</h3>
-            <p>Across the last three sessions, uncertainty appears to be followed by reassurance-seeking, then frustration when reassurance does not fully settle things.</p>
-            <h3>What may be changing</h3>
-            <p>In the most recent session, the client stayed with the uncertainty for longer before seeking reassurance. That may be worth exploring rather than assuming the pattern is unchanged.</p>
-            <div class="pill-row">
-              <span class="pill">3 sessions reviewed</span>
-              <span class="pill">Integrative lens</span>
-              <span class="pill">Therapist remains responsible</span>
-            </div>
-          </div>
-        </div>
-      </div>
+    <section id="reflect" class="landing-container detail-note">
+      <h2>From the session to supervision</h2>
+      <p id="ask-helios">Ask Helios to look back across sessions. Keep your own reflections in a private journal and choose a question to take to supervision.</p>
+      <button id="worked-example" class="try" @click="explore">Try Daniel’s example →</button>
     </section>
-
-    <section id="reflect" class="reflect-section">
-      <div class="landing-container reflect-layout">
-        <div class="reflect-copy">
-          <p class="eyebrow">Reflect</p>
-          <h2>A space to think about the work — not document it.</h2>
-          <p class="reflect-lede">Reflect gives you somewhere to capture what stayed with you after a session, notice what keeps returning, and become more curious about how you work as a therapist.</p>
-          <p class="reflect-boundary">It stays separate from the clinical record. Nothing moves into client documentation unless you deliberately put it there.</p>
-
-          <div class="reflect-feature-list">
-            <article v-for="item in reflectFeatures" :key="item.title">
-              <h3>{{ item.title }}</h3>
-              <p>{{ item.body }}</p>
-            </article>
-          </div>
-        </div>
-
-        <div class="reflect-workspace" aria-label="Reflect workspace illustration">
-          <section class="latest-reflection">
-            <div class="reflect-workspace-label">
-              <span class="mini-label">Latest reflection</span>
-              <span class="reflect-meta">Private reflection · Saved today</span>
-            </div>
-            <h3>What stayed with you from this session?</h3>
-            <blockquote>
-              I noticed how quickly I moved toward reassurance when the client became uncertain.
-              <br />
-              I’m wondering what I was trying to settle — for them or for me.
-            </blockquote>
-          </section>
-
-          <div class="reflect-workspace-grid">
-            <section class="practice-map-card">
-              <span class="mini-label">Practice Map</span>
-              <h3>What keeps returning?</h3>
-              <div class="theme-chips" aria-label="Example recurring themes">
-                <span>Rescuing</span>
-                <span>Uncertainty</span>
-                <span>Responsibility</span>
-                <span>Holding back</span>
-              </div>
-              <p>Themes begin to surface as they recur across your reflections.</p>
-            </section>
-
-            <section class="stance-summary-card">
-              <span class="mini-label">Therapist Stance</span>
-              <h3>How do you tend to meet the work?</h3>
-              <p>A structured reflection across 15 common practice situations.</p>
-              <div class="stance-indicators">
-                <span>Relational</span>
-                <span>Exploratory</span>
-                <span>Active when needed</span>
-              </div>
-              <p class="stance-boundary">A snapshot for reflection, not a measure of competence.</p>
-            </section>
-          </div>
-
-          <section class="learning-edge-card">
-            <div class="learning-edge-head">
-              <span class="mini-label">Learning Edge</span>
-              <span>Questions shaped by your reflection history</span>
-            </div>
-            <h3>The questions become more specific as your reflections accumulate.</h3>
-            <div class="learning-edge-question">
-              <span>A question emerging from your recent reflections</span>
-              <p>You’ve returned several times to moments when you felt responsible for restoring calm. What happens in you when you allow uncertainty to remain in the room?</p>
-            </div>
-            <p class="learning-edge-note">Learning Edge draws on recurring themes in your saved practice reflections. It does not change the 15 Therapist Stance situations; it changes the inquiry around the work as your reflection history develops.</p>
-          </section>
-        </div>
-      </div>
-    </section>
-
-    <section id="capture" class="capture-section">
-      <div class="landing-container capture-layout">
-        <div class="capture-copy">
-          <p class="eyebrow">Session material</p>
-          <h2>From transcript to something clinically useful.</h2>
-          <p class="capture-lede">When you use Zoom, give the note a clear name before the session so it arrives in Helios recognisably titled. In Transcript Inbox you explicitly place it with the client, then shape the output deliberately before anything becomes part of the record.</p>
-
-          <div class="capture-steps">
-            <article v-for="step in captureSteps" :key="step.number">
-              <span class="stage-number">{{ step.number }}</span>
-              <div>
-                <h3>{{ step.title }}</h3>
-                <p>{{ step.body }}</p>
-              </div>
-            </article>
-          </div>
-
-          <p class="capture-boundary">You decide what the session meant and what belongs in the record.</p>
-        </div>
-
-        <div id="worked-example" class="session-workspace" aria-label="Transcript Inbox and Session Capture illustration">
-          <div class="session-workspace-top">
-            <div>
-              <span class="mini-label">Transcript Inbox</span>
-              <h3>Recognise the note. Then place it with the client.</h3>
-            </div>
-            <span class="pill">Named in Zoom</span>
-          </div>
-
-          <div class="transcript-queue">
-            <article v-for="item in transcriptRows" :key="item.title" :class="{ active: item.active, fallback: item.fallback }">
-              <div class="transcript-row-main">
-                <div>
-                  <h4>{{ item.title }}</h4>
-                  <p>{{ item.meta }}</p>
-                </div>
-                <span :class="['pill', item.active ? 'assigned' : '']">{{ item.client }}</span>
-              </div>
-              <div v-if="item.active" class="transcript-row-actions">
-                <span>Explicitly assigned to Jen</span>
-                <span>Open in Session Capture →</span>
-              </div>
-              <div v-if="item.fallback" class="transcript-fallback">
-                <strong>Fallback only</strong>
-                <span>If a note arrives with a generic title, use the preview or supplied context to identify it. Helios does not guess the client.</span>
-              </div>
-            </article>
-          </div>
-
-          <div class="session-capture-card">
-            <div class="session-capture-head">
-              <div>
-                <span class="mini-label">Session Capture</span>
-                <h3>Shape the draft before it goes anywhere.</h3>
-              </div>
-              <span class="capture-status">Editable draft</span>
-            </div>
-
-            <div class="capture-choice-grid">
-              <div>
-                <span class="capture-choice-label">Summary approach</span>
-                <strong>Integrative</strong>
-                <span>Choose the lens that fits the work.</span>
-              </div>
-              <div>
-                <span class="capture-choice-label">Continuity window</span>
-                <strong>Recent 3 sessions</strong>
-                <span>Keep the current thread in view.</span>
-              </div>
-            </div>
-
-            <div class="capture-draft-preview">
-              <span class="mini-label">Draft preview</span>
-              <p>The recent work continues to centre on relational safety and regulation, with a clearer pattern emerging around responsibility and reassurance...</p>
-            </div>
-
-            <div class="capture-record-boundary">
-              <span>Nothing silently becomes a Clinical Record.</span>
-              <strong>You review, edit and approve what belongs there.</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section id="tools" class="tools-section">
       <div class="landing-container">
         <div class="split-heading tools-heading">
           <div>
-            <p class="eyebrow">The supporting layer</p>
-            <h2>The practical tools stay in their place.</h2>
+            <p class="eyebrow">Practice tools</p>
+            <h2>The rest of your working day.</h2>
           </div>
           <p>Check your diary before a session, prepare a letter afterwards or review payments at the end of the week.</p>
         </div>
@@ -319,7 +139,7 @@
           </article>
         </div>
 
-        <PracticeExample />
+
       </div>
     </section>
 
@@ -328,9 +148,9 @@
         <div class="split-heading trust-heading">
           <div>
             <p class="eyebrow eyebrow-light">Therapist-controlled by design</p>
-            <h2>AI where it helps. Boundaries where they matter.</h2>
+            <h2>You decide what enters the record.</h2>
           </div>
-          <p>Helios is designed around clinical work, privacy and therapist control rather than engagement or ad targeting.</p>
+          <p><router-link to="/security" style="text-decoration:underline">Read about security and confidentiality →</router-link></p>
         </div>
 
         <div class="trust-list">
@@ -399,7 +219,7 @@
 </template>
 
 <script setup>
-import PracticeExample from '../components/PracticeExample.vue'
+
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 
 const menuOpen = ref(false)
@@ -444,11 +264,26 @@ function closeOnExit(event) {
   if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) menuOpen.value = false
 }
 
+const cinema = ref(null)
+const sample = ref(null)
+const selected = ref(0)
+const steps = [
+  { title: 'Therapy Focus', heading: 'Joining in at work', body: 'Daniel wants to spend time with his colleagues without waiting for his anxiety to disappear. Last week he said he didn’t want every lunch to become a test.' },
+  { title: 'Transcript', heading: 'Session five · An exchange', body: 'Therapist — “What would be small enough to test without making this an ordeal?”\n\nDaniel — “A coffee with someone from work. Twenty minutes, maybe.”' },
+  { title: 'Session note', heading: 'Draft for review', body: 'Daniel described expecting rejection and sometimes leaving before anyone could respond. He suggested meeting a colleague for coffee and tentatively proposed twenty minutes.' },
+  { title: 'Private journal', heading: 'What happened in me?', body: 'When he suggested coffee with someone from work I felt relieved we had something concrete. I almost missed the “maybe” after twenty minutes.' },
+  { title: 'Supervision', heading: 'Whose need for a plan was I answering?', body: 'Daniel chose coffee. I supplied the word “test”. How might we both have slipped into trying to get it right?' }
+]
+function explore() {
+  if (cinema.value.open) cinema.value.close()
+  selected.value = 0
+  sample.value.showModal()
+}
 function playTour() {
   menuOpen.value = false
+  cinema.value.showModal()
   const video = tourVideo.value
-  video.play().catch(() => video.focus({ preventScroll: true }))
-  video.scrollIntoView({ block: 'center', behavior: 'instant' })
+  video.play().catch(() => video.focus({preventScroll:true}))
 }
 import { captureLandingPageView } from '../lib/landingAnalytics.js'
 import openingImage from '../assets/helios-opening-light.webp'
@@ -460,31 +295,6 @@ const clinicalStages = [
   { number: '01', title: 'Before the session', body: 'Review your client’s aims, recent sessions and agreed follow-ups in Therapy Focus.' },
   { number: '02', title: 'After the session', body: 'Generate, edit and approve your session notes.' },
   { number: '03', title: 'Across sessions', body: 'Spot recurring themes, changes and questions to explore next.' },
-]
-
-const askModes = [
-  { number: '01', title: 'Workspace', body: 'Ask about recorded work, what needs attention or what is available in the workspace.' },
-  { number: '02', title: 'Research', body: 'Investigate therapeutic questions against published evidence, with links to real sources.' },
-  { number: '03', title: 'Reflect', body: 'Explore uncertainty, a difficult interaction or a professional question in a separate reflective space.' },
-]
-
-const reflectFeatures = [
-  { title: 'Reflections', body: 'Capture the thoughts, feelings, uncertainties or moments that stayed with you.' },
-  { title: 'Practice Map', body: 'As reflections accumulate, Helios helps recurring themes and inner positions become visible.' },
-  { title: 'Therapist Stance', body: 'Explore how you tend to respond to common clinical situations — not as a score, but as a way of seeing your habitual stance more clearly.' },
-  { title: 'Learning Edge', body: 'Your saved reflections inform the questions Helios raises next, helping you notice where your practice may be asking something more of you.' },
-]
-
-const captureSteps = [
-  { number: '01', title: 'Name it before the session', body: 'Give the Zoom note a clear client/session name before capture so it arrives recognisably titled in Helios.' },
-  { number: '02', title: 'Place it with the client', body: 'Choose the client explicitly from the inbox. If a note arrives with a generic title, preview and source context are a fallback — Helios does not guess.' },
-  { number: '03', title: 'Shape the output deliberately', body: 'Choose the summary approach, review editable drafts and keep Clinical Record approval explicit.' },
-]
-
-const transcriptRows = [
-  { title: 'Jen · 1 Nov · 10:00', client: 'Assign to Jen', meta: 'Zoom note name · Today · 10:02', active: true, fallback: false },
-  { title: 'Hannah + Simon · 31 Oct · 15:30', client: 'Assign client', meta: 'Zoom note name · Yesterday · 15:30', active: false, fallback: false },
-  { title: 'My Notes · 28 Oct · 12:10', client: 'Identify & assign', meta: 'Generic Zoom title · preview available', active: false, fallback: true },
 ]
 
 const toolClusters = [
@@ -1998,4 +1808,33 @@ const trustPrinciples = [
     padding-bottom: 14px;
   }
 }
+
+.film-cover{display:grid;place-items:center;position:relative;overflow:hidden;border-radius:18px;background:#102e36;cursor:pointer;aspect-ratio:16/9;width:100%;box-shadow:0 12px 32px #18333c24}
+.film-cover img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:top;opacity:.72}
+.film-cover span,.try{display:inline-block;background:#124958;color:white;padding:13px 18px;font-size:15px;line-height:1.45;font-weight:600;cursor:pointer;border-radius:12px}
+.film-cover span{position:relative;background:#102e36;border-radius:40px}
+.try{margin:18px 0 9px}
+.try:hover,.film-cover:hover span{background:#206476}
+dialog{margin:auto;padding:0;border:0;border-radius:16px;background:#09242c;color:white;width:min(95vw,calc((100dvh - 144px)*16/9));max-width:96vw;max-height:96dvh}
+dialog::backdrop{background:#03161bee}
+:global(html:has(#daniel-tour[open],dialog.sample[open])){overflow:hidden}
+.film-body video{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;padding:8px 18px}
+.bar button{cursor:pointer;min-height:40px}
+.bar a{text-decoration:underline}
+.bar .try{margin:0;background:#f7ecd9;color:#112f35;padding:9px 13px}
+.sample{width:min(94vw,730px);background:#faf9f4;color:#123440}
+.sample-body{padding:clamp(16px,3vw,34px)}
+.sample .bar{padding:0}
+.sample h2,.detail-note h2{font:400 clamp(30px,3.3vw,46px)/1.16 var(--font-editorial);margin:14px 0}
+.sample p,.detail-note p{font-size:16px;line-height:1.55;white-space:pre-line}
+.choices{display:flex;gap:6px;flex-wrap:wrap}
+.choices button{cursor:pointer;border:1px solid #aac2bf;padding:8px 10px;border-radius:12px;font-size:14px}
+.choices [aria-pressed=true]{background:#134857;color:white}
+.sample article{margin-top:20px;padding:20px;background:#e6eeea;border-radius:14px}
+.sample article button{cursor:pointer;margin-top:16px;font-weight:600}
+.sample h3{font:500 24px/1.3 var(--font-editorial);margin-bottom:10px}
+.detail-note{padding-block:36px;text-align:center;max-width:780px}
+@media(max-width:650px){.bar{font-size:12px;padding:7px 10px}.bar .try{font-size:13px}.tour-layout{gap:20px}.film-cover span{font-size:14px}}
+@media(max-height:480px) and (orientation:landscape){#daniel-tour{width:98vw}.film-body video{height:calc(96dvh - 100px)}.bar{padding-block:4px}}
 </style>
