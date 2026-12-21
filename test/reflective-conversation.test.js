@@ -140,3 +140,32 @@ test('quiet takes priority over correction without another model call', async ()
     'Of course.',
   )
 })
+test('declines claims of hidden intent even in a relational enquiry', async () => {
+  for (const claim of [
+    'You both unconsciously agreed to avoid this.',
+    'Deep down he preferred to stay silent.',
+    'You were colluding with his resistance.',
+  ]) {
+    assert.notEqual(
+      await exchange('What might we have been doing together?', claim),
+      claim,
+    )
+  }
+})
+test('allows an open reciprocal hypothesis without extra calls or extra history', async () => {
+  const question =
+    'Could your offer of an easier task have given him another answer to get right?'
+  let calls = 0
+  assert.equal(
+    await exchange(
+      'I offered an easier task. He wanted to get it right. What happened between us?',
+      question,
+      (m) => {
+        calls++
+        assert.deepEqual(JSON.parse(m[1].content).previous, prior)
+      },
+    ),
+    question,
+  )
+  assert.equal(calls, 1)
+})

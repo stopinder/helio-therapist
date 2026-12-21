@@ -64,9 +64,13 @@ for (const isFree of [true, false]) {
     )
     return { completion }
   }
-  if (
+  const relational =
     release &&
-    process.env.VERCEL_GIT_COMMIT_MESSAGE.includes('(dialogue-replay)')
+    process.env.VERCEL_GIT_COMMIT_MESSAGE.includes('(relational-replay)')
+  if (
+    relational ||
+    (release &&
+      process.env.VERCEL_GIT_COMMIT_MESSAGE.includes('(dialogue-replay)'))
   ) {
     const history = []
     for (const line of [
@@ -92,37 +96,54 @@ for (const isFree of [true, false]) {
         break
       }
     }
-    continue
-  }
-  try {
-    const data = await analyseWriting(writing, generate)
-    console.info('DanielJournal', tier, JSON.stringify(data))
-  } catch (e) {
-    console.info('DanielJournal', tier, 'failed', Number(e.status) || 0)
-  }
-  // Fixed fictional dialogue only. Never read or log user submissions.
-  const history = []
-  for (const line of [
-    'When he said he was trying to give me the right answer, I wanted to get my next question right too.',
-    'No, that does not quite fit. It was the silence. I felt my shoulders lift and held my breath.',
-    'I want to stay here quietly without another question.',
-  ]) {
+    if (!relational) continue
     try {
       const { reply } = await dialogue(
         {
           consent: true,
           version: 'journal-dialogue-v1',
-          context: writing.join('\n'),
-          history,
-          writing: line,
+          context: '',
+          history: [],
+          writing:
+            'I suggested making a list of easier situations. He said he was already trying to give me the right answer, like at work. I caught myself trying to find the right question. What might we be keeping going together?',
         },
         generate,
       )
-      console.info('DanielDialogue', tier, history.length + 1, reply)
-      history.push({ you: line, reply })
+      console.info('DanielTransfer', tier, reply)
+    } catch {
+      console.info('DanielTransfer', tier, 'failed')
+    }
+  } else {
+    try {
+      const data = await analyseWriting(writing, generate)
+      console.info('DanielJournal', tier, JSON.stringify(data))
     } catch (e) {
-      console.info('DanielDialogue', tier, 'failed', Number(e.status) || 0)
-      break
+      console.info('DanielJournal', tier, 'failed', Number(e.status) || 0)
+    }
+    // Fixed fictional dialogue only. Never read or log user submissions.
+    const history = []
+    for (const line of [
+      'When he said he was trying to give me the right answer, I wanted to get my next question right too.',
+      'No, that does not quite fit. It was the silence. I felt my shoulders lift and held my breath.',
+      'I want to stay here quietly without another question.',
+    ]) {
+      try {
+        const { reply } = await dialogue(
+          {
+            consent: true,
+            version: 'journal-dialogue-v1',
+            context: writing.join('\n'),
+            history,
+            writing: line,
+          },
+          generate,
+        )
+        console.info('DanielDialogue', tier, history.length + 1, reply)
+        history.push({ you: line, reply })
+      } catch (e) {
+        console.info('DanielDialogue', tier, 'failed', Number(e.status) || 0)
+        break
+      }
     }
   }
   for (const selected of [daniel.slice(-1), daniel]) {

@@ -17,7 +17,7 @@ function focus(count) {
     (count === 1
       ? 'Stay within this encounter. Explore one possible moment, never a habit.'
       : 'Look for a possible reciprocal pattern linking earlier direct feedback about you to the last meeting. Attend to what might persist even when your approach changes.') +
-    ' Consider what the two of you might inadvertently keep going. Trace both directions: how your words shape the reply and how that reply could draw you back into a familiar move. What might this leave less room for between you? No mind reading. Never claim unconscious knowledge, equal responsibility or a hidden motive. A simple practical exchange is possible. If evidence is thin, leave the question open.'
+    ' Consider what the two of you might inadvertently keep going. Could the way you help recreate a difficulty they describe with you? Follow the exchange both ways. Be specific about what each might keep doing without intending it. No mind reading. Never claim unconscious knowledge, equal responsibility or a hidden motive. A simple practical exchange is possible. If evidence is thin, leave the question open.'
   )
 }
 
@@ -84,12 +84,12 @@ function formatFor(numbered, closing) {
         together: {
           type: 'string',
           description:
-            'One question only. Could their last reply draw you into a move that keeps both of you doing something familiar? Specify that move in everyday words. Never say must or assume a hidden purpose. End at the question mark. Empty if unsupported.',
+            'One question only. Link their last detail to what you might do next and what that could invite them to repeat. Ask what this leaves harder to say. Plain words, no hidden purpose. End at the question mark. Empty if unsupported.',
         },
         difference: {
           type: 'string',
           description:
-            'Give one specific detail supporting a different reading, such as a qualification or a choice the client made. Use a qualifier or an alternative reading of the same exchange. No unrelated history. Empty if no counterexample.',
+            'Offer a genuine competing reading of the same detail, including how the client might be choosing freely. Do not cancel a stated preference or repeat the question. Empty if no counterexample.',
         },
         personal: {
           type: 'string',
