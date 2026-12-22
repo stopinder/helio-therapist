@@ -1,7 +1,6 @@
 <template>
   <div class="space-y-stack-md max-w-4xl mx-auto" data-testid="clinical-summary-workspace">
 
-    <h2 v-if="status === 'not_started' || status === 'draft'" class="text-h3 font-semibold text-ink">This session’s clinical record</h2>
 
     <!-- Preparation State -->
     <div v-if="status === 'not_started'" class="bg-surface-elevated rounded-panel p-4">
@@ -81,7 +80,7 @@
         <div v-if="status === 'ready_for_review'" class="mb-8 p-6 bg-state-selected border border-action-link/30 rounded-panel">
           <h4 class="text-body-sm font-bold text-action-link uppercase tracking-wider mb-2">Review and save</h4>
           <p class="text-body-sm text-ink-secondary mb-6">
-            Please confirm that this summary accurately represents the session before creating the clinical record.
+            Check the record for accuracy. Approving it locks the record and completes the session.
           </p>
           <div class="space-y-4">
             <label class="flex items-start gap-3 cursor-pointer group">
@@ -363,7 +362,7 @@
     <ApprovalConfirmationDialog 
       :isOpen="isApprovalDialogOpen"
       title="Create Clinical Record"
-      message="You are about to approve the clinical summary for this session."
+      message="Approve this clinical record and complete the session?"
       @confirm="confirmApproval"
       @close="isApprovalDialogOpen = false"
     />
@@ -673,13 +672,13 @@ const statusLabel = computed(() => {
 
 const pageTitle = computed(() => {
   switch (status.value) {
-    case 'draft': return 'Draft Clinical Summary';
-    case 'ready_for_review': return 'Review Clinical Summary';
+    case 'draft': return 'Draft Clinical Record';
+    case 'ready_for_review': return 'Review Clinical Record';
     case 'approved_record': return 'Clinical Record';
     case 'amendment_draft':
     case 'amendment_ready_for_review':
     case 'amendment_approved': return 'Clinical Record & Amendment';
-    default: return 'Clinical Summary';
+    default: return 'Clinical Record';
   }
 });
 

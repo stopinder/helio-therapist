@@ -56,21 +56,20 @@
           </section>
           <div v-show="section==='Notes'" class="min-w-0 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <h2 class="font-serif text-h2">Session notes</h2>
-              <div role="group" aria-label="Note type" class="flex gap-3 text-body-sm">
-                <button v-for="kind in ['summary','clinical']" :key="kind" :aria-pressed="activeView===kind" @click="activeView=kind"
-                  :class="activeView===kind?'border-b-2 border-action-link font-semibold text-action-link':'text-ink-secondary'">
-                  {{ kind==='summary'?'Session summary':'Clinical record' }}
-                </button>
+              <div>
+                <h2 class="font-serif text-h2">{{ activeView==='clinical' ? 'Clinical record' : summaryKind==='across' ? 'Across-session review' : 'Session summary' }}</h2>
+                <p v-if="activeView==='summary'" class="text-body-sm text-ink-secondary">{{ session.status==='completed' ? 'For reference only. Changes here leave the approved record unchanged.' : 'Optional reference. Only the clinical record is approved when you complete the session.' }}</p>
               </div>
+              <button v-if="activeView==='clinical'" class="text-action-link" @click="activeView='summary'">{{ summaryKind==='across' ? 'Open across-session review' : 'Open session summary' }}</button>
+              <button v-else-if="session.status==='completed' || (!client?.archived && (session.notes || visitedRecord || summaryDocument?.content?.body))" class="text-action-link" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">{{ session.status==='completed' ? 'View approved record' : session.notes || visitedRecord ? 'Resume clinical record' : 'Go to clinical record' }}</button>
             </div>
             <button v-if="activeView==='clinical' && (sourceReview || summaryUnsafe)" class="text-state-danger" @click="activeView='summary'">Check the summary source →</button>
             <div v-if="visitedRecord" v-show="activeView==='clinical'">
             <div v-if="session.status === 'completed'" class="space-y-6">
 
               <div data-testid="session-completion-handoff" class="rounded-panel border border-state-success/20 bg-state-success-surface p-6">
-                <h2 class="text-h2 font-semibold text-ink">Clinical record approved and locked.</h2>
-                <p class="mt-2 text-body-sm text-ink-secondary">The approved record is read-only. Any correction must be added as an amendment.</p>
+                <h2 class="text-h2 font-semibold text-ink">Approved and locked</h2>
+                <p class="mt-2 text-body-sm text-ink-secondary">Add an amendment to make a correction.</p>
                 <div class="mt-4 flex flex-wrap gap-3">
                   <RouterLink class="button-primary" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Therapy Focus'}}">Update Therapy Focus</RouterLink>
                   <button v-if="!client?.archived" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
@@ -80,7 +79,14 @@
               </div>
               <CompletedClinicalRecord :session="session" :therapistName="therapistName" />
             </div>
-            <ClinicalSummaryTab v-else :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
+            <template v-else>
+              <details v-if="summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !summarySaveError" class="mb-4 rounded-panel border border-border p-4">
+                <summary class="cursor-pointer text-action-link">Read session summary while drafting</summary>
+                <p class="mt-2 text-caption">For reference only. Nothing is copied into the record automatically.</p>
+                <div class="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words">{{ summaryDocument.content.body }}</div>
+              </details>
+              <ClinicalSummaryTab :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
+            </template>
           </div>
           <div v-show="activeView==='summary'" class="space-y-4">
             <section v-if="sourceReview || summaryUnsafe" ref="sourceReviewNotice" tabindex="-1" class="rounded-panel border border-border bg-surface-elevated p-5 space-y-3" data-testid="source-review-notice">
@@ -135,7 +141,7 @@
               <div v-if="transcript && !summaryDocument?.content?.body && !isGenerating && !showSummaryOptions && (!sourceReview || sourceReview.resolved) && !summaryUnsafe && summaryDocument?.status!=='completed'" class="space-y-3 rounded-panel border border-border bg-surface p-5">
                 <p class="text-body-sm text-ink-secondary">{{summaryApproachLabel(summaryLens)}} · {{summaryKind==='across'?'Up to three sessions':'This session'}} · Review before use</p>
                 <div class="flex flex-wrap items-center gap-4">
-                  <button class="button-primary" :disabled="messagesBusy || transcriptLoading || !!transcriptError" @click="generateSummary()">Generate draft</button>
+                  <button class="button-primary" :disabled="messagesBusy || transcriptLoading || !!transcriptError" @click="generateSummary()">Generate summary</button>
                   <button v-if="session.status!=='completed'" class="text-action-link" @click="activeView='clinical'">Write or dictate a clinical record</button>
                 </div>
               </div>
@@ -202,7 +208,7 @@
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <p class="text-caption text-ink-muted">{{ summaryWindow === 'recent' ? 'Uses this encounter plus up to two previous available transcript-backed sessions.' : 'Uses only the transcript linked to this encounter.' }}</p>
                   <button @click="generateSummary" :disabled="isGenerating || transcriptLoading || !!transcriptError || !transcript" class="button-primary py-stack-xs px-inline-md">
-                    {{ summaryDocument?.content?.body ? 'Regenerate summary' : 'Generate draft' }}
+                    {{ summaryDocument?.content?.body ? 'Regenerate summary' : 'Generate summary' }}
                   </button>
                 </div>
                 <p v-if="summaryPreferenceError" class="mt-2 text-caption text-state-danger" role="alert">{{ summaryPreferenceError }}</p>
@@ -301,7 +307,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
               <button v-if="session.status==='completed'" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
-              <button v-else-if="!client?.archived" class="button-primary" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">Review clinical record →</button>
+              <button v-else-if="!client?.archived" class="button-primary" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">Continue to clinical record →</button>
             </div>
           </div>
         </div>
@@ -529,6 +535,7 @@ let disposed = false;
 watch(() => [route.query.prepare, route.query.view], () => {
   if(route.query.view==='transcript') visit('Transcript')
   else if(route.query.view==='reflection') visit('Reflection')
+  else if(route.query.view==='clinical'){ activeView.value='clinical'; visit('Notes') }
   else if (prepareRequested.value || route.query.view==='summary') { activeView.value='summary'; visit('Notes') }
 });
 onBeforeUnmount(() => { disposed = true; clearTimeout(saveTimer); });
@@ -721,6 +728,8 @@ async function loadSession(){
     const {clientId,sessionId}=route.params;
     const [sessionData,clientData]=await Promise.all([getSession({clientId,sessionId}),getClient({clientId}),loadTherapistProfile()]);
     session.value=sessionData;
+    if (!prepareRequested.value && route.query.view!=='summary' && summaryKind.value==='session' &&
+        (sessionData.status==='completed' || sessionData.notes?.trim?.())) activeView.value='clinical';
     client.value=clientData;
     summaryDocument.value = summaryKind.value==='across'?await findAcrossSessionReview({clientId,sessionId}):await findSessionSummary({ clientId, sessionId });
     await verifySavedSummary();
