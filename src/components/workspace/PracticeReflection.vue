@@ -81,6 +81,13 @@
                     <p>Client · {{e.before}}</p><p class="font-semibold">You · {{e.response}}</p><p>Client · {{e.after}}</p>
                   </blockquote>
                   <p>{{e.observation}}</p>
+                  <details v-if="e.context?.length" class="my-2">
+                    <summary class="cursor-pointer text-action-link">Other exchanges reviewed</summary>
+                    <div v-for="t in e.context" :key="t.line" class="my-2">
+                      <p class="text-caption">{{t.time || 'Line '+t.line}}</p>
+                      <p>Client · {{t.before}}</p><p class="font-semibold">You · {{t.response}}</p><p>Client · {{t.after}}</p>
+                    </div>
+                  </details>
                   <p class="text-caption">Reviewed {{e.sampled}} of {{e.total}} eligible exchanges. Check the surrounding context.</p>
                 </details>
                 <div v-for="(label,key) in feedbackLabels" :key="key">
