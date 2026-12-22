@@ -73,7 +73,7 @@ it('only compares explicitly selected sessions', async () => {
   const w = await open()
   const checks = w.findAll('[type=checkbox]')
   await checks[2].setValue(true)
-  expect(btn(w, 'Compare sessions').element.disabled).toBe(true)
+  expect(btn(w, 'Explore this session').element.disabled).toBe(false)
   await checks[0].setValue(true)
   authenticatedFetch.mockResolvedValue({
     ok: false,
@@ -90,4 +90,29 @@ it('keeps manual reflection available while review is pending', async () => {
   const w = await open(true, true)
   expect(btn(w, 'Explore this session')).toBeUndefined()
   expect(w.get('textarea').exists()).toBe(true)
+})
+
+it('starts on the open session, supports five-session comparisons and locks scope during writing', async () => {
+  const rows = [5,4,3,2,1].map(n => ({id:String(n),startedAt:'2026-04-0'+n}))
+  const w = mount(Practice, {props:{clientId:'client',embedded:true,anchor:'2',sessions:rows}})
+  expect(btn(w,'Explore this session').element.disabled).toBe(false)
+  const checked = () => w.findAll('input[type="checkbox"]').filter(c=>c.element.checked).map(c=>c.element.value)
+  expect(checked()).toEqual(['2'])
+  await btn(w,'Last three').trigger('click')
+  expect(checked()).toEqual(['5','4','3'])
+  await btn(w,'All sessions').trigger('click')
+  expect(checked()).toHaveLength(5)
+  await btn(w,'This session').trigger('click')
+  await w.get('textarea[placeholder="What did I notice in myself?"]').setValue('private')
+  await btn(w,'All sessions').trigger('click')
+  expect(checked()).toEqual(['2'])
+  expect(authenticatedFetch).not.toHaveBeenCalled()
+  w.unmount()
+})
+it('never offers an all-session shortcut above the supported maximum',async()=>{
+  const rows=Array.from({length:6},(_,i)=>({id:String(i),startedAt:'2026-04-0'+(i+1)}))
+  const w=mount(Practice,{props:{clientId:'client',sessions:rows,embedded:true}})
+  expect(btn(w,'All sessions')).toBeUndefined()
+  expect(btn(w,'Last three')).toBeDefined()
+  w.unmount()
 })

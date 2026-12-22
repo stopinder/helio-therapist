@@ -22,11 +22,13 @@
       </div>
 
       <div class="flex items-center gap-inline-sm flex-wrap">
-        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" class="px-inline-md py-stack-xs bg-action-link text-on-action text-body-sm font-semibold rounded-control hover:bg-action-link-hover transition-colors disabled:opacity-60" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session' : hasSessions ? 'New session' : 'Start first session' }}</button>
+        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" class="px-inline-md py-stack-xs bg-action-link text-on-action text-body-sm font-semibold rounded-control hover:bg-action-link-hover transition-colors disabled:opacity-60" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session' : hasSessions ? 'Start session' : 'Start first session' }}</button>
+        <slot name="actions" />
         <details class="relative" @keydown.esc="$event.currentTarget.open=false">
           <summary class="cursor-pointer rounded-control border border-border bg-surface-elevated px-inline-md py-stack-xs text-body-sm font-medium text-ink-secondary">More actions</summary>
-          <div class="absolute right-0 z-20 mt-stack-xs grid whitespace-nowrap rounded-control border border-border bg-surface p-inline-xs shadow-sm" @click="$event.currentTarget.closest('details').open=false">
-            <button class="button-secondary" @click="$emit('details')">Client details</button>
+          <div class="absolute right-0 z-30 max-w-[90vw] mt-stack-xs grid w-64 rounded-control border border-border bg-surface p-inline-xs shadow-sm" @click="$event.currentTarget.closest('details').open=false">
+            <button class="button-secondary" @click="$emit('details')">Client details &amp; emergency contacts</button>
+            <RouterLink class="button-secondary" :to="{path:'/payments',query:{client:client.id}}">Payments</RouterLink>
         <button @click="openSupervisionPicker" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle transition-colors">Add to Supervision</button>
         <button v-if="!client.archived" @click="$emit('create-document')" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors" data-testid="create-client-document">Create Document</button>
             <button v-if="client.archived || !activeSession" type="button" :disabled="archiveSaving" @click="requestArchiveChange" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle disabled:opacity-50" data-testid="client-archive-action">{{ archiveSaving ? 'Saving…' : (client.archived ? 'Restore client' : 'Archive client') }}</button>
@@ -91,8 +93,8 @@ async function openClinicalWorkspace() {
     await router.push({ name: 'SessionWorkspace', params: { clientId: props.client.id, sessionId: session.id } })
   } catch (error) {
     workspaceError.value = error?.code === 'CLIENT_ARCHIVED'
-      ? 'Restore this client before opening Clinical Workspace.'
-      : 'Couldn’t open Clinical Workspace. Please try again.'
+      ? 'Restore this client before opening this session.'
+      : 'Couldn’t open this session. Please try again.'
   } finally {
     workspaceBusy.value = false
   }
@@ -153,3 +155,4 @@ const archiveDate = computed(() => props.client.archived_at ? new Date(props.cli
 const clientInitials = computed(() => props.client.display_name ? props.client.display_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : '??')
 const nextAppointmentLabel = computed(() => props.nextAppointment?.starts_at ? new Date(props.nextAppointment.starts_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
 </script>
+

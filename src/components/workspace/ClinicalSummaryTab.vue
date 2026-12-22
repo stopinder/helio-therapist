@@ -1,24 +1,12 @@
 <template>
   <div class="space-y-stack-md max-w-4xl mx-auto" data-testid="clinical-summary-workspace">
-    <details class="border-b border-border-muted pb-3" data-testid="longitudinal-record-entry">
-      <summary class="cursor-pointer text-body-sm text-action-link">Prepare a longitudinal clinical record</summary>
-      <p class="my-2 text-body-sm">Create a separate draft covering selected sessions in Documents.</p>
-      <RouterLink :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { prepareClinicalRecord: '1' } }" class="text-action-link underline">Choose sessions and prepare record</RouterLink>
-    </details>
+
     <h2 v-if="status === 'not_started' || status === 'draft'" class="text-h3 font-semibold text-ink">This session’s clinical record</h2>
 
     <!-- Preparation State -->
     <div v-if="status === 'not_started'" class="bg-surface-elevated rounded-panel p-4">
-      <h3 class="text-h3 font-semibold text-ink mb-6">Start this session’s record</h3>
-      
-      <div class="space-y-8">
-        <section class="p-4 bg-surface-subtle rounded border border-border">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-body-sm font-medium text-ink">Workflow Status</span>
-            <StatusBadge :status="status" :label="statusLabel" />
-          </div>
-          <p class="text-caption text-ink-muted">{{ reviewedCapture ? 'A reviewed Session Capture is available for this session. Choose fields to carry into the editable session record.' : 'Type, dictate or import text into your draft. You’ll review it before approval.' }}</p>
-        </section>
+      <p class="mb-4 text-body-sm text-ink-secondary">Type, dictate or import notes. Review the record before approving it.</p>
+      <div class="space-y-5">
 
         <section v-if="reviewedCapture" class="rounded-panel border border-state-info/20 bg-state-info/10 p-4">
           <p class="text-caption font-semibold uppercase tracking-wider text-state-info">Reviewed Session Capture · AI-assisted source</p>
@@ -103,7 +91,7 @@
                 class="mt-1 h-4 w-4 rounded border-border text-action-link focus:ring-state-focus-ring"
               >
               <span class="text-body-sm text-ink group-hover:text-action-link transition-colors font-medium">
-                I have reviewed this summary.
+                I have reviewed this clinical record.
               </span>
             </label>
             <div class="flex gap-3">
@@ -112,7 +100,7 @@
                 :disabled="submitting || !reviewConfirmed"
                 class="px-inline-lg py-3 bg-action-primary text-on-action text-body-sm font-bold rounded-control hover:bg-action-primary-hover transition-all disabled:opacity-50 shadow-sm"
               >
-                {{ submitting ? 'Processing...' : 'Approve Clinical Record' }}
+                {{ submitting ? 'Processing...' : 'Approve record and complete session' }}
               </button>
               <button 
                 @click="status = 'draft'"
@@ -198,7 +186,7 @@
             :disabled="submitting || dictation.busy.value"
             class="px-inline-lg py-stack-sm bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors disabled:opacity-50"
           >
-            Save Draft
+            Save draft
           </button>
           <button 
             v-if="status === 'draft'"
@@ -206,7 +194,7 @@
             :disabled="submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
             class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm disabled:opacity-50"
           >
-            Mark Ready for Review
+            Review draft
           </button>
         </div>
       </div>
@@ -859,3 +847,4 @@ const scrollAndFocus = () => {
   50% { opacity: .5; }
 }
 </style>
+

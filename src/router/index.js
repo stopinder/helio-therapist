@@ -43,7 +43,7 @@ const routes = [
   { path: '/complete', name: 'ClientCompletion', component: ClientCompletion, meta: { public: true, title: 'Complete questionnaire — Helios' } },
   { path: '/clients', name: 'Clients', component: Clients, meta: { title: 'Clients — Helios' } },
   { path: '/clients/:clientId', name: 'ClientWorkspace', component: ClientWorkspace, meta: { title: 'Client workspace — Helios' } },
-  { path: '/clients/:clientId/sessions/:sessionId', name: 'SessionWorkspace', component: SessionWorkspace, meta: { title: 'Session workspace — Helios' } },
+  { path: '/clients/:clientId/sessions/:sessionId', name: 'SessionWorkspace', component: SessionWorkspace, meta: { title: 'Session — Helios' } },
   { path: '/transcripts', name: 'Transcripts', component: Transcripts, meta: { title: 'Transcripts — Helios' } },
   { path: '/documents', name: 'Documents', component: Documents, meta: { title: 'Documents — Helios' } },
   {
@@ -92,5 +92,6 @@ router.afterEach((to) => {
 })
 
 export default router
+
 
 

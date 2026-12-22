@@ -1,7 +1,7 @@
 <template>
   <section class="py-stack-md">
     <div class="flex justify-between items-center mb-stack-md gap-2 flex-wrap">
-      <h3 class="text-h3 font-semibold text-ink">Before next session</h3>
+      <h3 v-if="openFollowUps.length || loading" class="text-h3 font-semibold text-ink">Before next session</h3>
       <button 
         @click="showCapture = true"
         type="button" 
@@ -16,9 +16,8 @@
         <p class="text-body-sm text-ink-muted">Loading follow-ups...</p>
       </div>
       
-      <p v-else-if="!openFollowUps.length" class="text-body-sm text-ink-muted">No follow-ups waiting.</p>
 
-      <div v-else class="space-y-stack-sm">
+      <div v-else-if="openFollowUps.length" class="space-y-stack-sm">
         <div 
           v-for="item in openFollowUps" 
           :key="item.id"
@@ -136,3 +135,4 @@ function formatDate(dateString) {
 
 onMounted(load);
 </script>
+

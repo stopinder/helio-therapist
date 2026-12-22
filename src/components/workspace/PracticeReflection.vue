@@ -1,12 +1,13 @@
 <template>
-  <details
+  <component :is="embedded ? 'div' : 'details'"
+    ref="panel" :open="embedded || expanded"
     class="practice border-y border-border-muted py-3"
-    @toggle="expanded = $event.target.open"
+    @toggle.self="expanded = $event.target.open"
   >
-    <summary class="cursor-pointer text-body-sm font-semibold text-action-link">
+    <summary v-if="!embedded" class="cursor-pointer text-body-sm font-semibold text-action-link">
       Reflect on my practice
       <span class="ml-1 font-normal text-ink-muted">{{
-        single ? '· This session' : '· Across sessions'
+        single ? '· This session' : '· Choose sessions'
       }}</span>
     </summary>
     <div
@@ -25,11 +26,13 @@
           >My reflective practice ↗</a
         >
       </div>
-      <fieldset v-if="!single" :disabled="locked" class="space-y-2">
-        <legend class="font-semibold">
-          Choose 2–5 sessions for this client
-        </legend>
-        <div class="max-h-44 overflow-auto divide-y divide-border-muted">
+      <fieldset v-if="!single && sessions.length" :disabled="locked" class="space-y-2">
+        <legend class="font-semibold">Which sessions?</legend>
+        <div class="flex flex-wrap gap-2">
+          <button v-for="option in scopes" :key="option.id" type="button" class="rounded-control border border-border px-3 py-2" :class="scope===option.id ? 'bg-state-selected text-action-link font-semibold' : ''" :aria-pressed="scope===option.id" @click="chooseScope(option.id)">{{ option.label }}</button>
+        </div>
+        <p v-if="scope==='choose'" class="text-caption">Choose one to five sessions.</p>
+        <div v-show="scope==='choose'" class="max-h-44 overflow-auto divide-y divide-border-muted">
           <label
             v-for="s in sessions"
             :key="s.id"
@@ -53,11 +56,37 @@
       </p>
       <template v-if="!saved">
         <div v-if="ready" class="space-y-3">
-          <h3 class="font-serif text-xl">Start with your own experience</h3>
+          <h3 class="font-serif text-xl">Your reflection</h3>
           <p>
-            Open any question or write freely below. You can save without asking
-            Helios.
+            Write or dictate privately. Ask Helios only if you want another perspective.
           </p>
+          <label class="block font-semibold" :for="inputId">Free writing</label>
+          <div class="relative">
+            <textarea
+              :id="inputId"
+              v-model="note"
+              :disabled="!!busy || mic.busy.value"
+              maxlength="18000"
+              rows="4"
+              class="w-full rounded-control border border-border bg-surface p-3 pr-14"
+              placeholder="What did I notice in myself?"
+            />
+            <WhisperMicButton
+              v-if="!mic.busy.value || recordingField === -1"
+              class="absolute right-2 bottom-3"
+              label="Dictate private reflection"
+              :recording="mic.recording.value"
+              :transcribing="mic.transcribing.value"
+              :disabled="!!busy"
+              @toggle="dictate(-1)"
+            />
+          </div>
+          <p class="text-caption text-ink-muted">
+            Your words, selections and session dates are saved privately.
+            Unsaved changes are lost if you leave.
+          </p>
+          <details>
+            <summary class="cursor-pointer text-action-link">Prompts for reflection</summary>
           <div
             class="divide-y divide-border-muted rounded-control border border-border-muted"
           >
@@ -113,31 +142,7 @@
               </div>
             </details>
           </div>
-          <label class="block font-semibold" :for="inputId">Free writing</label>
-          <div class="relative">
-            <textarea
-              :id="inputId"
-              v-model="note"
-              :disabled="!!busy || mic.busy.value"
-              maxlength="18000"
-              rows="4"
-              class="w-full rounded-control border border-border bg-surface p-3 pr-14"
-              placeholder="Anything else I want to remember…"
-            />
-            <WhisperMicButton
-              v-if="!mic.busy.value || recordingField === -1"
-              class="absolute right-2 bottom-3"
-              label="Dictate private reflection"
-              :recording="mic.recording.value"
-              :transcribing="mic.transcribing.value"
-              :disabled="!!busy"
-              @toggle="dictate(-1)"
-            />
-          </div>
-          <p class="text-caption text-ink-muted">
-            Your words, selections and session dates are saved privately.
-            Unsaved changes are lost if you leave.
-          </p>
+          </details>
           <p v-if="body.length > 18000" role="alert">
             Shorten your reflection to 18,000 characters before saving.
           </p>
@@ -165,7 +170,7 @@
         </div>
       </template>
       <section
-        v-if="!saved"
+        v-if="!saved && ready"
         class="border-t border-border-muted pt-4 space-y-3"
       >
         <h3 class="font-semibold">A second perspective · Optional AI</h3>
@@ -189,7 +194,7 @@
               {{
                 busy === 'generate'
                   ? 'Reading the selected material…'
-                  : single
+                  : chosen.length === 1
                     ? 'Explore this session'
                     : 'Compare sessions'
               }}
@@ -199,7 +204,7 @@
         <template v-if="answer && !saved">
           <div class="space-y-2">
             <h3 class="font-semibold">
-              {{ single ? 'A moment to consider' : 'Patterns and differences' }}
+              {{ chosen.length === 1 ? 'A moment to consider' : 'Patterns and differences' }}
             </h3>
             <p class="whitespace-pre-line leading-relaxed">{{ answer.reflection }}</p>
             <p class="text-caption text-ink-muted">
@@ -285,7 +290,7 @@
         {{ error || mic.error.value }}
       </p>
     </div>
-  </details>
+  </component>
 </template>
 
 <script setup>
@@ -308,20 +313,44 @@ const props = defineProps({
   clientId: { type: String, required: true },
   sessions: { type: Array, required: true },
   single: Boolean,
+  embedded: Boolean,
+  anchor: String,
 })
 const questions = {
   noticed: 'What might I have overlooked?',
   supervision: 'What would I like to take to supervision?',
 }
-const expanded = ref(false),
-  selection = ref([]),
+const panel = ref(null)
+function open(){
+  expanded.value=true
+  if(panel.value) {
+    panel.value.open=true
+    panel.value.scrollIntoView?.({block:'start'})
+  }
+}
+defineExpose({open})
+const scope=ref(props.anchor ? 'one' : 'choose')
+const scopes=computed(()=>[
+  {id:'one',label:props.anchor?'This session':'Latest session'},
+  ...(props.sessions.length>=3 ? [{id:'three',label:'Last three'}] : []),
+  ...(props.sessions.length>1 && props.sessions.length<=5 && props.sessions.length!==3 ? [{id:'all',label:'All sessions'}] : []),
+  {id:'choose',label:'Choose'}
+])
+function chooseScope(id){
+  if(locked.value)return
+  scope.value=id
+  selection.value=id==='choose'?[]:id==='one'?[props.anchor||props.sessions[0].id]:
+    props.sessions.slice(0,id==='three'?3:5).map(s=>s.id)
+}
+const expanded = ref(props.embedded),
+  selection = ref(props.anchor ? [props.anchor] : []),
   answer = ref(null),
   note = ref(''),
   busy = ref(''),
   error = ref(''),
   saved = ref(null),
   included = ref(false)
-const active = ref(0),
+const active = ref(-1),
   guide = ref(blankGuide()),
   recordingField = ref(-1)
 const body = computed(() => guideBody(guide.value, note.value))
@@ -354,7 +383,7 @@ const chosen = computed(() =>
 const ready = computed(() =>
   props.single
     ? chosen.value.length === 1
-    : chosen.value.length >= 2 && chosen.value.length <= 5,
+    : chosen.value.length >= 1 && chosen.value.length <= 5,
 )
 const blocked = computed(() => chosen.value.some((s) => s.reviewTranscriptId))
 const inputId = computed(
@@ -403,11 +432,12 @@ function reset() {
   )
     return
   guide.value = blankGuide()
-  active.value = 0
+  active.value = -1
   note.value = error.value = ''
   saved.value = answer.value = null
   included.value = false
-  selection.value = []
+  selection.value = props.anchor ? [props.anchor] : []
+  scope.value=props.anchor?'one':'choose'
   mic.resetError()
 }
 async function generate() {
@@ -506,4 +536,5 @@ async function include() {
   color: currentColor;
 }
 </style>
+
 

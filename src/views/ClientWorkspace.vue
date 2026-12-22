@@ -29,19 +29,23 @@
         :unresolved-session="unresolvedSession"
         @create-document="newDocument"
         @client-updated="client = $event"
-      />
+      >
+        <template #actions>
+          <button v-if="sessions.length && !isPanelOpen" class="button-secondary" @click="togglePanel()">Ask Helios</button>
+        </template>
+      </ClientWorkspaceHeader>
 
       <div class="flex-1 overflow-auto p-inline-lg py-stack-lg">
         <div class="mx-auto max-w-6xl space-y-stack-md">
           <div v-if="client.archived" class="rounded-panel border border-border bg-surface-elevated px-inline-lg py-stack-md text-body-sm text-ink-secondary">
-            <strong class="text-ink">Archived client.</strong> Historical records remain available. Restore the client before opening Clinical Workspace, joining a meeting, or scheduling a new appointment.
+            <strong class="text-ink">Archived client.</strong> Historical records remain available. Restore the client before opening a session, joining a meeting, or scheduling a new appointment.
           </div>
 
-          <section v-if="isSampleClient" class="rounded-panel border border-action-link/20 bg-state-selected px-inline-lg py-stack-lg" data-testid="sample-client-guide">
+          <section v-if="isSampleClient" class="rounded-panel border border-action-link/20 bg-state-selected px-inline-lg py-2 text-body-sm" data-testid="sample-client-guide">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <strong>Exploring sample practice · Fictional data</strong>
-              <router-link v-if="isDaniel" :to="{path:'/supervision/my-practice',query:{client:client.id}}" class="text-action-link underline">Open Daniel’s reflective journal →</router-link>
-              <router-link class="text-action-link underline" to="/clients?start=new">Start my own practice →</router-link>
+              <router-link v-if="isDaniel && guideOpen" :to="{path:'/supervision/my-practice',query:{client:client.id}}" class="text-action-link underline">Open Daniel’s reflective journal →</router-link>
+              <router-link v-if="guideOpen" class="text-action-link underline" to="/clients?start=new">Start my own practice →</router-link>
               <button type="button" class="text-action-link" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">{{ guideOpen ? 'Dismiss guide' : 'Show guide' }}</button>
             </div>
             <template v-if="guideOpen">
@@ -63,7 +67,7 @@
               <button type="button" class="button-secondary justify-center" @click="openSampleSummary">Summary</button>
             </div>
             <div v-if="isDaniel" class="mt-4">
-              <button type="button" class="mb-3 text-action-link underline" @click="openWorkspaceSection('history')">Reflect on my practice across sessions →</button>
+              <button type="button" class="mb-3 text-action-link underline" @click="openReflection()">Reflect on my practice →</button>
               <h3 class="font-semibold">Ask Helios · Sample answers</h3>
               <p class="text-caption">These examples use no AI credits.</p>
               <div class="mt-2 flex flex-wrap gap-2">
@@ -106,19 +110,20 @@
 
             </div>
             <aside class="min-w-0 space-y-4 lg:border-l lg:border-border-muted lg:pl-5">
-              <ClientFollowUps :client-id="String(route.params.clientId)" />
-              <section v-if="lastSession" class="border-t border-border-muted pt-4">
+
+              <section v-if="lastSession" class="pb-3">
                 <h3 class="font-semibold text-ink">Last session · {{ formatSessionDate(lastSession.startedAt) }}</h3>
                 <p class="my-2 text-body-sm text-ink-secondary">{{ humanReadableState(lastSession) }}</p>
                 <p v-if="lastExcerpt" class="mb-3 break-words text-body-sm leading-relaxed text-ink">{{ lastExcerpt }}</p>
-                <button class="text-action-link hover:underline" @click="openSessionWorkspace(lastSession)">Open session notes →</button>
+                <button class="text-action-link hover:underline" @click="openSessionWorkspace(lastSession)">Read session notes →</button>
               </section>
+              <ClientFollowUps :client-id="String(route.params.clientId)" />
             </aside>
             </div>
-            <button v-if="!isDaniel && sessions.length && !isPanelOpen" class="flex w-full items-center gap-3 rounded-control border border-border bg-surface px-4 py-3 text-left" @click="togglePanel()">
-              <strong class="text-action-link">Ask Helios</strong>
-              <span class="flex-1 text-body-sm text-ink-muted">Ask about this client’s sessions…</span><span aria-hidden="true">→</span>
-            </button>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-muted pt-4">
+              <button v-if="!client.archived && reflectionSessions.length" class="text-action-link font-semibold" @click="openReflection">Reflect on my practice →</button>
+              <button class="text-body-sm text-action-link" @click="detailsOpen=true; scrollToRecordAnchor('details')">Details &amp; emergency contacts</button>
+            </div>
             <details class="border-t border-border-muted py-3">
               <summary class="cursor-pointer text-body-sm font-medium text-action-link">Client messages</summary>
               <ClientWriting :key="client.id" :client-id="client.id" :sessions="sessions" />
@@ -131,7 +136,11 @@
           </section>
 
           <div v-show="activeWorkspaceSection === 'history'">
-            <PracticeReflection v-if="!client.archived && reflectionSessions.length >= 2" :key="client.id" :client-id="client.id" :sessions="reflectionSessions" />
+            <PracticeReflection ref="practice" v-if="!client.archived && reflectionSessions.length >= 1" :key="client.id" :client-id="client.id" :sessions="reflectionSessions" />
+            <div v-if="!client.archived && sessions.length" class="flex flex-wrap gap-4 py-3 text-body-sm">
+              <button v-if="reflectionSessions.length > 1" class="text-action-link" @click="openAcross">Review across sessions</button>
+              <button class="text-action-link" @click="newDocument('across_session_review')">Prepare longitudinal clinical record</button>
+            </div>
           </div>
           <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
             <div class="space-y-stack-lg">
@@ -139,7 +148,7 @@
                 <div class="flex items-start justify-between gap-inline-md">
                   <div>
                     <h3 id="session-history-heading" class="text-h3 font-semibold text-ink">Sessions</h3>
-                    <p class="mt-1 text-caption text-ink-muted">Open the encounter itself for summary, transcript and clinical workspace.</p>
+
                   </div>
                 </div>
 
@@ -221,7 +230,7 @@
                 />
               </div>
 
-              <RouterLink v-if="stripeStatus.connected" class="block border-b border-border-muted px-inline-lg py-stack-md font-semibold text-action-link" :to="{path:'/payments',query:{client:client.id}}">Payments →</RouterLink>
+
 
               <section class="border-b border-border-muted">
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="resourcesOpen" @click="resourcesOpen=!resourcesOpen">
@@ -234,7 +243,7 @@
                 <div v-if="resourcesOpen" class="border-t border-border-muted px-inline-lg py-stack-lg"><ClientResourcesPanel :client="client" /></div>
               </section>
 
-              <section id="section-details" class="border-b border-border-muted">
+              <section v-show="detailsOpen" id="section-details" class="border-b border-border-muted">
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="detailsOpen" @click="detailsOpen=!detailsOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Client details</h3>
@@ -269,8 +278,8 @@
 import PracticeReflection from '../components/workspace/PracticeReflection.vue'
 import NewDocument from '../components/documents/NewDocument.vue'
 const choosingDocument=ref(false)
-import {useStripeStatus} from '../lib/payments.js'
-const stripeStatus=useStripeStatus()
+
+
 import { computed, ref, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getClient, getCurrentTherapistLabel, getTimelineEvents } from '../lib/clients.js'
@@ -338,7 +347,7 @@ const meaningfulTimelineEvents=computed(()=>timelineEvents.value.filter(event=>{
 }))
 import { onboarding } from '../lib/onboarding.js'
 const verifiedSamples = ref([])
-const guideOpen = ref(true), selected = ref('')
+const guideOpen = ref(false), selected = ref('')
 const isDaniel = computed(() => client.value?.reference === 'SAMPLE-003' && verifiedSamples.value.includes(client.value.id))
 const prompts = [
   { question: 'What changed for Daniel?', answer: 'Daniel began to notice that expecting rejection was a prediction. Previously, he often left social situations before he could find out how others would respond.' },
@@ -376,6 +385,7 @@ async function loadClient(){
     selectedLensId.value=getLens(client.value.preferred_summary_lens || DEFAULT_LENS_ID).id
     const results=await Promise.allSettled([loadTimeline(),refreshDocuments(),loadSessions(),loadAppointments(),loadTherapist()])
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})
+    if(route.query.tab==='Sessions') await openWorkspaceSection('history',false)
     if(route.query.tab==='Transcripts'){transcriptsOpen.value=true;await openWorkspaceSection('history',false)}
     if(route.query.tab==='Therapy Focus')await openWorkspaceSection('therapy', false)
     await openRequestedDocument()
@@ -427,10 +437,20 @@ function humanReadableState(session) {
   const review = pendingSessionReview(session, documents.value)
   if (review) return review.label
   if (session.status === 'source_ready') return 'Transcript ready for summary.'
-  if (session.status === 'in_progress') return 'Clinical workspace is open.'
+  if (session.status === 'in_progress') return 'Session in progress.'
   return session.completedAt || session.status === 'completed' ? 'Completed.' : 'Recorded.'
 }
 
+const practice=ref(null)
+async function openReflection(){
+  await openWorkspaceSection('history',false)
+  await nextTick()
+  practice.value?.open()
+}
+function openAcross(){
+  const item=reflectionSessions.value.find(s=>s.hasTranscript) || reflectionSessions.value[0]
+  if(item) router.push({name:'SessionWorkspace',params:{clientId:client.value.id,sessionId:item.id},query:{summaryKind:'across'}})
+}
 async function openWorkspaceSection(section, scroll=true){
   activeWorkspaceSection.value = section === 'therapy' ? 'now' : section
   if (section === 'therapy') {
@@ -471,3 +491,4 @@ function formatSessionDate(dateString){if(!dateString)return'';return new Date(d
 function formatSessionTime(dateString){if(!dateString)return'';return new Date(dateString).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 onMounted(loadClient)
 </script>
+

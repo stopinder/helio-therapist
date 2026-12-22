@@ -11,49 +11,69 @@
     <template v-else-if="session">
       <SessionWorkspaceHeader :session="workspaceSession" />
       <NewDocument v-if="choosingDocument && client && !client.archived" :key="session.id" :client="client" :anchor-id="session.id" @close="choosingDocument=false" />
-      <div class="flex flex-wrap items-center justify-between gap-2 px-inline-lg">
-        <button v-if="client && !client.archived" class="button-secondary" @click="choosingDocument=true">Create document</button>
-        <HelpLink topic="session-material" label="How summaries and Clinical Records work" /></div>
-
-      <div class="border-b border-border bg-surface px-inline-lg">
-        <div class="max-w-4xl mx-auto flex gap-2 py-2" role="tablist" aria-label="Session workspace views">
-          <button type="button" role="tab" :aria-selected="activeView === 'summary'" class="px-4 py-2 rounded-control text-body-sm font-medium" :class="activeView === 'summary' ? 'bg-state-selected text-action-link' : 'text-ink-secondary hover:bg-surface-subtle'" @click="activeView = 'summary'">Session Summary</button>
-          <button type="button" role="tab" :aria-selected="activeView === 'clinical'" class="px-4 py-2 rounded-control text-body-sm font-medium" :class="activeView === 'clinical' ? 'bg-state-selected text-action-link' : 'text-ink-secondary hover:bg-surface-subtle'" @click="activeView = 'clinical'">Clinical Record</button>
-        </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-inline-lg py-2">
+        <nav class="flex gap-1" aria-label="Session">
+          <button v-for="tab in ['Notes','Transcript','Reflection']" :key="tab" type="button"
+            :aria-pressed="section===tab" @click="visit(tab)"
+            class="rounded-control px-3 py-2 text-body-sm font-semibold"
+            :class="section===tab ? 'bg-state-selected text-action-link' : 'text-ink-muted hover:bg-surface-subtle'">{{ tab }}</button>
+        </nav>
+        <details class="relative">
+          <summary class="cursor-pointer text-body-sm text-action-link">More options</summary>
+          <div class="absolute right-0 z-30 grid w-60 gap-3 rounded-panel border border-border bg-surface p-4 shadow-lg">
+            <button v-if="client && !client.archived" class="button-secondary" @click="choosingDocument=true; $event.currentTarget.closest('details').open=false">Create document</button>
+            <RouterLink class="text-action-link" :to="{ name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Sessions'}}">Session history</RouterLink>
+            <HelpLink topic="session-material" label="How summaries and clinical records work" />
+          </div>
+        </details>
       </div>
-      
       <div ref="sessionScrollContainer" class="flex-1 overflow-auto p-inline-lg py-stack-lg" @scroll.passive="handleSessionScroll">
-        <div class="mx-auto" :class="showTranscript && activeView === 'summary' ? 'grid max-w-screen-2xl items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'max-w-4xl'">
-              <section v-if="activeView === 'summary' && (transcript || showTranscript)" class="min-w-0 bg-surface border-b border-border" :class="showTranscript ? 'xl:sticky xl:top-0 xl:max-h-[75vh] overflow-auto' : ''">
-                <button @click="showTranscript = !showTranscript" class="w-full px-6 py-4 flex items-center justify-between hover:bg-surface-subtle transition-colors" :aria-expanded="showTranscript">
-                  <span class="text-body font-semibold text-ink">{{ showTranscript ? 'Hide transcript' : 'View transcript' }}</span>
-                  <span class="text-ink-muted transition-transform duration-200" :class="{ 'rotate-180': showTranscript }">▼</span>
-                </button>
-                <div v-if="showTranscript" class="border-t border-border p-3 max-h-[45vh] overflow-auto xl:max-h-none bg-surface-subtle">
+        <div class="mx-auto max-w-4xl pb-24">
+          <section v-if="section==='Transcript'" class="space-y-4">
+            <div class="flex justify-between gap-2"><h2 class="text-h2 font-serif">Transcript</h2>
+              <button class="text-action-link" @click="visit('Notes')">Back to notes</button>
+            </div>
+            <div class="rounded-panel border border-border bg-surface p-4">
                   <div v-if="transcriptLoading" class="flex items-center justify-center p-8"><span class="w-6 h-6 border-2 border-state-selected border-t-transparent rounded-full animate-spin"></span></div>
                   <div v-else-if="transcriptError" class="text-state-danger text-body-sm p-4 text-center">{{ transcriptError }}</div>
-                  <div v-else-if="!transcript" class="text-ink-muted text-body-sm p-8 text-center">Linked transcript is not available yet.</div>
+                  <div v-else-if="!transcript" class="space-y-3">
+                    <p>No transcript is linked to this session.</p>
+                    <RouterLink class="text-action-link" :to="{name:'Transcripts'}">Find a transcript in the inbox</RouterLink>
+                  </div>
                   <TranscriptConversation v-else :transcript="transcript" />
                 </div>
               </section>
-        <div class="min-w-0 space-y-6">
-          <PracticeReflection v-if="client && !client.archived && ['completed','source_ready'].includes(session.status)"
-            :key="session.id" single :client-id="session.clientId"
-            :sessions="[{ ...session, reviewTranscriptId: sourceReview || summaryUnsafe || transcript?.sourceReview?.state === 'needs_review' }]" />
-          <template v-if="activeView === 'clinical'">
+          <section v-show="section==='Reflection'" class="space-y-4">
+            <h2 class="font-serif text-h2">What stayed with you?</h2>
+            <p v-if="reflectionError" role="status">Earlier sessions could not be loaded. <button class="text-action-link" @click="loadReflectionSessions">Retry</button></p>
+            <PracticeReflection v-if="visitedReflection && client && !client.archived && ['completed','source_ready'].includes(session.status)"
+              :key="session.id" embedded :anchor="session.id" :client-id="session.clientId" :sessions="reflectionChoices" />
+            <p v-else class="text-body-sm">You can write privately now. AI reflection requires a completed session or a reviewed source.</p>
+            <details v-if="visitedReflection" :open="session.status==='in_progress'" class="border-t border-border-muted pt-4">
+              <summary class="cursor-pointer text-action-link font-semibold">Private journal and supervision notes</summary>
+              <ReflectionTab id="therapist-reflection" :clientId="session.clientId" :sessionId="session.id" />
+            </details>
+          </section>
+          <div v-show="section==='Notes'" class="min-w-0 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="font-serif text-h2">Session notes</h2>
+              <div role="group" aria-label="Note type" class="flex gap-3 text-body-sm">
+                <button v-for="kind in ['summary','clinical']" :key="kind" :aria-pressed="activeView===kind" @click="activeView=kind"
+                  :class="activeView===kind?'border-b-2 border-action-link font-semibold text-action-link':'text-ink-secondary'">
+                  {{ kind==='summary'?'Session summary':'Clinical record' }}
+                </button>
+              </div>
+            </div>
+            <button v-if="activeView==='clinical' && (sourceReview || summaryUnsafe)" class="text-state-danger" @click="activeView='summary'">Check the summary source →</button>
+            <div v-if="visitedRecord" v-show="activeView==='clinical'">
             <div v-if="session.status === 'completed'" class="space-y-6">
-              <section class="rounded-panel border border-action-link/20 bg-surface-elevated p-5 space-y-3" data-testid="longitudinal-record-entry">
-                <div>
-                  <p class="type-overline text-action-link">Across the therapy history</p>
-                  <h2 class="mt-1 text-h3 font-semibold text-ink">Prepare a longitudinal clinical record</h2>
-                  <p class="mt-2 text-body-sm text-ink-secondary">Choose how many sessions to include. Helios will prepare one separate, editable record in this client’s Documents.</p>
-                </div>
-                <RouterLink :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { prepareClinicalRecord: '1' } }" class="button-primary inline-flex">Choose sessions and prepare record</RouterLink>
-              </section>
+
               <div data-testid="session-completion-handoff" class="rounded-panel border border-state-success/20 bg-state-success-surface p-6">
                 <h2 class="text-h2 font-semibold text-ink">Clinical record approved and locked.</h2>
                 <p class="mt-2 text-body-sm text-ink-secondary">The approved record is read-only. Any correction must be added as an amendment.</p>
                 <div class="mt-4 flex flex-wrap gap-3">
+                  <RouterLink class="button-primary" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Therapy Focus'}}">Update Therapy Focus</RouterLink>
+                  <button v-if="!client?.archived" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
                   <RouterLink :to="`/clients/${session.clientId}`" class="button-secondary">Return to client</RouterLink>
                   <RouterLink :to="`/schedule?clientId=${session.clientId}`" class="button-primary">Schedule next appointment</RouterLink>
                 </div>
@@ -61,9 +81,8 @@
               <CompletedClinicalRecord :session="session" :therapistName="therapistName" />
             </div>
             <ClinicalSummaryTab v-else :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
-          </template>
-
-          <template v-else>
+          </div>
+          <div v-show="activeView==='summary'" class="space-y-4">
             <section v-if="sourceReview || summaryUnsafe" ref="sourceReviewNotice" tabindex="-1" class="rounded-panel border border-border bg-surface-elevated p-5 space-y-3" data-testid="source-review-notice">
               <h2 class="text-h3 font-semibold">{{ sourceReview?.resolved ? 'Source review saved' : sourceReviewNeedsTranscript ? 'Resolve session identity' : 'Check the client and Zoom note' }}</h2>
               <p>{{ sourceReview?.message || 'This summary source needs clarification. Check the Zoom note or original evidence.' }}</p>
@@ -85,31 +104,15 @@
             </section>
             <SourceReviewDialog v-if="reviewTranscriptId" :transcript-id="reviewTranscriptId" :source-label="reviewSourceLabel" @close="reviewTranscriptId=''" @resolved="sourceReviewResolved" />
             <section class="space-y-6">
-              <details v-if="transcript?.zoomGeneratedSummary" data-testid="summary-zoom-preview" class="rounded-panel border border-border bg-surface p-3">
-                <summary class="cursor-pointer text-body-sm font-semibold text-action-link">Identify this session · Preview Zoom note</summary>
-                <p class="mt-2 text-caption text-ink-muted">This is a secondary interpretation. Check the client and encounter before using it.</p>
-                <p class="mt-2 whitespace-pre-wrap break-words text-body-sm text-ink-secondary">{{ transcript.zoomGeneratedSummary }}</p>
-              </details>
+
               <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 class="font-serif text-h2 text-ink">{{ summaryKind === 'across' ? 'Across-session review' : 'Session summary' }}</h2>
-                  <p v-if="summaryDocument?.content?.summaryGeneration" class="mt-1 text-caption text-ink-secondary">
-                    {{ generatedSummaryLabel }} · {{ summaryDocument.content.summaryGeneration.sessionCount || (summaryKind === 'across' ? 'Several' : 1) }} session(s)
-                    <span v-if="summaryDocument.periodStart || summaryDocument.periodEnd"> · {{ summaryDocument.periodStart || 'Earlier' }} – {{ summaryDocument.periodEnd || 'Current' }}</span>
+                  <h3 v-if="summaryKind==='across'" class="text-h3 font-semibold">Across-session review</h3>
+                  <button v-if="summaryKind==='across'" class="text-action-link" @click="switchSummaryKind('session')" :disabled="isGenerating || isEditingSummary || reviewSaveBusy || summarySwitching">Back to this session</button>
+                  <p v-if="summaryDocument?.id" class="text-caption text-ink-muted">
+                    {{ generatedSummaryLabel }} · {{ summaryDocument.status==='completed'?'Finalised':'Saved' }} in
+                    <RouterLink class="text-action-link underline" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{document:summaryDocument.id}}">Documents</RouterLink>
                   </p>
-                  <div class="mt-3 inline-flex flex-wrap gap-1 rounded-control border border-border bg-surface-subtle p-1" role="group" aria-label="Clinical document">
-                    <button type="button" class="px-3 py-1.5 text-body-sm rounded-control" :class="summaryKind === 'session' ? 'bg-surface text-action-link font-semibold shadow-sm' : 'text-ink-secondary'" :disabled="isGenerating || reviewSaveBusy || isEditingSummary || summarySwitching" :aria-pressed="summaryKind === 'session'" @click="switchSummaryKind('session')">Session summary</button>
-                    <button type="button" class="px-3 py-1.5 text-body-sm rounded-control" :class="summaryKind === 'across' ? 'bg-surface text-action-link font-semibold shadow-sm' : 'text-ink-secondary'" :disabled="isGenerating || reviewSaveBusy || isEditingSummary || summarySwitching" :aria-pressed="summaryKind === 'across'" @click="switchSummaryKind('across')">Across-session review</button>
-                  </div>
-                  <div v-if="summaryKind === 'across' && session?.clientId">
-                    <RouterLink :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { prepareClinicalRecord: 'history' } }" class="mt-2 inline-block text-body-sm font-medium text-action-link hover:underline">Review entire history</RouterLink>
-                  </div>
-                  <p v-if="summaryDocument?.id" class="mt-1 text-caption text-ink-muted">{{ summaryDocument.status === 'completed' ? 'Finalised in this client’s Documents.' : 'Saved in this client’s Documents.' }}</p>
-                  <RouterLink v-if="summaryDocument?.id" :to="{ name: 'ClientWorkspace', params: { clientId: session.clientId }, query: { document: summaryDocument.id } }" class="mt-1 inline-block text-caption text-action-link hover:underline">Open in Client Documents</RouterLink>
-                  <div v-if="summaryDocument?.content?.body && summaryDocument.status !== 'completed'" class="mt-2 flex flex-wrap items-center gap-2 text-caption text-ink-muted">
-                    <span>{{ generatedSummaryLabel }}</span>
-                    <button type="button" class="button-secondary text-body-sm" @click="showSummaryOptions = !showSummaryOptions">{{ showSummaryOptions ? 'Hide generation settings' : 'Generation settings' }}</button>
-                  </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-3">
                   <span v-if="copySuccess" class="text-body-sm text-state-success" role="status">Copied!</span>
@@ -120,11 +123,22 @@
                   
                   
                    <button v-if="summaryDocument?.content?.body && summaryDocument.status !== 'completed'" type="button" class="button-secondary !min-h-0 py-1.5 px-3 text-body-sm shadow-sm" :aria-expanded="showRefinement" @click="showRefinement = !showRefinement">{{ showRefinement ? 'Hide refinement' : 'Refine' }}</button>
-                  <button v-if="summaryDocument?.content?.body && summaryDocument.status !== 'completed'" type="button" @click="generateSummary" :disabled="isGenerating || transcriptLoading || !!transcriptError || !transcript" class="button-secondary !min-h-0 py-1.5 px-3 text-body-sm">Regenerate</button>
-                  <button @click="copySummary" :disabled="isGenerating || !summaryDocument?.content?.body || !!sourceReview || summaryUnsafe || needsTherapistReview" class="button-secondary !min-h-0 py-1.5 px-3 text-body-sm shadow-sm">Copy summary</button>
+                  <button v-if="transcript && summaryDocument?.status !== 'completed'" class="text-body-sm text-action-link" :aria-expanded="showSummaryOptions" @click="showSummaryOptions=!showSummaryOptions">{{showSummaryOptions?'Hide options':'Draft options'}}</button>
+                  <button v-if="summaryDocument?.content?.body" @click="copySummary" :disabled="isGenerating || !summaryDocument?.content?.body || !!sourceReview || summaryUnsafe || needsTherapistReview" class="button-secondary !min-h-0 py-1.5 px-3 text-body-sm shadow-sm">Copy</button>
                 </div>
               </div>
-
+              <details v-if="transcript?.zoomGeneratedSummary" data-testid="summary-zoom-preview" class="rounded-panel border border-border bg-surface p-3">
+                <summary class="cursor-pointer text-body-sm font-semibold text-action-link">Identify this session · Preview Zoom note</summary>
+                <p class="mt-2 text-caption text-ink-muted">This is a secondary interpretation. Check the client and encounter before using it.</p>
+                <p class="mt-2 whitespace-pre-wrap break-words text-body-sm text-ink-secondary">{{ transcript.zoomGeneratedSummary }}</p>
+              </details>
+              <div v-if="transcript && !summaryDocument?.content?.body && !isGenerating && !showSummaryOptions && (!sourceReview || sourceReview.resolved) && !summaryUnsafe && summaryDocument?.status!=='completed'" class="space-y-3 rounded-panel border border-border bg-surface p-5">
+                <p class="text-body-sm text-ink-secondary">{{summaryApproachLabel(summaryLens)}} · {{summaryKind==='across'?'Up to three sessions':'This session'}} · Review before use</p>
+                <div class="flex flex-wrap items-center gap-4">
+                  <button class="button-primary" :disabled="messagesBusy || transcriptLoading || !!transcriptError" @click="generateSummary()">Generate draft</button>
+                  <button v-if="session.status!=='completed'" class="text-action-link" @click="activeView='clinical'">Write or dictate a clinical record</button>
+                </div>
+              </div>
               <div v-if="transcriptError" class="rounded-panel border border-state-danger/20 bg-state-danger-surface p-4" role="alert" data-testid="session-source-error">
                 <p class="text-body-sm text-state-danger">{{ transcriptError }}</p>
                 <button type="button" class="button-secondary mt-3" :disabled="transcriptLoading" @click="loadTranscript()">Retry source</button>
@@ -132,13 +146,13 @@
               <p v-else-if="transcriptLoading" role="status" class="text-body-sm text-ink-muted">Loading the assigned source...</p>
 
               <div
-                v-if="transcript && !isGenerating && summaryDocument?.status !== 'completed' && (!summaryDocument?.content?.body || showSummaryOptions || summaryUnsafe)"
+                v-if="transcript && !isGenerating && summaryDocument?.status !== 'completed' && (showSummaryOptions || summaryUnsafe || sourceReview?.resolved)"
                 class="rounded-panel border border-border bg-surface-elevated p-5 shadow-sm"
                 data-testid="session-summary-options"
               >
                 <div class="flex flex-col gap-1">
                   <h3 class="text-h3 font-semibold text-ink">Prepare {{ summaryKind === 'across' ? 'across-session review' : 'session summary' }}</h3>
-                  <p class="text-body-sm text-ink-secondary">Choose how Helios should frame this summary. Your preferred approach is remembered for this client.</p>
+                  <p class="text-body-sm text-ink-secondary">Helios remembers this client’s preferred approach.</p>
                 </div>
 
                 <p v-if="summaryDocument?.content?.body" class="mt-3 text-body-sm text-ink-muted">Your existing draft stays unchanged until you choose Regenerate summary.</p>
@@ -188,7 +202,7 @@
                 <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <p class="text-caption text-ink-muted">{{ summaryWindow === 'recent' ? 'Uses this encounter plus up to two previous available transcript-backed sessions.' : 'Uses only the transcript linked to this encounter.' }}</p>
                   <button @click="generateSummary" :disabled="isGenerating || transcriptLoading || !!transcriptError || !transcript" class="button-primary py-stack-xs px-inline-md">
-                    {{ summaryDocument?.content?.body ? 'Regenerate summary' : 'Generate summary' }}
+                    {{ summaryDocument?.content?.body ? 'Regenerate summary' : 'Generate draft' }}
                   </button>
                 </div>
                 <p v-if="summaryPreferenceError" class="mt-2 text-caption text-state-danger" role="alert">{{ summaryPreferenceError }}</p>
@@ -212,7 +226,7 @@
                 <p v-for="(warning,index) in summaryDocument?.content?.summaryGeneration?.reviewCautions||[]" :key="index" class="text-caption text-ink-muted">{{ warning }}</p>
               </div>
 
-              <p v-if="summaryDocument?.status === 'completed' && prepareRequested" class="rounded-panel border border-border p-4 text-body-sm" role="status">This summary is finalised and read-only. Opening Clinical Workspace does not change or regenerate it.</p>
+              <p v-if="summaryDocument?.status === 'completed' && prepareRequested" class="rounded-panel border border-border p-4 text-body-sm" role="status">This summary is finalised and read-only. Opening this session does not change or regenerate it.</p>
               <section v-if="pendingSummary && candidateMatches(pendingSummary, summaryDocument?.content?.body || '', refinementContext)" ref="summaryRevisionPreview" tabindex="-1" class="rounded-panel border border-state-selected/40 bg-surface-elevated p-4 sm:p-5 space-y-4 scroll-mt-8" data-testid="session-summary-revision-preview" aria-label="Revised summary ready">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -253,16 +267,12 @@
                     </div>
                   </div>
                 </template>
-                <div v-else class="py-6 text-center text-ink-muted bg-surface rounded-panel border border-dashed border-border shadow-sm">
-                  <div v-if="transcript" class="flex flex-col items-center gap-2">
-                    <p class="type-body-medium">No session summary yet.</p>
-                    <p class="text-body-sm">Choose the summary approach above, then generate when ready.</p>
-                  </div>
-                  <p v-else-if="transcriptLoading" role="status">Checking for a transcript…</p>
+                <div v-else-if="!transcript" class="py-6 text-center text-ink-muted bg-surface rounded-panel border border-dashed border-border shadow-sm">
+                  <p v-if="transcriptLoading" role="status">Checking for a transcript…</p>
                   <div v-else-if="!transcriptError && !sourceReview && !summaryUnsafe && session.status === 'in_progress' && !client?.archived" class="space-y-3">
                     <h3 class="font-semibold text-ink">Capture this session</h3>
                     <p class="text-body-sm">Type, dictate or add a text file to a draft. Review it before saving the clinical record.</p>
-                    <button class="button-primary" @click="activeView='clinical'">Open clinical record</button>
+                    <button class="button-primary" @click="activeView='clinical'">Write or dictate notes</button>
                     <p><RouterLink class="text-action-link underline" :to="{ name:'Transcripts' }">Find an imported transcript</RouterLink></p>
                   </div>
                   <p v-else-if="!transcriptError">No transcript or Zoom summary is linked to this session.</p>
@@ -288,28 +298,16 @@
               <p v-if="cbtCareError" class="mt-2 text-body-sm text-state-danger" role="alert">{{ cbtCareError }}</p>
             </div>
 
-            <div class="space-y-4">
-
-
-              <section class="rounded-panel border border-border bg-surface overflow-hidden">
-                <button @click="showReflection = !showReflection" class="w-full px-6 py-4 flex items-center justify-between hover:bg-surface-subtle transition-colors" :aria-expanded="showReflection">
-                  <span class="text-body font-semibold text-ink">Therapist reflection</span>
-                  <span class="text-ink-muted transition-transform duration-200" :class="{ 'rotate-180': showReflection }">▼</span>
-                </button>
-                <div v-if="showReflection" class="border-t border-border p-6 bg-surface-subtle">
-                  <ReflectionTab id="therapist-reflection" :clientId="session.clientId" :sessionId="session.id" />
-                </div>
-              </section>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+              <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
+              <button v-if="session.status==='completed'" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
+              <button v-else-if="!client?.archived" class="button-primary" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">Review clinical record →</button>
             </div>
-
-            <div class="pt-8 border-t border-border flex justify-center">
-              <RouterLink :to="`/clients/${session.clientId}`" class="text-body-sm font-medium text-action-link hover:underline">Return to client</RouterLink>
-            </div>
-          </template>
+          </div>
         </div>
       </div>
         </div>
-      <div v-if="activeView === 'summary' && showScrollActions" class="fixed bottom-5 right-4 sm:right-6 z-40 flex flex-wrap justify-end gap-2 pointer-events-none" data-testid="session-summary-scroll-actions">
+      <div v-if="section==='Notes' && activeView === 'summary' && showScrollActions" class="fixed bottom-5 right-4 sm:right-6 z-40 flex flex-wrap justify-end gap-2 pointer-events-none" data-testid="session-summary-scroll-actions">
         <button v-if="summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview" type="button" class="button-primary shadow-lg pointer-events-auto inline-flex items-center gap-2" @click="copySummary" :disabled="isGenerating" aria-label="Copy reviewed session summary">
           <Copy class="w-4 h-4" aria-hidden="true" /> {{ copySuccess ? 'Copied!' : 'Copy summary' }}
         </button>
@@ -347,7 +345,7 @@ import { ref, onMounted, computed, watch, onBeforeUnmount, nextTick } from 'vue'
 import { ArrowUp, Copy } from '@lucide/vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { supabase } from '../lib/supabase.js';
-import { getSession } from '../lib/sessions.js';
+import { getSession, listSessions } from '../lib/sessions.js';
 import { getClient, updateClientSummaryPreference } from '../lib/clients.js';
 import { findSessionSummary, findAcrossSessionReview, createClientDocumentDraft, saveClientDocumentDraft, generateSessionSummary, checkSummarySourceSafety } from '../lib/clientDocuments.js';
 import { authenticatedFetch } from '../lib/api.js';
@@ -380,7 +378,7 @@ async function switchSummaryKind(kind){
     summaryWindow.value=kind==='across'?'recent':'current';
     summaryLens.value=normalizeSummaryLens(generation?.lens||client.value?.preferred_summary_lens||'integrative');
     excludeEarlierZoomNotes.value=generation?.excludeEarlierZoomNotes===true;
-    pendingSummary.value=null;sourceReview.value=null;generationError.value='';summaryReviewError.value='';showRefinement.value=false;showSummaryOptions.value=!selected?.content?.body;
+    pendingSummary.value=null;sourceReview.value=null;generationError.value='';summaryReviewError.value='';showRefinement.value=false;showSummaryOptions.value=false;
     if(selected)await verifySavedSummary();
     await router.replace({query:{...route.query,summaryKind:kind}});
   }catch(error){generationError.value=error?.message||'Unable to open the selected summary.';}
@@ -459,8 +457,38 @@ async function verifySavedSummary(){
 }
 const activeView = ref(route.query.view === 'clinical' ? 'clinical' : 'summary');
 const isEditingSummary = ref(false);
-const showTranscript = ref(route.query.view === 'transcript');
-const showReflection = ref(false);
+const section = ref(route.query.view==='transcript'?'Transcript':route.query.view==='reflection'?'Reflection':'Notes')
+const visitedRecord=ref(activeView.value==='clinical')
+const visitedReflection=ref(section.value==='Reflection')
+const reflectionHistory=ref([]), reflectionError=ref(false)
+const reflectionChoices=computed(()=>{
+  const current=session.value
+  if(!current)return []
+  const item={...current,reviewTranscriptId:current.reviewTranscriptId || sourceReview.value || summaryUnsafe.value || transcript.value?.sourceReview?.state==='needs_review'}
+  return [item,...reflectionHistory.value.filter(row=>row.id!==current.id)]
+    .sort((a,b)=>Date.parse(b.startedAt)-Date.parse(a.startedAt))
+})
+async function loadReflectionSessions(){
+  const id=session.value?.clientId
+  if(!id)return
+  reflectionError.value=false
+  try{
+    const rows=await listSessions({clientId:id})
+    if(id===session.value?.clientId)reflectionHistory.value=rows.filter(row=>['completed','source_ready'].includes(row.status))
+  }catch{reflectionError.value=true}
+}
+function visit(tab){
+  section.value=tab
+  if(tab==='Reflection' && !visitedReflection.value){
+    visitedReflection.value=true
+    void loadReflectionSessions()
+  }
+  nextTick(()=>{if(sessionScrollContainer.value)sessionScrollContainer.value.scrollTop=0})
+}
+watch(activeView,view=>{
+  if(view==='clinical')visitedRecord.value=true
+  if(sessionScrollContainer.value)sessionScrollContainer.value.scrollTop=0
+})
 const copySuccess = ref(false);
 const copyError = ref('');
 const isGenerating = ref(false);
@@ -491,7 +519,7 @@ const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError
 )
 const refinementContext=computed(()=>summaryContextKey([session.value?.clientId,session.value?.id,transcript.value?.id,transcript.value?.sourceVersion,summaryLens.value,summaryWindow.value,excludeEarlierZoomNotes.value,therapistGuidance.value,messageIds.value.join(','),resourceAssignmentIds.value.join(',')]));
 watch(refinementContext,()=>{pendingSummary.value=null;});
-const showSummaryOptions = ref(true);
+const showSummaryOptions = ref(false);
 const showSummaryGuidance = ref(false);
 const summaryPreferenceError = ref('');
 const preparingCbtCare = ref(false);
@@ -499,13 +527,16 @@ const cbtCareError = ref('');
 let saveTimer = null;
 let disposed = false;
 watch(() => [route.query.prepare, route.query.view], () => {
-  if (prepareRequested.value) { activeView.value = 'summary'; if (!summaryDocument.value?.content?.body) showSummaryOptions.value = true; }
+  if(route.query.view==='transcript') visit('Transcript')
+  else if(route.query.view==='reflection') visit('Reflection')
+  else if (prepareRequested.value || route.query.view==='summary') { activeView.value='summary'; visit('Notes') }
 });
 onBeforeUnmount(() => { disposed = true; clearTimeout(saveTimer); });
 
 function handleSessionUpdate(updatedSession) {
   session.value = updatedSession;
   activeView.value = 'clinical';
+  if(updatedSession.status==='completed'){ visit('Notes'); nextTick(()=>{if(sessionScrollContainer.value)sessionScrollContainer.value.scrollTop=0}) }
 }
 const releaseWorkspaceContext = registerWorkspaceContext(() => {
   if (!session.value?.clientId || !session.value?.id) return null;
@@ -682,6 +713,8 @@ async function handleSummaryInput() {
 async function loadTherapistProfile(){if(!supabase)return;try{const {data:{user}}=await supabase.auth.getUser();if(!user)return;const {data:profile}=await supabase.from('profiles').select('full_name').eq('id',user.id).maybeSingle();const metadataName=typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.trim():'';therapistName.value=profile?.full_name?.trim()||metadataName||''}catch(e){console.warn('[Session] Could not load therapist identity',e)}}
 
 async function loadSession(){
+  reflectionHistory.value=[]
+  reflectionError.value=false
   loading.value=true;
   error.value='';
   try{
@@ -696,7 +729,8 @@ async function loadSession(){
     summaryWindow.value = summaryKind.value==='across'?'recent':'current';
     excludeEarlierZoomNotes.value = previousGeneration?.excludeEarlierZoomNotes === true ||
       (previousGeneration?.excludeEarlierZoomNotes == null && Boolean(previousGeneration?.reviewCautions?.some(note => note.includes('Earlier Zoom notes excluded by therapist choice'))));
-    showSummaryOptions.value = summaryUnsafe.value || !summaryDocument.value?.content?.body;
+    showSummaryOptions.value = summaryUnsafe.value || !!sourceReview.value;
+    if(visitedReflection.value)void loadReflectionSessions()
     showRefinement.value = false;
     loadTranscript();
   }catch(e){
@@ -720,6 +754,9 @@ async function loadTranscript(){
     if(requestedId&&!source)throw new Error('The assigned source could not be found. Return to Transcript Inbox to review it.');
     if(source&&(String(source.clientId)!==clientId||String(source.sessionRef)!==sessionRef||(requestedId&&source.id!==requestedId)))throw new Error('This transcript no longer belongs to this encounter. Return to Transcript Inbox to review its assignment.');
     transcript.value=source||null;
+    if(source?.sourceReview?.state==='needs_review' && !sourceReview.value){
+      sourceReview.value={message:'Check the linked source before drafting.',sources:[{transcriptId:source.id,state:'needs_review'}]}
+    }
     if (source?.sourceReview?.state === 'needs_review' && requestedId && route.query.reviewSource === '1') {
       openSourceReview();
     }
@@ -742,7 +779,8 @@ const generatedSummaryLabel = computed(() => {
   return `${summaryApproachLabel(lens)} · ${summaryWindowLabel(window)} · Generated from transcript`;
 });
 
-const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported transcript encounter':'Clinical session',videoProvider:'zoom',isInPerson:false}});
+const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported transcript encounter':'Session',videoProvider:'zoom',isInPerson:false}});
 onMounted(loadSession);
 </script>
+
 
