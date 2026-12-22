@@ -33,6 +33,9 @@
         </label>
         <small v-if="active">Save or clear your writing before changing client.</small>
       </div>
+      <button v-if="client && view==='journal' && sampleCount" type="button" class="text-action-link" @click="openHistory">
+        View {{ sampleCount }} fictional sample {{ sampleCount===1?'reflection':'reflections' }} ↓
+      </button>
       <ReflectiveConversation v-show="view==='journal'" :key="client" :client="client" :rows="scope" @active="active=$event" @saved="addWriting" @locate="locate"/>
       <div v-if="active && view!=='journal'"><button class="text-action-link" @click="show('journal')">Return to your unfinished reflection</button></div>
       <label class="flex items-center gap-3 text-body-sm">View
@@ -201,7 +204,7 @@
         </p>
         <details class="mt-2" :id="'reflection-'+r.id">
           <summary class="cursor-pointer text-action-link">
-            {{entryTitle(r)}}
+            <span v-if="r.workspace_content?.fictionalSample">Sample · </span>{{entryTitle(r)}}
           </summary>
           <p class="my-3 whitespace-pre-wrap break-words">{{ r.body }}</p>
           <div class="flex flex-wrap gap-4 text-action-link text-body-sm">
@@ -269,6 +272,15 @@ const clients = computed(() => {
 const scope = computed(() =>
   rows.value.filter((r) => !client.value || r.client_id === client.value),
 )
+const sampleCount=computed(()=>scope.value.filter(r=>r.workspace_content?.fictionalSample).length)
+async function openHistory(){
+  clear()
+  await nextTick()
+  if(!previous.value)return
+  previous.value.open=true
+  previous.value.querySelector('summary')?.focus()
+  previous.value.scrollIntoView({block:'center'})
+}
 const rowTags=r=>[...new Set([...(r.workspace_content?.guidedPractice?.tags||[]),r.theme,r.workspace_content?.reflectiveMap?.innerPosition].filter(Boolean))]
 const allThemes=computed(()=>[...new Set(scope.value.flatMap(rowTags))].sort())
 const recurring = computed(() => allThemes.value.map(tag=>[tag,scope.value.filter(r=>rowTags(r).includes(tag))]).filter(([,rs])=>rs.length>=2).sort((a,b)=>b[1].length-a[1].length))
