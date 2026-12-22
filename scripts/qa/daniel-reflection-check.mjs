@@ -64,6 +64,7 @@ for (const isFree of [true, false]) {
       completion.model,
       limit,
     )
+    if(feedbackQA && promptVersion==='practice-feedback-v1') console.info('SyntheticResult',tier,completion.choices[0].finish_reason,completion.choices[0].message.content?.slice(0,1750))
     return { completion }
   }
   if(feedbackQA){
@@ -71,7 +72,7 @@ for (const isFree of [true, false]) {
       try{
         const sources=daniel.slice(-n).map(x=>({date:x.number,exchanges:exchanges(x.text)}))
         const data=await feedback(sources,generate)
-        console.info('FeedbackQA',tier,n,JSON.stringify(data))
+        console.info('FeedbackQA',tier,n,JSON.stringify({...data,evidence:data.evidence.map(e=>e.line)}))
       }catch(e){ console.info('FeedbackQA',tier,n,'unavailable',e.status,e.code) }
     }
     continue
