@@ -64,6 +64,7 @@ for (const isFree of [true, false]) {
       completion.model,
       limit,
     )
+    if(feedbackQA && promptVersion==='practice-feedback-v1') console.info('SyntheticResult',tier,completion.choices[0].finish_reason,completion.choices[0].message.content?.slice(0,1750))
     return { completion }
   }
   if(feedbackQA){
