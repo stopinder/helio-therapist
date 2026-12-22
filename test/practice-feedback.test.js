@@ -29,3 +29,20 @@ test('rejects invented delivery, overclaims and formulaic questions',async()=>{
     await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...result,...sample})}}]}})),{status:502})
   }
 })
+
+test('keeps complete exchanges within budget even for five long sessions', async()=>{
+  const sources=Array.from({length:5},()=>({exchanges:Array.from({length:12},(_,i)=>({line:i+1,before:'x'.repeat(260),response:'what?',after:'yes'}))}))
+  let checked=false
+  const generate=async({messages,responseFormat})=>{
+    assert.ok(JSON.stringify({messages,responseFormat}).length<=12000)
+    const {input}=JSON.parse(messages[1].content)
+    for(const [k,v] of Object.entries(input)){
+      assert.ok(v.length)
+      assert.deepEqual(v.map(t=>t.line),responseFormat.json_schema.schema.properties[k].properties.line.enum)
+    }
+    checked=true
+    throw new Error('test complete')
+  }
+  await assert.rejects(feedback(sources,generate,null,'x'.repeat(600)),/test complete/)
+  assert.ok(checked)
+})
