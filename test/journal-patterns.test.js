@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { reviewJournal, journalVersion } from '../api/_lib/journal-patterns.js'
+import { analyseWriting, reviewJournal, journalVersion } from '../api/_lib/journal-patterns.js'
 import { writing } from '../scripts/qa/daniel-journal.js'
 const entries = writing.map((text, i) => ({
   text,
@@ -59,11 +59,12 @@ const pattern = {
     { entry: 2, quote: 'I offered a list.' },
   ],
 }
+const indexed = {...pattern, evidence:{entry1:1,entry2:1,entry3:0,entry4:0,entry5:0}}
 const generate = (patterns) => async (req) => {
   assert.equal(req.maxRetries, 0)
   assert.deepEqual(
     JSON.parse(req.messages[1].content),
-    writing.map((text, i) => ({ entry: i + 1, text })),
+    writing.map((text, i) => ({ entry: i + 1, passages: text.split(/(?<=[.!?])\s+/) })),
   )
   return {
     completion: {
@@ -74,7 +75,7 @@ const generate = (patterns) => async (req) => {
 test('only numbered reviewed excerpts reach the model and exact evidence is returned', async () => {
   for (const patterns of [[pattern], []])
     assert.deepEqual(
-      await reviewJournal({ ...fixture(), generate: generate(patterns) }),
+      await reviewJournal({ ...fixture(), generate: generate(patterns.length ? [indexed] : []) }),
       { patterns },
     )
 })
@@ -102,8 +103,28 @@ test('a copied passage or leading question cannot replace reflection', async () 
     await assert.rejects(
       reviewJournal({
         ...fixture(),
-        generate: generate([{ ...pattern, ...change }]),
+        generate: generate([{ ...indexed, ...change }]),
       }),
       { status: 502 },
     )
+})
+
+test('passage indices must resolve to two distinct reviewed entries', async () => {
+  for (const entry2 of [0, 999, 1.5, '1'])
+    await assert.rejects(reviewJournal({...fixture(),generate:generate([
+      {...indexed,evidence:{...indexed.evidence,entry2}}
+    ])}),{status:502})
+})
+test('relief must be present in the selected material, not borrowed from later entries', async () => {
+  const mock = async () => ({completion:{choices:[{message:{content:JSON.stringify({
+    patterns:[{...indexed,reading:'You felt relief.'}]
+  })}}]}})
+  await assert.rejects(analyseWriting(writing.slice(0,3),mock),{status:502})
+  assert.equal((await analyseWriting(writing,mock)).patterns.length,1)
+})
+test('full allowance still fits with two to five entries', async () => {
+  for (let n=2;n<=5;n++) {
+    const texts=Array.from({length:n},(_,i)=>i+'x'.repeat(Math.floor(7000/n)-1))
+    await analyseWriting(texts, async () => ({completion:{choices:[{message:{content:'{"patterns":[]}'}}]}}))
+  }
 })
