@@ -36,6 +36,18 @@ function boundedTranscriptExcerpt(value, maxChars = PREVIOUS_TRANSCRIPT_EXCERPT_
   return `${text.slice(0, side)}${marker}${text.slice(-side)}`;
 }
 
+function useFullTranscriptOnly(request,blocks){
+  const block=blocks[0];
+  if(blocks.length!==1 || !block?.transcript?.trim() || !block.zoom_note?.trim())return false;
+  const input=JSON.parse(request.messages[1].content);
+  input.sourceBlocks=[{...block,zoom_note:''}];
+  const content=JSON.stringify(input);
+  const messages=[request.messages[0],{role:'user',content}];
+  if(JSON.stringify({messages,responseFormat:request.responseFormat}).length>120000)return false;
+  request.messages=messages;
+  return true;
+}
+
 export function sourceBlock(source, { isCurrent = false, suppressZoomNote = false } = {}) {
   const zoomSummary = suppressZoomNote ? '' : (typeof source?.zoom_generated_summary === 'string' ? source.zoom_generated_summary.trim() : '');
   const transcript = typeof source?.original_transcript === 'string' ? source.original_transcript.trim() : '';
@@ -240,11 +252,20 @@ export default async function handler(req, raw) {
       maxTokens: 6000,
       timeout: 60000
     };
-    let { completion, model } = await runTextAI(delta ? {...request, onText: strings(fields.summary, delta)} : request);
+    const runInitial=()=>runTextAI(delta ? {...request, onText: strings(fields.summary, delta)} : request);
+    let transcriptOnly=false;
+    const initial=await runInitial().catch(error=>{
+      if(error.code!=='FREE_AI_INPUT_TOO_LARGE' || !request.standardSummary ||
+         !useFullTranscriptOnly(request,sourceBlocks))throw error;
+      transcriptOnly=true;
+      diagnostics.initialZoomNoteIncluded=false;
+      return runInitial();
+    });
+    let {completion,model}=initial;
     let response=completion;
     let finishReason=response.choices?.[0]?.finish_reason||null;
     const evidenceSources=selectedSources.map((source,index)=>({id:source.id,transcriptId:source.transcriptId,
-      transcript:source.original_transcript||'',zoom_note:excludeEarlierZoomNotes&&index>0?'':(source.zoom_generated_summary||'')}));
+      transcript:source.original_transcript||'',zoom_note:transcriptOnly || (excludeEarlierZoomNotes&&index>0)?'':(source.zoom_generated_summary||'')}));
     let structured=validateSummaryOutcome(response.choices?.[0]?.message?.content,validSourceIds,evidenceSources);
     if(!structured && finishReason==='stop'){
       diagnostics.initialRepairAttempted=true;
@@ -278,7 +299,7 @@ export default async function handler(req, raw) {
 
     if(structured.outcome==='generation_failed')return res.status(502).json({success:false,error:{code:'INVALID_AI_RESPONSE',message:'No usable summary was produced. Your previous draft is unchanged.'}});
     let usedSources=selectedSources;
-    const reviewCautions=[];
+    const reviewCautions=transcriptOnly?['The full transcript was used without the secondary Zoom summary to fit the request limit.']:[];
     const repeatedEvidence = structured.outcome === 'needs_review' &&
       repeatsConfirmedPrimaryEvidence(selectedSources, structured.review);
     if (structured.outcome === 'needs_review' && (!hardBoundary(structured.review) || repeatedEvidence)) {
@@ -432,6 +453,9 @@ export default async function handler(req, raw) {
     if(['INVALID_MESSAGES','INVALID_SUMMARY_OPTIONS','RESOURCE_NOT_VERIFIED','SUMMARY_ADDITION_NOT_VERIFIED'].includes(error.code))return res.status(error.status||422).json({success:false,error:{code:error.code,message:error.message,...(error.diagnosticCode?{diagnosticCode:error.diagnosticCode}:{})}});
     if(error.code==='SOURCE_REVIEW_REQUIRED')return res.status(200).json({success:true,data:{outcome:'needs_review',review:{message:error.message,sources:error.review?[error.review]:[]}}});
     if(error.code==='SOURCE_CHANGED')return res.status(409).json({success:false,error:{code:error.code,message:'The source changed during generation. Reload before retrying. Your previous draft is unchanged.'}});
+    if(error.code==='FREE_AI_INPUT_TOO_LARGE')return res.status(413).json({success:false,error:{
+      code:error.code,message:'This request exceeds the AI size limit. Remove optional material or write or dictate your record. Your transcript is unchanged.'
+    }});
     console.error('[Session Summary] Error:', error.code||error.name);
 
     if (error.name === 'APITimeoutError' || error.status === 408 || error.code === 'ETIMEDOUT') {
@@ -454,4 +478,5 @@ export default async function handler(req, raw) {
     });
   }
 }
+
 

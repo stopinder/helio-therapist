@@ -256,12 +256,14 @@
                 </div>
                 <div v-else-if="generationError && !summaryDocument" class="py-12 px-6 text-center bg-state-danger-surface rounded-panel border border-state-danger/20 shadow-sm">
                   <p class="text-state-danger text-body-sm mb-4">{{ generationError }}</p>
-                  <button @click="generateSummary" class="button-primary py-stack-xs px-inline-md text-body-sm">Retry</button>
+                  <button v-if="oversized && session.status!=='completed' && !client?.archived" class="button-secondary mt-3" @click="activeView='clinical'">Write or dictate record</button>
+                  <button v-if="!oversized" @click="generateSummary" class="button-primary py-stack-xs px-inline-md text-body-sm">Retry</button>
                 </div>
                 <template v-else-if="summaryDocument && !summaryUnsafe">
                   <div v-if="generationError" class="mb-4 py-4 px-5 text-center bg-state-danger-surface rounded-panel border border-state-danger/20 shadow-sm" role="alert">
                     <p class="text-state-danger text-body-sm">Generation failed — previous summary unchanged. {{ generationError }}</p>
-                    <button @click="generateSummary" class="button-primary mt-3 py-stack-xs px-inline-md text-body-sm">Retry</button>
+                    <button v-if="oversized && session.status!=='completed' && !client?.archived" class="button-secondary mt-3" @click="activeView='clinical'">Write or dictate record</button>
+                  <button v-if="!oversized" @click="generateSummary" class="button-primary mt-3 py-stack-xs px-inline-md text-body-sm">Retry</button>
                   </div>
             <MessageEvidence :client-id="session.clientId" :claims="summaryDocument.content?.clinicalIntelligence?.claims" :sources="summaryDocument.sourceManifest" />
                   <SessionSummaryDocument v-if="!isEditingSummary" :body="summaryDocument.content.body" :title="summaryKind === 'across' ? 'Across-session review' : singleNote ? 'Draft session note' : 'Session Summary'" :clientName="client?.name" :date="summaryKind === 'across' ? [summaryDocument.periodStart, summaryDocument.periodEnd].filter(Boolean).join(' – ') : workspaceSession.date" />
@@ -501,6 +503,7 @@ const copySuccess = ref(false);
 const copyError = ref('');
 const isGenerating = ref(false);
 const generationError = ref('');
+const oversized=ref(false);
 const summarySaveError = ref('');
 const summaryLens = ref('integrative');
 const summaryWindow = ref('current');
@@ -565,6 +568,7 @@ async function requestSummaryRefinement(payload) {
   await generateSummary(payload);
 }
 async function generateSummary(payload = null) {
+  oversized.value=false;
   if(!session.value || !transcript.value || transcriptLoading.value || transcriptError.value || isGenerating.value || reviewSaveBusy.value || summaryDocument.value?.status==='completed')return;
   if(messagesBusy.value || (messageError.value && messageIds.value.length)){generationError.value=messageError.value || 'Loading client messages…';return}
   const refinement=payload && typeof payload.instruction==='string'?payload:null;
@@ -583,7 +587,7 @@ async function generateSummary(payload = null) {
     await scrollToSummaryTarget(summaryDisplayedDocument);
   }catch(err){
     if(err.code==='SOURCE_REVIEW_REQUIRED'){sourceReview.value=err.review||{message:err.message,sources:[]};await scrollToSummaryTarget(sourceReviewNotice);return;}
-    if(!disposed){generationError.value=(err.message||'Summary generation failed. The current draft is unchanged.')+(err.diagnosticCode?' Reference: '+err.diagnosticCode+'.':'');await scrollToSummaryTarget(summaryDisplayedDocument);}
+    if(!disposed){oversized.value=err.code==='FREE_AI_INPUT_TOO_LARGE';generationError.value=(err.message||'Summary generation failed. The current draft is unchanged.')+(err.diagnosticCode?' Reference: '+err.diagnosticCode+'.':'');await scrollToSummaryTarget(summaryDisplayedDocument);}
   }finally{isGenerating.value=false;}
 }
 async function acceptSummaryRevision(){
