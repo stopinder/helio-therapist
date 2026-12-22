@@ -58,7 +58,7 @@
       </fieldset>
       </details>
       <template v-if="!saved">
-        <details v-if="ready" class="rounded-control border border-border-muted bg-surface p-3">
+        <details ref="feedbackPanel" v-if="ready" class="scroll-mt-4 rounded-control border border-border-muted bg-surface p-3">
           <summary class="cursor-pointer font-semibold text-action-link">Feedback on my practice</summary>
           <div class="mt-3 space-y-3">
             <p>Explore your responses and what followed. Use this for reflection alongside supervision.</p>
@@ -349,7 +349,7 @@ import { liveRequest } from '../../lib/liveResponse.js'
 const liveText = ref('')
 function showDraft(text) { liveText.value = text }
 
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { areas, blankGuide, guideBody } from '../../lib/guidedPractice.js'
 import { authenticatedFetch } from '../../lib/api.js'
 import {
@@ -378,7 +378,25 @@ function open(){
     panel.value.scrollIntoView?.({block:'start'})
   }
 }
-defineExpose({open})
+const feedbackPanel=ref(null)
+async function openFeedback(){
+  // Retain unsaved writing, consent and the selected sessions when returning.
+  if(saved.value && !busy.value) reset()
+  if(!ready.value && !locked.value) chooseScope('one')
+  picking.value=false
+  expanded.value=true
+  if(panel.value && !props.embedded) panel.value.open=true
+  await nextTick()
+  const details=feedbackPanel.value
+  if(!details){
+    panel.value?.scrollIntoView?.({block:'start'})
+    return
+  }
+  details.open=true
+  details.querySelector('summary')?.focus({preventScroll:true})
+  panel.value?.scrollIntoView?.({block:'start'})
+}
+defineExpose({open,openFeedback})
 const picking=ref(false), scope=ref('one')
 const initialIds=()=>props.anchor?[props.anchor]:props.sessions.slice(0,1).map(s=>s.id)
 const scopes=computed(()=>[

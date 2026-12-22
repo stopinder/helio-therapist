@@ -131,3 +131,22 @@ it('keeps all five guided areas private while comparing five Daniel sessions', a
   for (let i = 0; i < 6; i++) expect(result.body).toContain('private ' + i)
   expect(result.body).not.toContain('Other reading')
 })
+
+it('opens response feedback without consent or generation and preserves private writing', async () => {
+  const w = mount(Practice, { props: { clientId: 'daniel', sessions } })
+  const before = authenticatedFetch.mock.calls.length
+  await w.vm.openFeedback()
+  await flushPromises()
+  const summary = w.findAll('summary').find(s => s.text() === 'Feedback on my practice')
+  expect(w.element.open).toBe(true)
+  expect(summary.element.parentElement.open).toBe(true)
+  expect(summary.element.parentElement.querySelector('input').checked).toBe(false)
+  const writing = w.get('textarea')
+  await writing.setValue('Private draft')
+  summary.element.parentElement.open = false
+  await w.vm.openFeedback()
+  expect(summary.element.parentElement.open).toBe(true)
+  expect(writing.element.value).toBe('Private draft')
+  expect(authenticatedFetch.mock.calls.length).toBe(before)
+  w.unmount()
+})
