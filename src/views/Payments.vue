@@ -247,7 +247,7 @@ function download() {
     </p>
     <p v-if="busy && !report">Loading payments…</p>
     <template v-if="report">
-      <div class="flex flex-wrap gap-3 items-end">
+      <div class="payment-tools flex flex-wrap gap-3 items-end">
         <label v-if="!direct"
           >Client<select v-model="client">
             <option value="">All payments</option>
@@ -256,7 +256,8 @@ function download() {
             </option>
           </select></label
         >
-        <label>From<input type="date" v-model="from" :max="to" /></label
+        <details><summary class="cursor-pointer py-3 text-action-link">{{ from || to ? (from || 'Start') + ' – ' + (to || 'Today') : 'All dates' }} · Change dates</summary>
+        <div class="flex flex-wrap gap-2 items-end"><label>From<input type="date" v-model="from" :max="to" /></label
         ><label>To<input type="date" v-model="to" :min="from" /></label>
         <button class="button-secondary"
           @click="
@@ -265,14 +266,14 @@ function download() {
           "
         >
           All dates
-        </button>
+        </button></div></details>
         <label
           >Search<input
             v-model="search"
             type="search"
             placeholder="Name or status"
         /></label>
-        <button class="button-secondary" :disabled="!rows.length" @click="download">Export CSV</button>
+        <button class="action-compact text-action-link" :disabled="!rows.length" @click="download">Export CSV</button>
         <button class="button-secondary" v-if="!sample && !direct" :disabled="busy" @click="load">Refresh</button>
       </div>
       <p v-if="client && last">
@@ -338,7 +339,7 @@ function download() {
       <div
         class="overflow-x-auto rounded-panel bg-surface-elevated"
       >
-        <table class="w-full text-left">
+        <table class="payment-list w-full text-left">
           <thead>
             <tr>
               <th>Date</th>
@@ -354,15 +355,15 @@ function download() {
               :key="r.id"
               class="border-t border-border-muted"
             >
-              <td>{{ day(r) }}</td>
-              <td>
+              <td data-label="Date">{{ day(r) }}</td>
+              <td data-label="Payer">
                 {{ label(r)
                 }}<small class="block" v-if="link(r)?.fee != null"
                   >Session fee
                   {{ money(link(r).fee, link(r).currency, true) }}</small
                 >
               </td>
-              <td
+              <td data-label="Status"
                 class="capitalize"
                 :class="
                   paid(r)
@@ -374,7 +375,7 @@ function download() {
               >
                 {{ r.status }}
               </td>
-              <td>{{ money(r.amount, r.currency) }}</td>
+              <td data-label="Amount">{{ money(r.amount, r.currency) }}</td>
               <td>
                 <button class="button-secondary" v-if="r.customer && !sample && !direct" @click="edit(r)">
                   {{ link(r) ? 'Edit link' : 'Link client' }}
@@ -413,5 +414,14 @@ th {
 th {
   font-size: 14px;
   color: #516964;
+}
+label,select,input,.payment-tools details{min-width:0;max-width:100%}
+@media(max-width:639px){
+.payment-tools label,.payment-tools details{width:100%}
+.payment-list,.payment-list tbody,.payment-list tr{display:block}
+.payment-list thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.payment-list td{display:block;white-space:normal;overflow-wrap:anywhere;padding:6px 12px}
+.payment-list td[data-label]::before{content:attr(data-label);float:left;width:70px;color:var(--text-muted)}
+.payment-list tr{padding-block:8px}
 }
 </style>

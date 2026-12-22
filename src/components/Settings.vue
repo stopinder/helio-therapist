@@ -6,7 +6,7 @@
       <h2 class="type-section-title text-ink mb-4">Connected services</h2>
       <div class="bg-surface-elevated rounded-panel overflow-hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 border-b border-border-muted gap-4">
-          <div class="flex items-start sm:items-center gap-4"><span class="icon-surface icon-surface-accent !w-10 !h-10"><CalendarDays class="workspace-icon-lg" /></span><div><div class="text-body font-medium text-ink">Google Calendar</div><div class="text-body-sm" :class="googleStatus === 'Connected' ? 'text-state-success' : 'text-ink-subtle'"><span v-if="isLoadingStatus">Checking status...</span><template v-else><span>{{ googleStatus }}</span><span v-if="googleEmail" class="block text-ink">{{ googleEmail }}</span><span v-if="googleStatus === 'Connected'" class="block text-ink-subtle text-overline">{{ lastSyncedGoogle }}</span></template></div></div></div>
+          <div class="flex items-start sm:items-center gap-4"><span class="icon-surface icon-surface-accent !w-10 !h-10"><CalendarDays class="workspace-icon-lg" /></span><div><div class="text-body font-medium text-ink">Google Calendar</div><div class="text-body-sm" :class="googleStatus === 'Connected' ? 'text-state-success' : 'text-ink-subtle'"><span v-if="isLoadingStatus">Checking status...</span><template v-else><span>{{ googleStatus }}</span><span v-if="googleEmail" class="block text-ink [overflow-wrap:anywhere]">{{ googleEmail }}</span><span v-if="googleStatus === 'Connected'" class="block text-ink-subtle text-overline">{{ lastSyncedGoogle }}</span></template></div></div></div>
           <button v-if="googleStatus !== 'Connected'" @click="connectGoogle" :disabled="isConnectingGoogle" class="action-standard font-medium text-action-link">{{ isConnectingGoogle ? 'Connecting...' : googleStatus === 'Reconnect Required' ? 'Reconnect' : 'Connect' }}</button>
           <button v-else @click="disconnectGoogle" class="action-standard text-state-danger">Disconnect</button>
         </div>
@@ -22,8 +22,8 @@
 </details>
     </section>
 
-    <section class="mb-8" data-testid="settings-practice-profile">
-      <h2 class="type-section-title text-ink mb-4">Practice & professional details</h2>
+    <details class="mb-6" data-testid="settings-practice-profile">
+      <summary class="type-section-title cursor-pointer py-3">Practice &amp; professional details</summary>
       <form class="bg-surface-elevated rounded-panel p-4 sm:p-5 space-y-6" @submit.prevent="saveProfile">
         <div>
           <p class="text-body-sm font-medium text-ink-secondary">Practice logo</p>
@@ -53,7 +53,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-3"><button type="submit" :aria-busy="isSavingProfile" :disabled="isSavingProfile || isLoadingProfile" class="button-primary disabled:opacity-50">{{ isSavingProfile ? 'Saving…' : 'Save details' }}</button><span v-if="profileSuccess" role="status" class="text-body-sm text-state-success">{{ profileSuccess }}</span><span v-if="profileError" role="alert" class="text-body-sm text-state-danger">{{ profileError }}</span></div>
       </form>
-    </section>
+    </details>
 
     <section class="mb-8" ref="subscriptionPanel" id="subscription" style="scroll-margin-top:100px" data-testid="settings-subscription">
       <h2 class="type-section-title text-ink mb-4">Subscription</h2>
@@ -102,7 +102,7 @@
       </label>
       <p class="mt-2 text-caption text-ink-muted" role="status">{{ consentStatus || 'You can change this preference here at any time.' }}</p>
     </section>
-    <section class="mb-8"><h2 class="type-section-title text-ink mb-4">Account</h2><div class="bg-surface-elevated rounded-panel p-4 flex items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Secure Supabase session</div></div><button @click="signOut" class="action-standard text-state-danger">Sign out</button></div></section>
+    <section class="mb-8"><h2 class="type-section-title text-ink mb-4">Account</h2><div class="bg-surface-elevated rounded-panel p-4 flex flex-wrap items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Signed in to Helios</div></div><button @click="signOut" class="action-standard text-state-danger">Sign out</button></div></section>
   </div>
 </template>
 

@@ -12,13 +12,9 @@
     </TemplateGallery>
     <template v-else-if="view==='resources'">
       <section class="overflow-hidden rounded-[26px] border border-[#dde4dc] bg-[#f5f2e9]">
-        <div class="px-6 py-7 sm:px-8 sm:py-9">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8c6b48]">Practice resources</p>
-          <div class="mt-3 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
-            <div>
-              <h2 class="max-w-3xl type-section-title text-ink">Useful material for the work you do with clients.</h2>
-              <p class="mt-3 max-w-2xl text-body-sm leading-6 text-[#69736d]">Keep worksheets, measures and psychoeducation close at hand. Build a small library that feels like your practice, not a file store.</p>
-            </div>
+        <div class="p-4">
+          <div class="flex flex-wrap gap-3 items-center justify-between">
+            <h2 class="type-section-title">Practice resources</h2>
             <label class="relative block">
               <span class="sr-only">Search practice resources</span>
               <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#91a097]" aria-hidden="true">⌕</span>
@@ -33,10 +29,10 @@
           </div>
         </div>
 
-        <div class="border-t border-[#dde4dc] bg-[#faf8f2]/80 px-6 py-4 sm:px-8">
+        <div class="border-t border-[#dde4dc] bg-[#faf8f2]/80 p-4">
           <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex flex-wrap items-center gap-2">
-              <div class="inline-flex w-fit rounded-full bg-[#e6ebe4] p-1">
+              <div class="inline-flex flex-wrap max-w-full rounded-control bg-[#e6ebe4] p-1">
               <button
                 v-for="item in resourceLibraries"
                 :key="item.value"
