@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exchanges,feedback} from '../api/_lib/practice-feedback.js'
+import {exchanges,feedback,feedbackRoles} from '../api/_lib/practice-feedback.js'
 
 const raw='Client: Before\nTherapist: What matters?\nClient: Afterwards'
 test('requires unbroken, identified exchanges',()=>{
@@ -71,4 +71,17 @@ test('keeps proposals tentative, preserves choice and requires a tentative share
   for(const patch of [{pattern:'A concrete self-generated plan.'},{session1:{line:2,observation:'They agreed to try it.'}},{tryInstead:'Would you like to talk through some options?'},{shared:'You both need to succeed.'}]){
     await assert.rejects(run(patch),{status:502})
   }
+})
+
+test('Zoom double spacing, fragments, explicit roles and version changes',()=>{
+  const text=['[00:00:01] Speaker 1: Before','[00:00:02] Speaker 1: more',
+    '[00:00:03] Speaker 2: Tell','[00:00:04] Speaker 2: me more',
+    '[00:00:05] Speaker 1: After','[00:00:06] Unknown: Other'].join('\r\n\r\n')
+  const row={original_transcript:text,id:'z',session_ref:'s',source_version:3}
+  assert.throws(()=>feedbackRoles(row,{},[]),e=>e.code==='FEEDBACK_ROLES'&&e.request.speakers.length===3)
+  const choice={id:'z',version:3,roles:['Client','Therapist','Exclude']}
+  const roles=feedbackRoles(row,{},[choice])
+  assert.deepEqual(exchanges(text,roles),[{line:5,time:'00:00:03',before:'Before more',response:'Tell me more',after:'After'}])
+  assert.throws(()=>feedbackRoles(row,{},[{...choice,version:2}]),{code:'FEEDBACK_ROLES'})
+  assert.throws(()=>exchanges(text.replace('Speaker 2: me more','Unknown: other'),roles),{code:'FEEDBACK_EXCHANGES'})
 })

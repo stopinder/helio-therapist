@@ -133,11 +133,18 @@ export default async function handler(req, raw) {
       if(req.body.consent!==true) return res.status(400).json({success:false,error:{message:'Consent is required.'}})
       try {
         const data=await reviewResponses({db,userId:user.id,clientId:req.body.clientId,sessionIds:req.body.sessionIds,
-          challenge:req.body.challenge,generate:options=>runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS})})
+          choices:req.body.speakerChoices,challenge:req.body.challenge,generate:options=>runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS})})
         return res.status(200).json({success:true,data})
       } catch(error) {
+        if(error.code==='FEEDBACK_ROLES') return res.status(409).json({success:false,speakerRequest:error.request})
+        const reasons={
+          FEEDBACK_LABELS:'Transcript attached. Check the speaker labels in Transcript. Feedback needs distinct speakers.',
+          FEEDBACK_EXCHANGES:'Transcript attached. No complete client–therapist–client exchange fits the selected labels and length limit. Check the roles or choose another session.',
+          FEEDBACK_MISSING:'No available transcript is linked to one of the selected sessions.'
+        }
+        if(Object.hasOwn(reasons,error.code)) return res.status(409).json({success:false,error:{message:reasons[error.code]}})
         if(error.status===409 || error.code==='PRACTICE_EVIDENCE') return res.status(error.status).json({success:false,error:{message:error.status===409?
-          'Each session needs an available transcript with a clear client, therapist and client exchange. Check speaker labels and source reviews or change sessions.':
+          'Check for an outstanding source review or multiple transcripts on the selected sessions, then refresh.':
           'Helios could not verify the exchanges. No new feedback was shown.'}})
         throw error
       }
