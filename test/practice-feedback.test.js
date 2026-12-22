@@ -62,6 +62,8 @@ test('keeps proposals tentative, preserves choice and requires a tentative share
   const valid={session1:{line:2,observation:'They said maybe.'},pattern:'A suggestion.',shared:'Could my question invite a reply that encourages me to ask again?',helpfulSession:1,opening:'Duration remains open.',competingReading:'A different possibility.',tryInstead:'You said maybe.',question:'What was I hoping for?'}
   const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
   assert.ok((await run({})).pattern.includes(valid.shared))
+  await run({pattern:'Their use of maybe leaves the duration and even the plan itself open.'})
+  await assert.rejects(run({pattern:'The plan remains open. They made a firm plan.'}),{status:502})
   const proposed=await run({tryInstead:'I can pause here.',session1:{line:2,observation:'They suggested twenty minutes.'}})
   await run({opening:'It was a possibility, not a firm plan.'})
   await assert.rejects(run({opening:'Not a firm plan. They agreed to go.'}),{status:502})
