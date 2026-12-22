@@ -1,27 +1,64 @@
-// Candidate exchanges are contiguous. Never join across an unknown speaker or missing line.
+// Blank separators are formatting. Unknown speakers and unparsed content break adjacency.
 function reject(status=409) {
   throw Object.assign(new Error('Cannot verify response feedback'), {status, code:status===502?'PRACTICE_EVIDENCE':'PRACTICE_SOURCE'})
 }
-export function exchanges(raw, identities={}, name='') {
+function parse(raw){
   if(typeof raw!=='string') reject()
-  const turns=raw.replace(/\\n(?=\[\d\d:\d\d:)/g,'\n').split(/\r?\n/).map(line=>{
+  return raw.replace(/\\n(?=\[\d\d:\d\d:)/g,'\n').split(/\r?\n/).flatMap((line,i)=>{
+    if(!line.trim()) return []
     const m=line.trim().match(/^(?:\[([\d:.]+)\]\s*)?([^:\n]{1,80}):\s*(.+)$/)
-    if(!m || /\b(?:therapist|client|patient|clinician|counsellor):/i.test(m[3])) return null
-    const key=m[2].trim()
-    const label=Object.hasOwn(identities,key)?identities[key]:key
-    const role=/^(therapist|clinician|counsellor|counselor|psychotherapist)$/i.test(label)?'T':
-      /^(client|patient|Daniel Reed — Sample)$/i.test(label)?'C':null
-    if(!role) return null
-    const value=name.length>1?m[3].replaceAll(name,'[client]'):m[3]
-    return {role,time:m[1]||'',value:value.replace(/\S+@\S+/g,'[email]').replace(/\d{6,}/g,'[number]')}
+    if(!m || /\b(?:therapist|client|patient|clinician|counsellor):/i.test(m[3])) return [null]
+    return [{key:m[2].trim(),time:m[1]||'',value:m[3],line:i+1}]
   })
+}
+function roleFor(key,identities){
+  const label=Object.hasOwn(identities,key)?identities[key]:key
+  return /^(therapist|clinician|counsellor|counselor|psychotherapist)$/i.test(label)?'T':
+    /^(client|patient|Daniel Reed — Sample)$/i.test(label)?'C':null
+}
+export function feedbackRoles(row,saved,choices){
+  const speakers=new Map()
+  for(const entry of parse(row.original_transcript)){
+    if(!entry)continue
+    const {key,time,value}=entry
+    const item=speakers.get(key)||{label:key,count:0,role:'',sample:'',time:''}
+    item.count++
+    if(item.sample.length<45 && value.length>item.sample.length){
+      item.sample=value.slice(0,120)
+      item.time=time
+    }
+    speakers.set(key,item)
+  }
+  const labels=[...speakers.keys()]
+  const known=labels.map(k=>roleFor(k,saved))
+  if(known.includes('C')&&known.includes('T'))return saved
+  if(labels.length<2||labels.length>30) throw Object.assign(new Error(),{status:409,code:'FEEDBACK_LABELS'})
+  const selected=Array.isArray(choices)&&choices.find(x=>x?.id===row.id&&x.version===row.source_version)
+  const roles=selected?.roles
+  if(Array.isArray(roles)&&roles.length===labels.length&&roles.includes('Therapist')&&roles.includes('Client')&&
+    roles.every(r=>['Therapist','Client','Exclude'].includes(r)))return Object.fromEntries(labels.map((label,i)=>[label,roles[i]]))
+  throw Object.assign(new Error(),{status:409,code:'FEEDBACK_ROLES',request:{
+    id:row.id,version:row.source_version,sessionId:row.session_ref,speakers:[...speakers.values()]
+  }})
+}
+export function exchanges(raw, identities={}, name='') {
+  const turns=[]
+  for(const entry of parse(raw)){
+    const role=entry&&roleFor(entry.key,identities)
+    if(!role){turns.push(null);continue}
+    const value=name.length>1?entry.value.replaceAll(name,'[client]'):entry.value
+    const clean=value.replace(/\S+@\S+/g,'[email]').replace(/\d{6,}/g,'[number]')
+    const previous=turns.at(-1)
+    if(previous?.key===entry.key) previous.value+=' '+clean
+    else turns.push({...entry,role,value:clean})
+  }
   const found=[]
   turns.forEach((turn,i)=>{
     if(turn?.role!=='T'||turns[i-1]?.role!=='C'||turns[i+1]?.role!=='C') return
-    const item={line:i+1,time:turn.time,before:turns[i-1].value,response:turn.value,after:turns[i+1].value}
+    const item={line:turn.line,time:turn.time,before:turns[i-1].value,response:turn.value,after:turns[i+1].value}
     if(JSON.stringify(item).length<=1550) found.push(item)
   })
-  if(!found.length) reject()
+  if(!found.length) throw Object.assign(new Error(),{status:409,code:'FEEDBACK_EXCHANGES'})
   return found
 }
 

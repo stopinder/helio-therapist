@@ -65,9 +65,29 @@
             <p v-if="blocked">Resolve the outstanding source review first.</p>
             <template v-else>
               <p class="text-caption">Requires identified speakers. Each review uses one advanced AI action. Your journal is excluded.</p>
+              <div v-if="speakerRequests.length && !review" class="space-y-3">
+                <p role="status" class="font-semibold">Transcript attached · Identify speakers for this review</p>
+                <p>Match each label to a role. You can assign several labels to the same person. Exclude anyone you cannot identify. This does not change the transcript.</p>
+                <fieldset v-for="request in speakerRequests" :key="request.id" class="space-y-2" :disabled="!!busy || !!review">
+                  <legend class="font-semibold">{{date(chosen.find(s=>s.id===request.sessionId)?.startedAt)}}</legend>
+                  <label v-for="speaker in request.speakers" :key="speaker.label" class="flex flex-wrap gap-2 items-center border-t border-border-muted py-2">
+                    <span class="flex-1 min-w-0 break-words">
+                      <strong>{{speaker.label}}</strong> · {{speaker.count}} entries
+                      <span class="block text-caption text-ink-secondary">{{speaker.time}} {{speaker.sample}}</span>
+                    </span>
+                    <select class="rounded-control bg-surface border border-border p-2" v-model="speaker.role">
+                      <option disabled value="">Select role</option>
+                      <option value="Therapist">Me (therapist)</option>
+                      <option value="Client">Client</option>
+                      <option value="Exclude">Exclude</option>
+                    </select>
+                  </label>
+                </fieldset>
+                <p v-if="!rolesReady" class="text-caption">Choose a role for every label, including at least one therapist and one client.</p>
+              </div>
               <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" v-model="allowFeedback" :disabled="!!busy">
                 I agree to AI review of these transcript excerpts and any challenge I enter.</label>
-              <button v-if="!review" type="button" class="button-secondary" :disabled="!allowFeedback || !!busy || mic.busy.value" @click="reviewPractice">
+              <button v-if="!review" type="button" class="button-secondary" :disabled="!rolesReady || !allowFeedback || !!busy || mic.busy.value" @click="reviewPractice">
                 {{ chosen.length===1 ? 'Review my responses' : 'Review across '+chosen.length+' sessions' }}
               </button>
               <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
@@ -98,7 +118,7 @@
                   <label class="block my-2">What would you read differently?
                     <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
                   </label>
-                  <button type="button" class="button-secondary" :disabled="!allowFeedback || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider feedback</button>
+                  <button type="button" class="button-secondary" :disabled="!rolesReady || !allowFeedback || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider feedback</button>
                 </details>
                 <p class="text-caption">Choose what to add to your private draft. Save it before selecting it for supervision.</p>
                 <div class="flex flex-wrap gap-3">
@@ -481,7 +501,11 @@ const locked = computed(
 const started = computed(() => locked.value || selection.value.length)
 const allowFeedback=ref(false), review=ref(null), challenge=ref(''), feedbackError=ref('')
 const feedbackLabels={helpful:'What may have helped',opening:'A possible missed opening',alternative:'Another reading',tryInstead:'An alternative response',question:'For supervision'}
+const speakerRequests=ref([])
+const rolesReady=computed(()=>speakerRequests.value.every(({speakers})=>
+  speakers.every(s=>s.role) && speakers.some(s=>s.role==='Client') && speakers.some(s=>s.role==='Therapist')))
 function clearReview(){
+  speakerRequests.value=[]
   review.value=null
   allowFeedback.value=false
   challenge.value=feedbackError.value=''
@@ -495,7 +519,7 @@ function addFeedback(questionOnly){
   if(!error.value) document.getElementById(inputId.value)?.focus()
 }
 async function reviewPractice(){
-  if(!allowFeedback.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
+  if(!rolesReady.value || !allowFeedback.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
   const key=feedbackKey.value
   busy.value='feedback'
   feedbackError.value=''
@@ -503,11 +527,18 @@ async function reviewPractice(){
     const response=await authenticatedFetch('/api/ai/assist',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({mode:'practice_feedback',consent:true,clientId:props.clientId,
+        speakerChoices:speakerRequests.value.map(r=>({id:r.id,version:r.version,roles:r.speakers.map(s=>s.role)})),
         sessionIds:chosen.value.map(s=>s.id),
         challenge:review.value?'Earlier reading: '+review.value.pattern.slice(0,260)+'\nChallenge: '+challenge.value:''})
     })
     const result=await response.json()
     if(key!==feedbackKey.value)return
+    if(result.speakerRequest){
+      review.value=null
+      const req=result.speakerRequest
+      speakerRequests.value=[...speakerRequests.value.filter(r=>r.sessionId!==req.sessionId),req]
+      return
+    }
     if(!response.ok || !result.success || result.data?.evidence?.length!==chosen.value.length)
       feedbackError.value=result.error?.message || 'Unable to review responses.'
     else {
