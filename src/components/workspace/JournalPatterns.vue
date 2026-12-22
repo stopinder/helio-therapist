@@ -79,7 +79,7 @@
               class="mt-1"
             />
             <span
-              >I consent to Helios sending these {{ chosen.length }} excerpts to
+              >I consent to Helios sending {{ chosen.length === 1 ? "this excerpt" : "these " + chosen.length + " excerpts" }} to
               OpenAI for this analysis only.</span
             >
           </label>

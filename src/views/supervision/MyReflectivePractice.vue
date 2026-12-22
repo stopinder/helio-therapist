@@ -33,17 +33,15 @@
         </label>
         <small v-if="active">Save or clear your writing before changing client.</small>
       </div>
+      <nav class="tabs" aria-label="Reflective practice">
+        <button v-for="(title,key) in views" :key="key" type="button" :aria-pressed="view===key" @click="show(key)">{{title}}</button>
+      </nav>
       <button v-if="client && view==='journal' && sampleCount" type="button" class="text-action-link" @click="openHistory">
         View {{ sampleCount }} fictional sample {{ sampleCount===1?'reflection':'reflections' }} ↓
       </button>
       <ReflectiveConversation v-show="view==='journal'" :key="client" :client="client" :rows="scope" @active="active=$event" @saved="addWriting" @locate="locate"/>
       <div v-if="active && view!=='journal'"><button class="text-action-link" @click="show('journal')">Return to your unfinished reflection</button></div>
-      <label class="flex items-center gap-3 text-body-sm">View
-        <select :value="view" @change="show($event.target.value)" class="rounded-control border border-border bg-surface p-2">
-          <option v-for="(title,key) in views" :key="key" :value="key">{{title}}</option>
-        </select>
-      </label>
-      <details ref="previous" :open="view!=='journal'||!!(search||theme||unresolved)" class="space-y-5">
+      <details ref="previous" :open="view!=='journal'||historyOpen" @toggle.self="historyOpen=$event.target.open" class="space-y-5">
       <summary class="cursor-pointer font-serif text-xl" v-show="view==='journal'">{{view==='journal'?'Previous reflections':'Explore this view'}} · {{filtered.length}}</summary>
       <details :open="!!(theme||search||unresolved)" class="space-y-3">
       <summary class="cursor-pointer text-action-link">Search and filter entries</summary>
@@ -144,8 +142,12 @@
           </article>
         </div>
         <p class="text-ink-secondary">
-          Where did you have more room to choose your response? What still feels
-          familiar?
+          <template v-if="comparison[0].client_id && comparison[0].client_id===comparison[1].client_id">
+            What did you find yourself doing in response to your client each time?
+            How might your response and theirs have kept something familiar going between you?
+            Was there a moment when either of you did something different?
+          </template>
+          <template v-else>What did you feel drawn to do in each encounter? What seemed to change between you and the person you were with?</template>
         </p>
       </section>
       <h2 v-if="view!=='journal'" class="font-serif text-xl">Related entries · {{filtered.length}}</h2>
@@ -231,7 +233,7 @@ function addWriting(row){
   rows.value.unshift({...row,clients:linked})
   clear()
 }
-const previous=ref(null)
+const historyOpen=ref(false), previous=ref(null)
 async function locate(row){clear();await nextTick();previous.value.open=true;readEntry(row)}
 
 import JournalPatterns from "../../components/workspace/JournalPatterns.vue"
