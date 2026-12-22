@@ -57,11 +57,11 @@
           <div v-show="section==='Notes'" class="min-w-0 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="font-serif text-h2">{{ activeView==='clinical' ? 'Clinical record' : summaryKind==='across' ? 'Across-session review' : 'Session summary' }}</h2>
-                <p v-if="activeView==='summary'" class="text-body-sm text-ink-secondary">{{ session.status==='completed' ? 'For reference only. Changes here leave the approved record unchanged.' : 'Optional reference. Only the clinical record is approved when you complete the session.' }}</p>
+                <h2 class="font-serif text-h2">{{ activeView==='clinical' ? 'Clinical record' : summaryKind==='across' ? 'Across-session review' : session.status==='completed' ? 'Session summary' : 'Draft session note' }}</h2>
+                <p v-if="activeView==='summary'" class="text-body-sm text-ink-secondary">{{ summaryKind==='across' ? 'This review covers several sessions and stays separate from the record.' : session.status==='completed' ? 'For reference only. Changes here leave the approved record unchanged.' : 'Check the wording, then carry it into your record. You decide when to approve and lock it.' }}</p>
               </div>
               <button v-if="activeView==='clinical'" class="text-action-link" @click="activeView='summary'">{{ summaryKind==='across' ? 'Open across-session review' : 'Open session summary' }}</button>
-              <button v-else-if="session.status==='completed' || (!client?.archived && (session.notes || visitedRecord || summaryDocument?.content?.body))" class="text-action-link" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">{{ session.status==='completed' ? 'View approved record' : session.notes || visitedRecord ? 'Resume clinical record' : 'Go to clinical record' }}</button>
+              <button v-else-if="session.status==='completed' || (!client?.archived && (session.notes || visitedRecord))" class="text-action-link" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">{{ session.status==='completed' ? 'View approved record' : session.notes || visitedRecord ? 'Resume clinical record' : 'Go to clinical record' }}</button>
             </div>
             <button v-if="activeView==='clinical' && (sourceReview || summaryUnsafe)" class="text-state-danger" @click="activeView='summary'">Check the summary source →</button>
             <div v-if="visitedRecord" v-show="activeView==='clinical'">
@@ -81,11 +81,11 @@
             </div>
             <template v-else>
               <details v-if="summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !summarySaveError" class="mb-4 rounded-panel border border-border p-4">
-                <summary class="cursor-pointer text-action-link">Read session summary while drafting</summary>
-                <p class="mt-2 text-caption">For reference only. Nothing is copied into the record automatically.</p>
+                <summary class="cursor-pointer text-action-link">Show original summary</summary>
+                <p class="mt-2 text-caption">For reference only. Your record edits leave this summary unchanged.</p>
                 <div class="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words">{{ summaryDocument.content.body }}</div>
               </details>
-              <ClinicalSummaryTab :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
+              <ClinicalSummaryTab ref="recordEditor" :key="session.id" :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
             </template>
           </div>
           <div v-show="activeView==='summary'" class="space-y-4">
@@ -224,9 +224,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p class="font-semibold text-ink">{{ needsTherapistReview ? 'Draft — therapist review needed' : 'Summary reviewed by therapist' }}</p>
-                    <p class="text-body-sm text-ink-secondary">{{ needsTherapistReview ? 'Check the client, accuracy and clinical wording. Edit before approving or copying.' : 'Approved for use. Any further edits require review again.' }}</p>
+                    <p class="text-body-sm text-ink-secondary">{{ needsTherapistReview ? singleNote ? 'Check the client and wording. Use the reviewed text below to prepare your record.' : 'Check the client, accuracy and clinical wording. Edit before approving or copying.' : 'Approved for use. Any further edits require review again.' }}</p>
                   </div>
-                  <button v-if="needsTherapistReview && summaryDocument.status !== 'completed'" type="button" class="button-primary" :disabled="reviewSaveBusy || isEditingSummary" @click="approveSummaryDraft">{{ reviewSaveBusy ? 'Saving…' : 'Mark summary reviewed' }}</button>
+                  <button v-if="!singleNote && needsTherapistReview && summaryDocument.status !== 'completed'" type="button" class="button-primary" :disabled="reviewSaveBusy || isEditingSummary" @click="approveSummaryDraft">{{ reviewSaveBusy ? 'Saving…' : 'Mark summary reviewed' }}</button>
                 </div>
                 <p v-if="summaryReviewError" role="alert" class="text-body-sm text-state-danger">{{ summaryReviewError }}</p>
                 <p v-for="(warning,index) in summaryDocument?.content?.summaryGeneration?.reviewCautions||[]" :key="index" class="text-caption text-ink-muted">{{ warning }}</p>
@@ -264,7 +264,7 @@
                     <button @click="generateSummary" class="button-primary mt-3 py-stack-xs px-inline-md text-body-sm">Retry</button>
                   </div>
             <MessageEvidence :client-id="session.clientId" :claims="summaryDocument.content?.clinicalIntelligence?.claims" :sources="summaryDocument.sourceManifest" />
-                  <SessionSummaryDocument v-if="!isEditingSummary" :body="summaryDocument.content.body" :title="summaryKind === 'across' ? 'Across-session review' : 'Session Summary'" :clientName="client?.name" :date="summaryKind === 'across' ? [summaryDocument.periodStart, summaryDocument.periodEnd].filter(Boolean).join(' – ') : workspaceSession.date" />
+                  <SessionSummaryDocument v-if="!isEditingSummary" :body="summaryDocument.content.body" :title="summaryKind === 'across' ? 'Across-session review' : singleNote ? 'Draft session note' : 'Session Summary'" :clientName="client?.name" :date="summaryKind === 'across' ? [summaryDocument.periodStart, summaryDocument.periodEnd].filter(Boolean).join(' – ') : workspaceSession.date" />
                   <div v-else class="bg-surface rounded-panel border border-border p-6 shadow-sm animate-expandIn">
                     <textarea v-model="summaryDocument.content.body" class="w-full min-h-[30rem] p-6 border border-border rounded-control bg-surface-subtle type-body-long focus:border-accent focus:ring-1 focus:ring-accent outline-none transition-all resize-y" placeholder="No session summary yet." @input="handleSummaryInput"></textarea>
                     <p v-if="summarySaveError" class="mt-3 text-body-sm text-state-danger" role="alert">{{ summarySaveError }}</p>
@@ -307,7 +307,9 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
               <button v-if="session.status==='completed'" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
-              <button v-else-if="!client?.archived" class="button-primary" :disabled="isGenerating || isEditingSummary || reviewSaveBusy" @click="activeView='clinical'">Continue to clinical record →</button>
+              <button v-else-if="singleNote" class="button-primary" :disabled="transferBlocked" @click="useReviewedNote">{{ reviewSaveBusy ? 'Checking…' : needsTherapistReview ? 'Mark reviewed and use in record' : 'Use in clinical record' }}</button>
+              <button v-else-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body" class="button-secondary" @click="activeView='clinical'">Write record separately</button>
+              <p v-if="singleNote && summaryReviewError" role="alert" class="w-full text-state-danger">{{summaryReviewError}}</p>
             </div>
           </div>
         </div>
@@ -622,6 +624,33 @@ async function installSummaryResult(result,instruction=''){
   showSummaryOptions.value=false;showSummaryGuidance.value=false;showRefinement.value=false;therapistGuidance.value='';
 }
 
+const recordEditor=ref(null)
+const singleNote=computed(()=>{
+  const doc=summaryDocument.value, gen=doc?.content?.summaryGeneration
+  return !!session.value && !client.value?.archived && session.value.status!=='completed' &&
+    summaryKind.value==='session' && !!doc?.id && !!doc.content.body?.trim() &&
+    gen?.anchorSessionId===session.value.id && gen.window==='current' && gen.sessionCount===1 &&
+    !(doc.status==='completed' && needsTherapistReview.value)
+})
+const transferBlocked=computed(()=>reviewSaveBusy.value || isGenerating.value || isEditingSummary.value ||
+  summarySwitching.value || !!sourceReview.value || summaryUnsafe.value || !!summarySaveError.value ||
+  transcriptLoading.value || !!transcriptError.value || !!pendingSummary.value)
+async function useReviewedNote(){
+  if(!singleNote.value || transferBlocked.value)return
+  const id=session.value.id, doc=summaryDocument.value, body=doc.content.body
+  if(needsTherapistReview.value) await approveSummaryDraft()
+  else {
+    reviewSaveBusy.value=true
+    try { if(!await verifySavedSummary())return }
+    finally { reviewSaveBusy.value=false }
+  }
+  if(disposed || !singleNote.value || transferBlocked.value || needsTherapistReview.value ||
+     session.value.id!==id || summaryDocument.value.id!==doc.id || summaryDocument.value.content.body!==body)return
+  visitedRecord.value=true
+  await nextTick()
+  if(!disposed && singleNote.value && !transferBlocked.value && session.value.id===id && recordEditor.value?.useNote(id,body))activeView.value='clinical'
+  else summaryReviewError.value='Finish editing or dictating your current record first.'
+}
 async function approveSummaryDraft(){
   if(!summaryDocument.value?.id || !needsTherapistReview.value || reviewSaveBusy.value || isEditingSummary.value)return;
   reviewSaveBusy.value=true;summaryReviewError.value='';

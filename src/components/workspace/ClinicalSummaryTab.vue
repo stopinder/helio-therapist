@@ -83,23 +83,13 @@
             Check the record for accuracy. Approving it locks the record and completes the session.
           </p>
           <div class="space-y-4">
-            <label class="flex items-start gap-3 cursor-pointer group">
-              <input 
-                type="checkbox" 
-                v-model="reviewConfirmed"
-                class="mt-1 h-4 w-4 rounded border-border text-action-link focus:ring-state-focus-ring"
-              >
-              <span class="text-body-sm text-ink group-hover:text-action-link transition-colors font-medium">
-                I have reviewed this clinical record.
-              </span>
-            </label>
             <div class="flex gap-3">
               <button 
                 @click="openApprovalDialog"
-                :disabled="submitting || !reviewConfirmed"
+                :disabled="submitting"
                 class="px-inline-lg py-3 bg-action-primary text-on-action text-body-sm font-bold rounded-control hover:bg-action-primary-hover transition-all disabled:opacity-50 shadow-sm"
               >
-                {{ submitting ? 'Processing...' : 'Approve record and complete session' }}
+                {{ submitting ? 'Processing...' : 'Continue to approval' }}
               </button>
               <button 
                 @click="status = 'draft'"
@@ -126,9 +116,17 @@
             <button type="button" class="button-secondary" @click="fileText=''">Cancel</button>
           </div>
         </details>
+        <div v-if="incomingNote" class="mb-4 space-y-3 rounded-panel border border-border p-4">
+          <p>Your record already has text. Keep it or append the reviewed note below.</p>
+          <pre class="whitespace-pre-wrap max-h-48 overflow-auto text-body-sm">{{ incomingNote }}</pre>
+          <button type="button" class="button-secondary" :disabled="submitting || dictation.busy.value" @click="appendNote">Append to session themes</button>
+          <button type="button" class="text-action-link" @click="incomingNote=''">Keep existing record</button>
+        </div>
+        <p v-if="noteMessage" role="status" class="mb-3 text-body-sm">{{ noteMessage }}</p>
+        <button v-if="noteMode && status==='draft'" class="text-action-link mb-4" @click="showFields=!showFields">{{showFields?'Hide empty sections':'Add other clinical sections'}}</button>
         <!-- Editor Fields -->
         <div class="grid grid-cols-1 gap-6">
-          <div v-for="(label, key) in summaryFields" :key="key" class="space-y-2">
+          <div v-for="(label, key) in summaryFields" :key="key" v-show="!noteMode || showFields || key==='sessionThemes' || summaryData[key]" class="space-y-2">
             <label :for="key" class="text-body-sm font-bold text-ink uppercase tracking-wider">
               {{ label }}
             </label>
@@ -138,8 +136,8 @@
                 :id="key"
                 v-model="summaryData[key]"
                 @input="onClinicalFieldEdited(key)"
-                rows="4"
-                :disabled="dictation.busy.value"
+                :rows="noteMode && key==='sessionThemes' ? 16 : 4"
+                :disabled="dictation.busy.value || submitting"
                 class="w-full p-3 pr-12 rounded-control border border-border bg-surface focus:ring-2 focus:ring-action-link focus:border-action-link outline-none transition-all text-body-sm text-ink disabled:opacity-60"
               ></textarea>
               <div v-if="status === 'draft'" class="absolute bottom-2 right-2">
@@ -190,7 +188,7 @@
           <button 
             v-if="status === 'draft'"
             @click="markReady"
-            :disabled="submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
+            :disabled="!hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
             class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm disabled:opacity-50"
           >
             Review draft
@@ -359,9 +357,11 @@
     </div>
 
     <!-- Approval Confirmation Dialog -->
-    <ApprovalConfirmationDialog 
+    <ApprovalConfirmationDialog :key="session.id" 
       :isOpen="isApprovalDialogOpen"
-      title="Create Clinical Record"
+      title="Approve clinical record"
+      confirmation-label="I have reviewed this clinical record and confirm it accurately represents the session."
+      confirm-button-label="Approve record and complete session"
       message="Approve this clinical record and complete the session?"
       @confirm="confirmApproval"
       @close="isApprovalDialogOpen = false"
@@ -565,7 +565,7 @@ const loadFromSession = () => {
 };
 
 // Re-load if session changes externally (e.g. from another tab/component)
-watch(() => [props.session?.id,props.session?.clientId], () => {
+watch([() => props.session?.id, () => props.session?.clientId], () => {
   clearFile()
   status.value='not_started';Object.keys(summaryData).forEach(key=>summaryData[key]='');legacyNotes.value='';reviewedCapture.value=null;selectedCaptureFields.value=[];captureLoadError.value='';
   clearAcceptedEvidence();
@@ -682,6 +682,35 @@ const pageTitle = computed(() => {
   }
 });
 
+const incomingNote=ref(''),noteMessage=ref(''),noteMode=ref(false),showFields=ref(false)
+function useNote(id,body){
+  if(id!==props.session.id || !body?.trim() || !['not_started','draft'].includes(status.value) ||
+     props.session.status==='completed' || submitting.value || dictation.busy.value || isApprovalDialogOpen.value)return false
+  status.value='draft'
+  reviewConfirmed.value=false
+  noteMode.value=true
+  incomingNote.value=''
+  noteMessage.value=''
+  if(summaryData.sessionThemes.includes(body)){
+    noteMessage.value='This note is already in your record.'
+  }else if(Object.values(summaryData).some(Boolean) || legacyNotes.value){
+    incomingNote.value=body
+  }else{
+    incomingNote.value=body
+    appendNote()
+  }
+  return true
+}
+function appendNote(){
+  if(!incomingNote.value || status.value!=='draft')return
+  if(!summaryData.sessionThemes.includes(incomingNote.value)){
+    summaryData.sessionThemes=[summaryData.sessionThemes,incomingNote.value].filter(Boolean).join('\n\n')
+    onClinicalFieldEdited('sessionThemes')
+  }
+  incomingNote.value=''
+  noteMessage.value='Reviewed wording added to Session themes. Edit it here, then save or review your draft.'
+}
+defineExpose({useNote})
 const prepareDraft = async () => {
   status.value = 'draft';
   scrollAndFocus();
@@ -749,20 +778,27 @@ const saveDraft = async () => {
   }
 };
 
+const hasNoteText=computed(()=>Object.values(summaryData).some(v=>typeof v==='string' && v.trim()) || !!legacyNotes.value?.trim?.())
 const markReady = () => {
-  if (dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
+  if (!hasNoteText.value || incomingNote.value || dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
+  reviewConfirmed.value=false;
   status.value = 'ready_for_review';
   scrollAndFocus();
 };
 
 const openApprovalDialog = async () => {
+  if(status.value!=='ready_for_review' || incomingNote.value || props.session.status==='completed')return;
   if(hasAcceptedSuggestions.value && !evidenceReviewed.value)return;
   // Always save latest draft before opening approval dialog to ensure data is persistent
   if(!await saveDraft()) return;
+  await nextTick();
+  if(status.value!=='ready_for_review')return;
   isApprovalDialogOpen.value = true;
 };
 
 const confirmApproval = async () => {
+  if(!isApprovalDialogOpen.value)return;
+  if(status.value!=='ready_for_review' || incomingNote.value || props.session.status==='completed')return;
   if (submitting.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
   submitting.value = true;
   saveMessage.value = 'Approving…';
