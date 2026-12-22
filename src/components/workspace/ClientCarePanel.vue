@@ -43,7 +43,7 @@
           </select>
         </label>
         <label>
-          <span class="text-caption font-semibold text-ink">Review goal</span>
+          <span class="text-caption font-semibold text-ink">What would you like to review?</span>
           <select v-model="reviewGoal" :disabled="editingId !== null || generating" class="mt-1 w-full border border-border rounded-control bg-surface px-inline-sm py-stack-sm text-body-sm text-ink-secondary">
             <option value="fill_empty">Fill empty sections</option>
             <option value="review_updates" :disabled="!hasCurrentFocus">Review current Therapy Focus for updates</option>
@@ -133,7 +133,7 @@
       </div>
       <article v-for="suggestion in suggestions" :key="suggestion.id" :data-suggestion-id="suggestion.id" class="border rounded-panel p-inline-lg py-stack-md" :class="suggestion.decision==='accepted'?'border-action-link bg-surface-subtle':'border-border bg-surface-elevated'">
         <p class="mb-stack-sm text-caption font-medium text-ink-secondary">
-          {{ suggestion.priority ? 'Priority for next session' : sectionTitle(suggestion.kind) }} · {{ suggestion.action==='update' ? 'Update' : 'Addition' }}
+          {{ suggestion.priority ? 'What to return to' : sectionTitle(suggestion.kind) }} · {{ suggestion.action==='update' ? 'Update' : 'Addition' }}
         </p>
         <div v-if="reviewMode==='reinterpret'" class="mb-stack-sm text-body-sm text-ink-secondary">
           <p class="text-caption font-medium">Saved wording</p>
@@ -170,12 +170,12 @@
     <p v-if="!populatedSections.length" class="text-body-sm text-ink-muted">No current Therapy Focus entries.</p>
     <section v-for="section in populatedSections" :key="section.kind">
       <div class="mb-stack-sm">
-        <h3 class="text-h3 font-semibold text-ink">{{ section.title }}</h3>
+        <h3 class="text-h3 font-semibold text-ink">{{ ['current_focus','shared_understanding','change_noticed','outcomes'].includes(section.kind) ? sectionTitle(section.kind) : section.title }}</h3>
       </div>
       <div v-if="itemsFor(section.kind).length" class="border-y border-border divide-y divide-border">
         <article v-for="item in itemsFor(section.kind)" :key="item.id" class="py-stack-md flex gap-inline-md justify-between items-start">
           <div>
-            <p v-if="item.evidence?.priority" class="text-caption font-semibold text-action-link">Priority for next session</p>
+            <p v-if="item.evidence?.priority" class="text-caption font-semibold text-action-link">What to return to</p>
             <p class="text-body text-ink leading-relaxed">{{ item.body }}</p>
             <p v-if="item.evidence?.sources?.length" class="text-caption text-ink-muted mt-stack-xs">{{ epistemicLabel(item.evidence.epistemic) }} · {{ evidenceStrengthLabel(item.evidence.evidenceStrength) }} · Evidence: {{ (item.evidence.sources || []).map(source => [source.title, formatDate(source.occurredAt)].filter(Boolean).join(' · ') || 'Date unavailable').join(' · ') }}</p>
             <p class="text-caption text-ink-muted mt-stack-xs">Updated {{ formatDate(item.updatedAt) }}<span v-if="item.origin==='ai_assisted'"> · AI-assisted, therapist accepted</span></p>
@@ -244,7 +244,7 @@ function uncoveredReason(session){
 
 function itemsFor(kind){return items.value.filter(item=>canonicalFocusKind(item.kind)===kind&&item.status!=='historical')}
 function targetItem(suggestion){return items.value.find(item=>item.id===suggestion.targetItemId)}
-function sectionTitle(kind){return lens.value.sections[canonicalFocusKind(kind)]?.label||'Therapy Focus'}
+function sectionTitle(kind){return ({current_focus:'What matters to the client',shared_understanding:'Our current understanding',change_noticed:'What appears to be changing',outcomes:'What appears to be changing'}[kind]) ||  lens.value.sections[canonicalFocusKind(kind)]?.label||'Therapy Focus'}
 function epistemicLabel(value){return{observation:'Observation',clinical_inference:'Clinical inference',possible_next_step:'Possible next step'}[value]||'Possibility'}
 function basisLabel(value){return{reinterpret:'From saved Therapy Focus',therapist_input:'From your reflection',approved_record:'From approved record',both:'Your reflection + approved record',session_transcript:'From session transcript',clinical_history:'From clinical history'}[value]||'Source material'}
 function evidenceStrengthLabel(value){return{current_observation:'Current observation',recurring:'Recurring across sessions',explicit_change:'Explicit change',tentative_connection:'Tentative connection'}[value]||''}

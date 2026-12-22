@@ -138,8 +138,8 @@
           <div v-show="activeWorkspaceSection === 'history'">
             <PracticeReflection ref="practice" v-if="!client.archived && reflectionSessions.length >= 1" :key="client.id" :client-id="client.id" :sessions="reflectionSessions" />
             <div v-if="!client.archived && sessions.length" class="flex flex-wrap gap-4 py-3 text-body-sm">
-              <button v-if="reflectionSessions.length > 1" class="text-action-link" @click="openAcross">Review across sessions</button>
-              <button class="text-action-link" @click="newDocument('across_session_review')">Prepare longitudinal clinical record</button>
+              <button v-if="reflectionSessions.length > 1" class="text-action-link" @click="openAcross">Explore patterns across sessions</button>
+              <button class="text-action-link" @click="newDocument('across_session_review')">Create a clinical report</button>
             </div>
           </div>
           <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
@@ -491,4 +491,3 @@ function formatSessionDate(dateString){if(!dateString)return'';return new Date(d
 function formatSessionTime(dateString){if(!dateString)return'';return new Date(dateString).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
 onMounted(loadClient)
 </script>
-

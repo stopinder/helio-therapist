@@ -92,7 +92,8 @@
                 <p class="mt-2 text-caption">For reference only. Your record edits leave this summary unchanged.</p>
                 <div class="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words">{{ summaryDocument.content.body }}</div>
               </details>
-              <ClinicalSummaryTab ref="recordEditor" :key="session.id" :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
+              <p v-for="warning in summaryDocument?.content?.summaryGeneration?.reviewCautions || []" :key="warning" class="mb-2 text-body-sm text-ink-secondary">{{ warning }}</p>
+              <ClinicalSummaryTab :validate-source="validateRecordSource" ref="recordEditor" :key="session.id" :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
             </template>
           </div>
           <div v-show="activeView==='summary'" class="space-y-4">
@@ -607,6 +608,7 @@ async function generateSummary(payload = null) {
     if(contextKey!==refinementContext.value || baseBody!==(summaryDocument.value?.content?.body||''))throw new Error('The draft or evidence selection changed. Prepare a new preview; nothing has been replaced.');
     if(baseBody){pendingSummary.value={result,baseBody,contextKey,instruction:refinement?.instruction||''};showRefinement.value=false;await scrollToSummaryTarget(summaryRevisionPreview);return;}
     await installSummaryResult(result,refinement?.instruction||'');
+    if(await openGeneratedNote())return;
     await scrollToSummaryTarget(summaryDisplayedDocument);
   }catch(err){
     if(err.code==='SOURCE_REVIEW_REQUIRED'){sourceReview.value=err.review||{message:err.message,sources:[]};await scrollToSummaryTarget(sourceReviewNotice);return;}
@@ -651,6 +653,32 @@ async function installSummaryResult(result,instruction=''){
   showSummaryOptions.value=false;showSummaryGuidance.value=false;showRefinement.value=false;therapistGuidance.value='';
 }
 
+// Only a freshly generated, single-session draft can enter an empty editor.
+async function openGeneratedNote(){
+  if(disposed || !singleNote.value || sourceReview.value || summaryUnsafe.value ||
+    session.value.notes?.trim() || summarySaveError.value || transcriptError.value || transcriptLoading.value)return false
+  const doc=summaryDocument.value, id=session.value.id, body=doc.content.body
+  if(!await verifySavedSummary())return false
+  if(disposed || session.value?.id!==id || summaryDocument.value!==doc)return false
+  visitedRecord.value=true
+  await nextTick()
+  if(disposed || session.value?.id!==id || summaryDocument.value!==doc || doc.content.body!==body ||
+    !singleNote.value || sourceReview.value || summaryUnsafe.value || session.value.notes?.trim() ||
+    !recordEditor.value?.startGeneratedDraft(id,body,doc.id,doc.content.summaryGeneration.id))return false
+  activeView.value='clinical'
+  await nextTick()
+  sessionScrollContainer.value?.scrollTo?.({top:0})
+  return true
+}
+async function validateRecordSource(id){
+  if(!id)return true
+  if(sourceReview.value || summaryUnsafe.value || transcriptError.value || transcriptLoading.value)return false
+  try {
+    const safety=await checkSummarySourceSafety(id)
+    if(!safety.safe)sourceReview.value=safety.review || {message:'Check the session source before approval.',sources:[]}
+    return !!safety.safe
+  } catch {return false}
+}
 const recordEditor=ref(null)
 const singleNote=computed(()=>{
   const doc=summaryDocument.value, gen=doc?.content?.summaryGeneration
@@ -847,6 +875,6 @@ const generatedSummaryLabel = computed(() => {
   return `${summaryApproachLabel(lens)} · ${summaryWindowLabel(window)} · Generated from transcript`;
 });
 
-const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported transcript encounter':'Session',videoProvider:'zoom',isInPerson:false}});
+const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported session':'Session',videoProvider:'zoom',isInPerson:false}});
 onMounted(loadSession);
 </script>

@@ -319,6 +319,7 @@ import { saveSessionDraft, completeSessionRecord } from '../../lib/sessions.js';
 import { getSessionCapture } from '../../lib/sessionCaptures.js';
 
 const props = defineProps({
+  validateSource: Function,
   session: {
     type: Object,
     required: true
@@ -505,6 +506,7 @@ const loadFromSession = () => {
   try {
     const parsed = JSON.parse(props.session.notes);
     if (parsed && typeof parsed === 'object') {
+      generatedFrom.value=parsed.generatedFrom || null
       Object.keys(summaryData).forEach(key => {
         if (parsed[key] !== undefined) {
           summaryData[key] = parsed[key];
@@ -531,7 +533,7 @@ const loadFromSession = () => {
 // Re-load if session changes externally (e.g. from another tab/component)
 watch([() => props.session?.id, () => props.session?.clientId], () => {
   clearFile()
-  expanded.value=[];incomingNote.value='';noteMessage.value='';isApprovalDialogOpen.value=false;status.value='draft';Object.keys(summaryData).forEach(key=>summaryData[key]='');legacyNotes.value='';reviewedCapture.value=null;captureLoadError.value='';
+  generatedFrom.value=null;expanded.value=[];incomingNote.value='';noteMessage.value='';isApprovalDialogOpen.value=false;status.value='draft';Object.keys(summaryData).forEach(key=>summaryData[key]='');legacyNotes.value='';reviewedCapture.value=null;captureLoadError.value='';
   clearAcceptedEvidence();
   loadFromSession();void loadReviewedCapture();
 });
@@ -669,7 +671,17 @@ function appendNote(){
   incomingNote.value=''
   noteMessage.value='Reviewed note added. Edit it here before approval.'
 }
-defineExpose({useNote})
+const generatedFrom=ref(null)
+function startGeneratedDraft(id,body,sourceId,generationId){
+  if(!sourceId || !body?.trim() || id!==props.session.id || props.session.status==='completed' ||
+    status.value!=='draft' || submitting.value || dictation.busy.value || isApprovalDialogOpen.value ||
+    reading.value || fileText.value || incomingNote.value || legacyNotes.value || Object.values(summaryData).some(Boolean))return false
+  summaryData.sessionThemes=body
+  generatedFrom.value={sourceId,generationId}
+  noteMessage.value='AI draft · Check the wording and edit before approval.'
+  return true
+}
+defineExpose({useNote,startGeneratedDraft})
 function useCaptureField(key) {
   const suggestion = reviewedCapture.value?.content?.[key];
   if (suggestion && (!summaryData[key] || window.confirm('Replace the existing text in this section?'))) { summaryData[key] = suggestion;delete acceptedEvidence[key];evidenceReviewed.value=false; }
@@ -692,6 +704,7 @@ const saveDraft = async () => {
   try {
     const payload = {
       ...summaryData,
+      ...(generatedFrom.value ? {generatedFrom:generatedFrom.value} : {}),
       legacyNotes: legacyNotes.value,
       aiSuggestionProvenance: {...acceptedEvidence},
       aiEvidenceReviewed:hasAcceptedSuggestions.value ? evidenceReviewed.value : false
@@ -747,11 +760,19 @@ const confirmApproval = async () => {
   try {
     const payload = {
       ...summaryData,
+      ...(generatedFrom.value ? {generatedFrom:generatedFrom.value} : {}),
       legacyNotes: legacyNotes.value,
       aiSuggestionProvenance: {...acceptedEvidence},
       aiEvidenceReviewed:hasAcceptedSuggestions.value ? evidenceReviewed.value : false
     };
 
+    const sessionId=props.session.id
+    if(generatedFrom.value && (!generatedFrom.value.sourceId || !await props.validateSource?.(generatedFrom.value.sourceId))){
+      status.value='draft'
+      saveMessage.value='Check the session source before approval. Your draft is saved.'
+      return
+    }
+    if(props.session.id!==sessionId || status.value!=='ready_for_review')return
     const updatedSession = await completeSessionRecord(
       props.session,
       JSON.stringify(payload)

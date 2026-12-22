@@ -32,6 +32,15 @@ export function pendingSessionReview(session, documents) {
     const document = documents.find(doc =>
       summaryDocumentKind(doc) === kind && summaryAnchorId(doc) === String(session.id));
     const generation = document?.content?.summaryGeneration;
+    // Return to the therapist's edited draft rather than the original AI text.
+    if(kind==='session' && generation?.id && session.notes){
+      let link
+      try { link=JSON.parse(session.notes)?.generatedFrom } catch { /* Older free text */ }
+      if(link?.sourceId===document.id && link.generationId===generation.id){
+        if(session.status==='completed')continue
+        return {label:'Finish session note',query:{view:'clinical'}}
+      }
+    }
     if (document?.status === 'draft' && document.content?.body &&
         generation?.reviewRequired === true && !generation.reviewedAt &&
         !isUnusableSummary(document.content)) {
@@ -92,3 +101,4 @@ export async function deliverClientCopy(doc,email){
   if(!response.ok)return apiError(response,'Could not send this PDF.')
   return response.json()
 }
+

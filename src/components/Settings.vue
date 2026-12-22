@@ -3,7 +3,7 @@
     <header class="mb-6"><h1 class="type-page-title text-ink">Settings</h1></header>
 
     <section class="mb-12" data-testid="settings-connections">
-      <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Connections</h2>
+      <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Connected services</h2>
       <div class="bg-surface-elevated border border-border-muted rounded-panel overflow-hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 border-b border-border-muted gap-4">
           <div class="flex items-start sm:items-center gap-4"><span class="icon-surface icon-surface-accent !w-10 !h-10"><CalendarDays class="workspace-icon-lg" /></span><div><div class="text-body font-medium text-ink">Google Calendar</div><div class="text-body-sm" :class="googleStatus === 'Connected' ? 'text-state-success' : 'text-ink-subtle'"><span v-if="isLoadingStatus">Checking status...</span><template v-else><span>{{ googleStatus }}</span><span v-if="googleEmail" class="block text-ink">{{ googleEmail }}</span><span v-if="googleStatus === 'Connected'" class="block text-ink-subtle text-overline">{{ lastSyncedGoogle }}</span></template></div></div></div>
@@ -17,7 +17,9 @@
         </div>
         <PracticeStripe />
       </div>
+<details class="my-3"><summary class="cursor-pointer text-action-link">How connections work</summary>
       <p class="mt-3 px-1 text-caption text-ink-subtle">Connect services once so Helios can use supported calendar, appointment and transcript workflows. Video links are chosen when scheduling or working with an appointment rather than stored as a separate default setting.</p>
+</details>
     </section>
 
     <section class="mb-12" data-testid="settings-practice-profile">

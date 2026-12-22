@@ -38,31 +38,28 @@
 
     <div v-else-if="currentItems.length" class="mt-stack-md divide-y divide-border-muted border-y border-border-muted">
       <article v-for="item in overviewItems" :key="item.id" class="py-stack-sm">
-        <p class="text-caption font-semibold text-ink-muted">{{ item.evidence?.priority ? 'Priority for next session' : sectionTitle(item.kind) }}</p>
+        <p class="text-caption font-semibold text-ink-muted">{{ item.evidence?.priority ? 'What to return to' : sectionTitle(item.kind) }}</p>
         <p class="mt-1 text-body-sm leading-relaxed text-ink-secondary">{{ item.body }}</p>
         <p v-if="item.evidence?.sources?.length" class="mt-1 text-caption text-ink-muted">{{ focusEvidenceLabel(item.evidence) }}</p>
       </article>
     </div>
 
-    <div v-else-if="!client.note" class="mt-stack-md py-stack-sm">
-      <p class="text-body-sm font-medium text-ink-secondary">No Therapy Focus has been established yet.</p>
-      <p class="mt-1 text-caption text-ink-muted">Add an aim manually, or open the full Therapy Focus to review the clinical history with Helios.</p>
-    </div>
+
 
     <footer class="mt-stack-md flex flex-wrap items-center gap-inline-md">
-      <button v-if="!addingAim" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="addingAim=true">+ Add aim or objective</button>
-      <button v-if="!addingAim" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="addingAim=true; priorityDraft=true">+ Add priority</button>
+      <button v-if="!addingAim" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="addingAim=true">+ Add what matters</button>
+      <button v-if="!addingAim" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="addingAim=true; priorityDraft=true">+ Remember for next time</button>
     </footer>
 
     <div v-if="addingAim" class="mt-stack-md rounded-control border border-border-muted bg-surface-subtle p-inline-md py-stack-md">
-      <label :for="`therapy-aim-${client.id}`" class="text-caption font-semibold text-ink-secondary">{{ priorityDraft ? 'Priority for next session' : 'Aim or objective' }}</label>
+      <label :for="`therapy-aim-${client.id}`" class="text-caption font-semibold text-ink-secondary">{{ priorityDraft ? 'What to return to' : 'What matters to the client' }}</label>
       <div class="relative mt-2">
-        <textarea :id="`therapy-aim-${client.id}`" v-model="aimDraft" rows="2" class="w-full rounded-control border border-border bg-surface px-inline-md py-stack-sm pr-12 text-body-sm text-ink" :placeholder="priorityDraft ? 'What matters before the next session?' : 'What is the client hoping to work towards?'" :disabled="focusDictation.busy.value"></textarea>
+        <textarea :id="`therapy-aim-${client.id}`" v-model="aimDraft" rows="2" class="w-full rounded-control border border-border bg-surface px-inline-md py-stack-sm pr-12 text-body-sm text-ink" :placeholder="priorityDraft ? 'What matters before the next session?' : 'What feels important to the client?'" :disabled="focusDictation.busy.value"></textarea>
         <div class="absolute bottom-2 right-2"><WhisperMicButton :recording="dictationTarget === 'aim' && focusDictation.recording.value" :transcribing="dictationTarget === 'aim' && focusDictation.transcribing.value" :disabled="savingAim || (focusDictation.busy.value && dictationTarget !== 'aim')" :label="priorityDraft ? 'Dictate priority' : 'Dictate aim or objective'" @toggle="toggleDictation('aim')" /></div>
       </div>
       <div class="mt-stack-sm flex justify-end gap-inline-sm">
         <button type="button" class="button-secondary" :disabled="savingAim" @click="cancelAim">Cancel</button>
-        <button type="button" class="button-primary" :disabled="savingAim || !aimDraft.trim() || focusDictation.busy.value" @click="saveAim">{{ savingAim ? 'Saving…' : priorityDraft ? 'Save priority' : 'Save aim or objective' }}</button>
+        <button type="button" class="button-primary" :disabled="savingAim || !aimDraft.trim() || focusDictation.busy.value" @click="saveAim">{{ savingAim ? 'Saving…' : priorityDraft ? 'Save reminder' : 'Save or objective' }}</button>
       </div>
       <p v-if="aimError || (dictationTarget === 'aim' && focusDictation.error.value)" class="mt-stack-sm text-body-sm text-state-danger">{{ aimError || focusDictation.error.value }}</p>
     </div>
@@ -109,7 +106,7 @@ function toggleDictation(target){if(!focusDictation.recording.value){dictationTa
 const lens=computed(()=>getLens(props.lensId))
 const currentItems=computed(()=>items.value.filter(item=>item.status==='current'))
 const overviewItems=computed(()=>focusBriefingItems(currentItems.value))
-function sectionTitle(kind){return lens.value.sections[canonicalFocusKind(kind)]?.label || ({narrative:'Clinical narrative',themes:'Recurring themes',interventions:'What has been tried',outcomes:'Change and outcomes',shared_understanding:'Shared understanding',trying:'What we’re trying',change_noticed:'Change noticed',learning:'Learning'}[kind]) || 'Therapy Focus'}
+function sectionTitle(kind){return ({current_focus:'What matters to the client',shared_understanding:'Our current understanding',change_noticed:'What appears to be changing',outcomes:'What appears to be changing'}[kind]) ||  lens.value.sections[canonicalFocusKind(kind)]?.label || ({narrative:'Clinical narrative',themes:'Recurring themes',interventions:'What has been tried',outcomes:'Change and outcomes',shared_understanding:'Shared understanding',trying:'What we’re trying',change_noticed:'Change noticed',learning:'Learning'}[kind]) || 'Therapy Focus'}
 
 async function load(){
   const version=++loadVersion
@@ -131,7 +128,7 @@ async function saveAim(){
     cancelAim()
     emit('changed',items.value)
   }catch{
-    aimError.value=priorityDraft.value ? 'Priority could not be saved.' : 'Aim or objective could not be saved.'
+    aimError.value=priorityDraft.value ? 'Priority could not be saved.' : 'What matters to the client could not be saved.'
   }finally{
     savingAim.value=false
   }

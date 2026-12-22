@@ -28,6 +28,7 @@
           <summary class="cursor-pointer rounded-control border border-border bg-surface-elevated px-inline-md py-stack-xs text-body-sm font-medium text-ink-secondary">More actions</summary>
           <div class="absolute right-0 z-30 max-w-[90vw] mt-stack-xs grid w-64 rounded-control border border-border bg-surface p-inline-xs shadow-sm" @click="$event.currentTarget.closest('details').open=false">
             <button class="button-secondary" @click="$emit('details')">Client details &amp; emergency contacts</button>
+            <RouterLink v-if="!client.archived" class="button-secondary" :to="{path:'/schedule',query:{clientId:client.id}}">Schedule appointment</RouterLink>
             <RouterLink class="button-secondary" :to="{path:'/payments',query:{client:client.id}}">Payments</RouterLink>
         <button @click="openSupervisionPicker" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle transition-colors">Add to Supervision</button>
         <button v-if="!client.archived" @click="$emit('create-document')" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors" data-testid="create-client-document">Create Document</button>
@@ -155,4 +156,3 @@ const archiveDate = computed(() => props.client.archived_at ? new Date(props.cli
 const clientInitials = computed(() => props.client.display_name ? props.client.display_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : '??')
 const nextAppointmentLabel = computed(() => props.nextAppointment?.starts_at ? new Date(props.nextAppointment.starts_at).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '')
 </script>
-

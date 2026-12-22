@@ -21,9 +21,14 @@
       <button class="text-action-link text-body-sm" @click="compact=false">Change template</button>
       <p class="mt-2 whitespace-pre-line break-words max-h-[30dvh] overflow-auto text-body-sm">{{ choice.body }}</p>
     </div>
-    <TemplateGallery v-else picker :items="choices" :selected="choice" @choose="choice=$event">
+    <div v-else>
+      <nav aria-label="What would you like to prepare?" class="flex flex-wrap gap-2 mb-4">
+        <button v-for="group in purposes" :key="group.label" class="button-secondary" :aria-pressed="purpose===group"
+          :class="purpose===group ? 'ring-2 ring-action-link' : ''" @click="purpose=group; choice=null">{{ group.label }}</button>
+      </nav>
+      <TemplateGallery :key="purpose.label" picker :items="filteredChoices" :selected="choice" @choose="choice=$event">
       <button v-if="!client" class="button-secondary" @click="emit('custom')">+ Custom template</button>
-    </TemplateGallery>
+    </TemplateGallery></div>
     <p v-if="choice" class="mt-2 text-body-sm font-semibold">Selected · {{ choice.label }}</p>
     <p v-if="client" class="mt-4 font-semibold">{{ client.display_name || client.name }}</p>
     <label v-else-if="choice" class="block mt-4">Save to
@@ -44,7 +49,7 @@
 <script setup>
 import SessionDrafts from './SessionDrafts.vue'
 import TemplateGallery from './TemplateGallery.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { listClients } from '../../lib/clients.js'
 import { listDocuments } from '../../lib/documents.js'
@@ -66,7 +71,18 @@ function openBatchDocuments(){
 }
 const compact=ref(!!props.initial)
 const choice=ref(props.initial), library=ref(props.documents || [])
-const choices=computed(()=>documentChoices(library.value))
+const choices=computed(()=>documentChoices(library.value).map(item =>
+  item.key==='across_session_review' ? {...item,label:'Clinical report across sessions'} : item))
+const purposes=[
+  {label:'For a client',keys:['session_summary','information_sheet','marketing_letter','correspondence','agreement']},
+  {label:'Letters and reports',keys:['gp','referral','correspondence','attendance','progress','across_session_review','other']},
+  {label:'Forms and agreements',keys:['consent_form','agreement','other']},
+  {label:'Reusable templates',custom:true},
+  {label:'All'}
+]
+const purpose=shallowRef(purposes[props.initial ? 4 : 0])
+const filteredChoices=computed(()=>choices.value.filter(item=>purpose.value.custom ? item.custom || !item.clientOnly :
+  !purpose.value.keys || purpose.value.keys.includes(item.key)))
 const clientType=computed(()=> {
   if (['session_summary','across_session_review'].includes(choice.value?.id)) return choice.value.id
   if (choice.value?.key==='progress') return 'progress_report'

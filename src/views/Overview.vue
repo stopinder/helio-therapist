@@ -12,7 +12,29 @@
 
     <router-link v-if="sampleIds.length" class="inline-flex text-action-link underline" to="/clients?practice=sample">Return to sample practice</router-link>
 
-    <!-- Importing Zoom notes is a frequent entry point: keep it above the schedule, not below the fold. -->
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-9 items-start">
+      <section class="lg:col-span-2 space-y-4">
+        <SectionHeader title="Today"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
+        <p v-if="googleError && !scheduleError" role="alert" class="type-ui text-ink-secondary">
+          Google Calendar may be incomplete.
+          <router-link v-if="googleError === 'RECONNECT_REQUIRED'" to="/settings" class="underline">Reconnect in Settings</router-link>
+          <button v-else class="underline" @click="loadData()">Retry sync</button>
+        </p>
+        <SurfaceCard v-if="scheduleError" role="alert">{{ scheduleError }} <AppButton @click="loadData()">Retry schedule</AppButton></SurfaceCard>
+        <SurfaceCard v-else-if="loading || (googleLoading && !todayEvents.length)" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
+        <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
+        <div v-else class="space-y-2.5">
+          <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap md:flex-nowrap items-center justify-between gap-4 group">
+            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div v-if="event.allDay || event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
+            <div class="flex items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Open session' }}</AppButton></div>
+            <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open the session workspace. Please try again.</p>
+          </SurfaceCard>
+        </div>
+    <TodayPayments />
+      </section>
+
+      <aside class="space-y-6">
     <section aria-label="Zoom imports" class="space-y-2">
       <SurfaceCard tone="base" compact class="border-accent/20 bg-accent/5">
               <div class="flex items-center justify-between gap-4">
@@ -52,31 +74,8 @@
               </div>
             </SurfaceCard>
     </section>
-    <TodayPayments />
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-9 items-start">
-      <section class="lg:col-span-2 space-y-4">
-        <SectionHeader title="Today’s schedule"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
-        <p v-if="googleError && !scheduleError" role="alert" class="type-ui text-ink-secondary">
-          Google Calendar may be incomplete.
-          <router-link v-if="googleError === 'RECONNECT_REQUIRED'" to="/settings" class="underline">Reconnect in Settings</router-link>
-          <button v-else class="underline" @click="loadData()">Retry sync</button>
-        </p>
-        <SurfaceCard v-if="scheduleError" role="alert">{{ scheduleError }} <AppButton @click="loadData()">Retry schedule</AppButton></SurfaceCard>
-        <SurfaceCard v-else-if="loading || (googleLoading && !todayEvents.length)" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
-        <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
-        <div v-else class="space-y-2.5">
-          <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap md:flex-nowrap items-center justify-between gap-4 group">
-            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div v-if="event.allDay || event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
-            <div class="flex items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Clinical Workspace' }}</AppButton></div>
-            <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open the session workspace. Please try again.</p>
-          </SurfaceCard>
-        </div>
-      </section>
-
-      <aside class="space-y-6">
-        <section v-if="pendingWork.length || unmatchedCount !== null" class="space-y-3">
-          <p class="type-eyebrow text-ink-muted">Continue working</p>
+        <section v-if="pendingWork.length || unmatchedCount > 0" class="space-y-3">
+          <p class="type-eyebrow text-ink-muted">Needs your attention</p>
           <div class="space-y-2.5">
             
 
@@ -92,9 +91,6 @@
               </SurfaceCard>
             </router-link>
 
-            <SurfaceCard v-if="!loading && !scheduleError && pendingWork.length === 0 && unmatchedCount === 0" tone="base" compact class="text-center">
-              <p class="type-metadata text-ink-subtle">No pending drafts or reviews.</p>
-            </SurfaceCard>
             
             <router-link v-for="item in pendingWork" :key="item.id" :to="item.route" class="block focus-visible:rounded-panel">
               <SurfaceCard compact>
@@ -104,9 +100,11 @@
             </router-link>
           </div>
         </section>
+        <section v-if="recentActivity.length" class="space-y-3"><p class="type-eyebrow text-ink-muted">Continue working</p><SurfaceCard v-if="recentActivity.length === 0" tone="muted" compact class="text-center"><p class="type-metadata text-ink-subtle">No recent activity to show.</p></SurfaceCard><div v-else class="border-y border-border-muted divide-y divide-border-muted"><component v-for="item in recentActivity" :key="item.id" :is="item.route ? 'router-link' : 'div'" :to="item.route || undefined" class="block py-3 first:pt-2 last:pb-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-focus-ring focus-visible:rounded-control"><div class="type-ui font-medium text-ink group-hover:text-action-link">{{ item.title }}</div><div class="flex flex-wrap items-center gap-x-2 mt-1 type-metadata text-ink-muted"><span v-if="item.detail">{{ item.detail }}</span><span v-if="item.detail" aria-hidden="true">·</span><time :datetime="item.occurredAt.toISOString()">{{ formatActivityTime(item.occurredAt) }}</time></div></component></div></section>
+<details class="my-3"><summary class="cursor-pointer text-action-link">Professional development</summary>
         <section v-if="practiceFocusObservation && !isNewWorkspace" class="space-y-3"><p class="type-eyebrow text-ink-muted">Practice focus</p><SurfaceCard tone="base" compact class="bg-accent/5 border-accent/10"><p class="type-ui leading-6 text-ink-secondary">{{ practiceFocusObservation }}</p></SurfaceCard></section>
         <section class="space-y-3"><p class="type-eyebrow text-ink-muted">Development</p><SurfaceCard tone="base" compact class="bg-reflection border-border-reflection"><div class="type-ui font-semibold text-ink">Supervision prep</div><p class="type-metadata text-ink-muted mt-1">{{ reflectionsCount ? 'Marked for supervision in recent reflections · ' + reflectionsCount : 'Review your reflections before supervision.' }}</p><router-link to="/supervision" class="inline-flex mt-2.5 type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">Go to supervision →</router-link></SurfaceCard></section>
-        <section class="space-y-3"><p class="type-eyebrow text-ink-muted">Recent activity</p><SurfaceCard v-if="recentActivity.length === 0" tone="muted" compact class="text-center"><p class="type-metadata text-ink-subtle">No recent activity to show.</p></SurfaceCard><div v-else class="border-y border-border-muted divide-y divide-border-muted"><component v-for="item in recentActivity" :key="item.id" :is="item.route ? 'router-link' : 'div'" :to="item.route || undefined" class="block py-3 first:pt-2 last:pb-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-focus-ring focus-visible:rounded-control"><div class="type-ui font-medium text-ink group-hover:text-action-link">{{ item.title }}</div><div class="flex flex-wrap items-center gap-x-2 mt-1 type-metadata text-ink-muted"><span v-if="item.detail">{{ item.detail }}</span><span v-if="item.detail" aria-hidden="true">·</span><time :datetime="item.occurredAt.toISOString()">{{ formatActivityTime(item.occurredAt) }}</time></div></component></div></section>
+</details>
       </aside>
     </div>
     <footer class="pt-5 border-t border-border-muted max-w-3xl"><p class="type-metadata text-ink-subtle leading-relaxed">Showing Helios appointments and completed session history. Google Calendar events appear when connected.</p></footer>

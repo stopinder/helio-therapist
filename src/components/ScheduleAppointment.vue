@@ -1,31 +1,17 @@
 <template>
   <section class="max-w-3xl mx-auto px-4 py-8 md:px-8 md:py-10" data-testid="schedule-appointment-workspace">
-    <header class="mb-8"><p class="type-overline text-ink-muted">Scheduling</p><h1 class="type-h1 text-ink mt-1">Schedule appointment</h1><p class="type-body text-ink-secondary mt-2">Share your public booking page with someone new, or choose a client to create a booking link connected to their Helios record.</p></header>
+    <header class="mb-6"><h1 class="type-h1 text-ink">Schedule an appointment</h1></header>
     <div class="rounded-xl border border-border bg-surface p-5 md:p-6">
-      <section class="rounded-lg border border-border-muted bg-surface-subtle p-4" aria-labelledby="new-client-booking-heading">
-        <h2 id="new-client-booking-heading" class="type-body-sm font-semibold text-ink">Booking link for a new client</h2>
-        <p class="type-body-sm text-ink-secondary mt-1">Get your public Zoom Scheduler page. The client can choose a time without you creating a Helios record first.</p>
-        <div v-if="!publicBookingUrl" class="mt-3"><button type="button" class="rounded-control bg-action-primary px-4 py-2 type-body-sm font-semibold text-on-action disabled:opacity-50" :disabled="publicBookingLoading" @click="loadPublicBookingLink">{{ publicBookingLoading ? 'Getting link…' : 'Get public booking link' }}</button></div>
-        <div v-else class="mt-3 flex flex-wrap items-center gap-2" role="status">
-          <a :href="publicBookingUrl" target="_blank" rel="noopener" class="min-w-0 flex-1 break-all type-body-sm text-action-link underline">{{ publicBookingUrl }}</a>
-          <button type="button" class="rounded-control border border-border px-4 py-2 type-body-sm font-semibold text-ink-secondary" @click="copyPublicBookingLink">{{ publicBookingCopied ? 'Copied' : 'Copy link' }}</button>
-          <button type="button" class="rounded-control border border-border px-4 py-2 type-body-sm font-semibold text-ink-secondary" @click="resetPublicBookingLink">Refresh link</button>
-        </div>
-        <p v-if="publicBookingUrl" class="type-caption text-ink-muted mt-2">This is your general Zoom booking page. Helios won’t know which client booked through it; add them to Helios after booking to link their appointments and records.</p>
-        <p v-if="publicBookingError" class="type-body-sm text-state-danger mt-3" role="alert">{{ publicBookingError }}</p>
-      </section>
-
-      <div class="my-5 flex items-center gap-3" aria-hidden="true"><span class="h-px flex-1 bg-border-muted"></span><span class="type-caption text-ink-muted">or create a client-linked booking</span><span class="h-px flex-1 bg-border-muted"></span></div>
       <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
         <label for="schedule-client" class="block min-w-0 flex-1 type-body-sm font-semibold text-ink">Existing client
-          <select id="schedule-client" v-model="clientId" :disabled="clientsLoading" class="mt-2 block w-full rounded-control border border-border bg-surface-elevated px-3 py-2.5 font-normal text-ink"><option value="">{{ clientsLoading ? 'Loading clients…' : 'Choose a client' }}</option><option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option></select>
+          <select id="schedule-client" v-model="clientId" :disabled="clientsLoading || loading || !!bookingUrl" class="mt-2 block w-full rounded-control border border-border bg-surface-elevated px-3 py-2.5 font-normal text-ink"><option value="">{{ clientsLoading ? 'Loading clients…' : 'Choose a client' }}</option><option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option></select>
         </label>
-        <button type="button" class="shrink-0 rounded-control border border-border px-3 py-2.5 type-body-sm font-semibold text-ink-secondary hover:border-action-link" :disabled="clientsLoading" @click="openAddClient">Add client</button>
+        <button type="button" class="shrink-0 rounded-control border border-border px-3 py-2.5 type-body-sm font-semibold text-ink-secondary hover:border-action-link" :disabled="clientsLoading || loading || !!bookingUrl" @click="openAddClient">Add client</button>
       </div>
       <p v-if="!clientsLoading && !clients.length" class="type-body-sm text-ink-muted mt-3">No client records yet. Add a client here to create a booking that will be linked to their Helios record.</p><p v-if="error" class="type-body-sm text-state-danger mt-3" role="alert">{{ error }}</p>
       <div v-if="clientId && !bookingUrl" class="mt-5 grid gap-3 sm:grid-cols-2">
-        <button type="button" class="rounded-xl border border-border p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('client')"><span class="block type-body-sm font-semibold text-ink">Let client choose</span><span class="block type-body-sm text-ink-secondary mt-1">Create a private Helios link for the client to choose an available time.</span></button>
-        <button type="button" class="rounded-xl border border-border p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('therapist')"><span class="block type-body-sm font-semibold text-ink">Choose time myself</span><span class="block type-body-sm text-ink-secondary mt-1">Go straight to the Zoom Scheduler time picker and choose the slot for the client.</span></button>
+        <button type="button" class="rounded-xl border border-border p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('therapist')"><span class="block type-body-sm font-semibold text-ink">Choose a time</span><span class="block type-body-sm text-ink-secondary mt-1">Book directly in Zoom Scheduler.</span></button>
+        <button type="button" class="rounded-xl border border-border p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('client')"><span class="block type-body-sm font-semibold text-ink">Let the client choose</span><span class="block type-body-sm text-ink-secondary mt-1">Create a private booking link.</span></button>
       </div>
       <p v-if="loading" class="type-body-sm text-ink-muted mt-4">Preparing scheduling…</p>
       <div v-if="bookingUrl && mode === 'client'" class="mt-5 rounded-lg bg-surface-subtle border border-border-muted p-4" role="status">
@@ -39,6 +25,21 @@
         <p v-if="!selectedClient?.email" class="type-caption text-ink-muted mt-3">No email address is saved for this client. Copy the link and send it using your usual contact method.</p>
         <button type="button" class="mt-4 type-body-sm text-ink-secondary underline" @click="reset">Choose a different option</button>
       </div>
+      <details v-if="!clientId && !clientsLoading" class="mt-6">
+        <summary class="cursor-pointer text-action-link mb-3">Share my public booking link</summary>
+      <section class="rounded-lg border border-border-muted bg-surface-subtle p-4" aria-labelledby="new-client-booking-heading">
+        <h2 id="new-client-booking-heading" class="type-body-sm font-semibold text-ink">Booking link for a new client</h2>
+        <p class="type-body-sm text-ink-secondary mt-1">Get your public Zoom Scheduler page. The client can choose a time without you creating a Helios record first.</p>
+        <div v-if="!publicBookingUrl" class="mt-3"><button type="button" class="rounded-control bg-action-primary px-4 py-2 type-body-sm font-semibold text-on-action disabled:opacity-50" :disabled="publicBookingLoading" @click="loadPublicBookingLink">{{ publicBookingLoading ? 'Getting link…' : 'Get public booking link' }}</button></div>
+        <div v-else class="mt-3 flex flex-wrap items-center gap-2" role="status">
+          <a :href="publicBookingUrl" target="_blank" rel="noopener" class="min-w-0 flex-1 break-all type-body-sm text-action-link underline">{{ publicBookingUrl }}</a>
+          <button type="button" class="rounded-control border border-border px-4 py-2 type-body-sm font-semibold text-ink-secondary" @click="copyPublicBookingLink">{{ publicBookingCopied ? 'Copied' : 'Copy link' }}</button>
+          <button type="button" class="rounded-control border border-border px-4 py-2 type-body-sm font-semibold text-ink-secondary" @click="resetPublicBookingLink">Refresh link</button>
+        </div>
+        <p v-if="publicBookingUrl" class="type-caption text-ink-muted mt-2">This is your general Zoom booking page. Helios won’t know which client booked through it; add them to Helios after booking to link their appointments and records.</p>
+        <p v-if="publicBookingError" class="type-body-sm text-state-danger mt-3" role="alert">{{ publicBookingError }}</p>
+      </section>
+      </details>
     </div>
     <AddClientModal v-if="showAddClient" :submitting="addingClient" :error="addClientError" @close="showAddClient=false" @submit="handleAddClient" />
   </section>

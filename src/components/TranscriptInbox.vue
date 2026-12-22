@@ -43,8 +43,8 @@
 
       <p v-if="errorMessage && !(navigationErrorId && navigationErrorId === lastAssignment?.id)" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
       <section v-if="lastAssignment" class="assignment-handoff notice success" data-testid="assignment-handoff" tabindex="-1" aria-label="Assignment confirmation">
-        <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Encounter: {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p><p class="type-metadata">Assignment saved. Open Clinical Workspace to choose a lens and prepare your summary.</p></div>
-        <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open Clinical Workspace' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
+        <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Session · {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p><p class="type-metadata">Assignment saved.</p></div>
+        <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open session' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
       </section>
       <button v-if="lastClearedBatch.length" class="undo-link" :disabled="inboxBusy" @click="undoClearAttention">Undo</button>
       <p v-if="filterMode === 'history'">Assigned encounters and archived imports. Assignment does not generate a summary or approve a Clinical Record.</p>
@@ -66,7 +66,7 @@
                   <div class="triage-identity-line"><strong class="triage-identity">{{ triageIdentity(transcript) }}</strong><span v-if="isSampleTranscript(transcript)" class="sample-badge">Sample</span></div>
                   <p v-if="transcript.sourceTitle && transcript.sourceTitle !== triageIdentity(transcript)" class="triage-topic">{{ transcript.sourceTitle }}</p>
                   <div class="row-metadata">
-                    <span><CalendarDays class="workspace-icon-sm" aria-hidden="true" /> Encounter: {{ formatDate(transcript.sourceOccurredAt || transcript.receivedAt) }}</span>
+                    <span><CalendarDays class="workspace-icon-sm" aria-hidden="true" /> Session · {{ formatDate(transcript.sourceOccurredAt || transcript.receivedAt) }}</span>
                     <span v-if="transcript.meetingId">Meeting {{ transcript.meetingId }}</span>
                     <span v-if="speakerClues(transcript).length"><UsersRound class="workspace-icon-sm" aria-hidden="true" /> Named speakers: {{ speakerClues(transcript).join(', ') }}</span>
                   </div>
@@ -86,14 +86,14 @@
                 <span class="assignment-icon" aria-hidden="true"><UserPlus class="workspace-icon" /></span>
                 <div>
                   <p class="type-ui font-semibold text-ink">Place with client</p>
-                  <p class="type-metadata text-ink-muted">Choose the client, then open Clinical Workspace to select IFS or another approach.</p>
                 </div>
               </div>
+<details class="my-3"><summary class="cursor-pointer text-action-link">Change session date</summary>
               <div class="encounter-date-field">
                 <div class="encounter-date-heading">
                   <div>
-                    <label :for="'encounter-date-' + transcript.id">Encounter date</label>
-                    <p>This date controls longitudinal ordering and becomes the session date when assigned.</p>
+                    <label :for="'encounter-date-' + transcript.id">Session date</label>
+                    <p>This changes the date in the client’s history.</p>
                   </div>
                   <span class="encounter-time">Time: {{ formatTime(transcript.sourceOccurredAt || transcript.receivedAt) }}</span>
                 </div>
@@ -116,6 +116,7 @@
                   </button>
                 </div>
               </div>
+</details>
               <div class="field-group">
                 <label :for="'client-' + transcript.id">Client</label>
                 <div class="inline-client-picker">
@@ -136,7 +137,7 @@
                     @click="assignFromInbox(transcript, { openSummary: true })"
                   >
                     <Check class="workspace-icon-sm" aria-hidden="true" />
-                    <span>{{ assignmentSavingId === transcript.id ? 'Assigning…' : 'Assign & open Clinical Workspace' }}</span>
+                    <span>{{ assignmentSavingId === transcript.id ? 'Assigning…' : 'Assign & open' }}</span>
                   </button>
                   <button type="button" class="button-secondary" :disabled="inboxBusy || !assignmentDrafts[transcript.id]" @click="assignFromInbox(transcript, { openSummary: false })">Assign &amp; stay in inbox</button>
                 </div>
@@ -146,20 +147,13 @@
 
             <div v-else-if="isVerifiedMatch(transcript)" class="matched-note">
               <span class="matched-copy"><CheckCircle2 class="workspace-icon" aria-hidden="true" /> Assigned to {{ clientName(transcript.clientId) || 'client' }}</span>
-              <button type="button" class="button-primary compact-button" :disabled="inboxBusy" @click="openLinkedSessionFromRow(transcript)">{{ navigationSavingId === transcript.id ? 'Opening workspace…' : 'Open Clinical Workspace' }}</button>
+              <button type="button" class="button-primary compact-button" :disabled="inboxBusy" @click="openLinkedSessionFromRow(transcript)">{{ navigationSavingId === transcript.id ? 'Opening workspace…' : 'Open session' }}</button>
               <span v-if="navigationErrorId === transcript.id && lastAssignment?.id !== transcript.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</span>
             </div>
 
             <div v-else-if="transcript.clientId || transcript.sessionRef" class="matched-note"><span>The assignment needs an encounter check.</span><button class="button-secondary" @click="openTranscript(transcript)">Review assignment</button></div>
 
-            <section v-if="transcript.zoomGeneratedSummary" class="zoom-note-card" aria-label="Zoom note">
-              <div class="zoom-note-header">
-                <span class="zoom-note-icon" aria-hidden="true"><FileText class="workspace-icon" /></span>
-                <div>
-                  <p class="type-eyebrow text-accent">Zoom note</p>
-                  <p class="type-metadata text-ink-muted">Imported session context</p>
-                </div>
-              </div>
+            <details v-if="transcript.zoomGeneratedSummary" class="zoom-note-card" aria-label="Zoom note"><summary class="cursor-pointer text-action-link">Preview Zoom note</summary>
               <div class="zoom-note-content">
                 <template v-for="(block, index) in visibleZoomNoteBlocks(transcript)" :key="index">
                   <h3 v-if="block.type === 'heading'" class="zoom-note-heading">{{ block.text }}</h3>
@@ -172,7 +166,7 @@
                 <ChevronDown v-else class="workspace-icon-sm" aria-hidden="true" />
                 <span>{{ expandedNoteIds.has(transcript.id) ? 'Show less' : 'Show more' }}</span>
               </button>
-            </section>
+            </details>
             <p v-else-if="!expandedRows.has(transcript.id)" class="triage-preview">No Zoom note is available. Preview the transcript to identify the session before choosing a client.</p>
 
             <section v-if="expandedRows.has(transcript.id)" class="conversation-preview" tabindex="-1" aria-label="Transcript preview">
@@ -231,24 +225,24 @@
           <div class="title-area">
             <p class="eyebrow">Transcript review</p>
             <h1>{{ labelFor(selected) }}</h1>
-            <p>Encounter: {{ formatDate(selected.sourceOccurredAt || selected.receivedAt) }} · imported {{ formatDate(selected.receivedAt) }}</p>
+            <p>Session · {{ formatDate(selected.sourceOccurredAt || selected.receivedAt) }} · imported {{ formatDate(selected.receivedAt) }}</p>
           </div>
         </div>
       </header>
       <p v-if="errorMessage && !(navigationErrorId && navigationErrorId === lastAssignment?.id)" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
       <section v-if="lastAssignment" class="assignment-handoff notice success" data-testid="assignment-handoff" tabindex="-1" aria-label="Assignment confirmation">
-        <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Encounter: {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p><p class="type-metadata">Assignment saved. Open Clinical Workspace to choose a lens and prepare your summary.</p></div>
-        <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open Clinical Workspace' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
+        <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Session · {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p><p class="type-metadata">Assignment saved.</p></div>
+        <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open session' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
       </section>
-      <section class="workflow-section client-section"><template v-if="!selected.clientId || editingClient"><div><p class="eyebrow">Client</p><h2>Client</h2><p>Select the client this original Zoom transcript belongs to. Helio will not guess.</p></div><div class="assignment-controls"><div v-if="!selected.clientId" class="encounter-date-field detail-encounter-date"><div class="encounter-date-heading"><div><label for="selected-encounter-date">Encounter date</label><p>This date controls longitudinal ordering and becomes the session date when assigned.</p></div><span class="encounter-time">Time: {{ formatTime(selected.sourceOccurredAt || selected.receivedAt) }}</span></div><div class="encounter-date-controls"><input id="selected-encounter-date" v-model="encounterDateDrafts[selected.id]" class="control-field min-h-touch" type="date" :disabled="inboxBusy" /><button type="button" class="button-secondary compact-button" :disabled="inboxBusy || !encounterDateChanged(selected)" @click="saveEncounterDate(selected)"><CalendarDays class="workspace-icon-sm" aria-hidden="true" /><span>{{ encounterDateSavingId === selected.id ? 'Saving…' : 'Save date' }}</span></button></div></div><div class="flex items-center gap-2"><label for="client-select" class="sr-only">Client</label><select id="client-select" v-model="selectedClientId" :disabled="inboxBusy" class="flex-1"><option value="" disabled>Select a client…</option><option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option></select><button type="button" class="secondary whitespace-nowrap" @click="openAddClientForSelected">Add client</button></div><div class="assignment-actions"><button v-if="selected.clientId" class="secondary" :disabled="saving" @click="editingClient = false">Cancel</button><button class="primary" :disabled="inboxBusy || !selectedClientId || selectedClientId === selected.clientId" @click="saveAssignment({openSummary:true})">{{ saving ? 'Saving…' : selected.clientId ? 'Change client & open Clinical Workspace' : 'Assign & open Clinical Workspace' }}</button><button class="secondary" :disabled="inboxBusy || !selectedClientId || selectedClientId === selected.clientId" @click="saveAssignment({openSummary:false})">Assign &amp; stay in inbox</button></div></div></template><template v-else><div><p class="eyebrow">Client</p><h2>{{ clientName(selected.clientId) }}</h2><p>Assigned client</p></div><button class="secondary" @click="correctionId=selected.id">Change assignment</button></template></section>
+      <section class="workflow-section client-section"><template v-if="!selected.clientId || editingClient"><div><p class="eyebrow">Client</p><h2>Client</h2><p>Select the client this original Zoom transcript belongs to. Helio will not guess.</p></div><div class="assignment-controls"><div v-if="!selected.clientId" class="encounter-date-field detail-encounter-date"><div class="encounter-date-heading"><div><label for="selected-encounter-date">Session date</label><p>This changes the date in the client’s history.</p></div><span class="encounter-time">Time: {{ formatTime(selected.sourceOccurredAt || selected.receivedAt) }}</span></div><div class="encounter-date-controls"><input id="selected-encounter-date" v-model="encounterDateDrafts[selected.id]" class="control-field min-h-touch" type="date" :disabled="inboxBusy" /><button type="button" class="button-secondary compact-button" :disabled="inboxBusy || !encounterDateChanged(selected)" @click="saveEncounterDate(selected)"><CalendarDays class="workspace-icon-sm" aria-hidden="true" /><span>{{ encounterDateSavingId === selected.id ? 'Saving…' : 'Save date' }}</span></button></div></div><div class="flex items-center gap-2"><label for="client-select" class="sr-only">Client</label><select id="client-select" v-model="selectedClientId" :disabled="inboxBusy" class="flex-1"><option value="" disabled>Select a client…</option><option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option></select><button type="button" class="secondary whitespace-nowrap" @click="openAddClientForSelected">Add client</button></div><div class="assignment-actions"><button v-if="selected.clientId" class="secondary" :disabled="saving" @click="editingClient = false">Cancel</button><button class="primary" :disabled="inboxBusy || !selectedClientId || selectedClientId === selected.clientId" @click="saveAssignment({openSummary:true})">{{ saving ? 'Saving…' : selected.clientId ? 'Change client & open the session' : 'Assign & open' }}</button><button class="secondary" :disabled="inboxBusy || !selectedClientId || selectedClientId === selected.clientId" @click="saveAssignment({openSummary:false})">Assign &amp; stay in inbox</button></div></div></template><template v-else><div><p class="eyebrow">Client</p><h2>{{ clientName(selected.clientId) }}</h2><p>Assigned client</p></div><button class="secondary" @click="correctionId=selected.id">Change assignment</button></template></section>
       <section v-if="selected.clientId && !editingClient" class="ready-card">
         <div>
           <p class="eyebrow">Assigned</p>
           <h2>{{ clientName(selected.clientId) }}</h2>
-          <p>Choose IFS or another approach in Clinical Workspace for this exact encounter. Nothing is generated until you choose Generate summary.</p>
+          <p>Open the session to prepare your note.</p>
         </div>
         <div class="assignment-actions">
-          <button v-if="sessionSummaryDestination(selected)" class="primary" :disabled="inboxBusy" @click="openLinkedSession">Open Clinical Workspace</button>
+          <button v-if="sessionSummaryDestination(selected)" class="primary" :disabled="inboxBusy" @click="openLinkedSession">Open session</button>
           <button v-if="selected.clientId && selected.sessionRef" class="secondary" @click.stop="correctionId=selected.id">Change assignment</button>
           <button class="secondary" @click="openClientTranscripts">Client transcripts</button>
           <button class="secondary" @click="closeTranscript">Back to inbox</button>
@@ -305,7 +299,7 @@
         <div class="assignment-actions">
           <button v-if="selected.inboxArchivedAt" class="primary" :disabled="saving" @click="restoreToAttention">Restore from archive</button>
           <button v-else-if="selected.attentionClearedAt && !selected.completedAt" class="primary" :disabled="saving" @click="restoreToAttention">Return to Needs attention</button>
-          <button v-if="selected.clientId && selected.sessionRef" class="secondary" @click="openLinkedSession">Open Clinical Workspace</button>
+          <button v-if="selected.clientId && selected.sessionRef" class="secondary" @click="openLinkedSession">Open session</button>
         </div>
       </section>
     </template>
@@ -723,7 +717,7 @@ async function saveEncounterDate(transcript,{quiet=false}={}){
     if(!response.ok||!data.transcript)throw new Error(data.error||'Unable to update the encounter date.')
     replaceTranscriptInList(data.transcript)
     encounterDateDrafts.value={...encounterDateDrafts.value,[transcript.id]:localDateInput(data.transcript.sourceOccurredAt)}
-    if(!quiet)successMessage.value='Encounter date updated.'
+    if(!quiet)successMessage.value='Session date updated.'
     return data.transcript
   }catch(error){
     errorMessage.value=error.message||'Unable to update the encounter date.'
@@ -797,7 +791,7 @@ async function openLinkedSessionFromRow(transcript,context){
   if(navigationSavingId.value)return
   if(!destination){
     if(['needs_review','separated'].includes(transcript?.sourceReview?.state))openInboxSourceReview(transcript)
-    else errorMessage.value='Link this transcript to its encounter before opening Clinical Workspace.'
+    else errorMessage.value='Link this transcript to its encounter before opening the session.'
     return
   }
   navigationSavingId.value=transcript.id;navigationErrorId.value=null;errorMessage.value=''
@@ -810,10 +804,10 @@ async function openLinkedSessionFromRow(transcript,context){
     if(current && (current.name!=='SessionWorkspace'
       || String(current.params.clientId)!==String(transcript.clientId)
       || String(current.params.sessionId)!==String(transcript.sessionRef)))
-      throw new Error('Clinical Workspace route did not open')
+      throw new Error('The session route did not open')
   }catch{
     navigationErrorId.value=transcript.id
-    errorMessage.value='Your assignment is saved, but Clinical Workspace did not open. Select Open Clinical Workspace again; no reassignment is needed.'
+    errorMessage.value='Your assignment is saved, but the session did not open. Select Open session again; no reassignment is needed.'
     await nextTick()
     const handoff=inboxRoot.value?.querySelector('[data-testid="assignment-handoff"]')
     if(handoff && lastAssignment.value?.id===transcript.id)handoff.scrollIntoView({block:'nearest'})
