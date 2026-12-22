@@ -53,11 +53,11 @@ export async function feedback(sources,generate,userId,challenge=''){
       sources.length===1 ?
         'ONE meeting. Start pattern with “In this exchange”. Explore the tension in the particular words. No frequency claims, habits, or references to other sessions.' :
         'Compare specific choices across numbered meetings. Name a possible recurring move and an exception using session numbers. Avoid generalisations. If no pattern fits, describe the difference.',
-      'helpful: identify one useful choice and evidence. opening: offer a possible different direction, checking what was already addressed. alternative: challenge your own reading of the same exchange using a different detail. tryInstead: one natural sentence the therapist might say, preserving the client’s choice. question: one open supervision question about the therapist’s participation.',
-      'Separate what followed from what caused it. No assumptions of agreement or commitment. If challenged, explicitly weigh that reading against evidence. Use at most 35 words per field. Describe what was said, never timing or delivery.'
+      'helpful: identify one useful choice and evidence. opening: identify a specific ambiguity within the chosen words. Never assume a topic was missed or suggest doing what the therapist already did. competingReading: interpret the SAME move in a genuinely different way, citing specific words. Never give advice here. Consider whether a client invitation or correction changes your interpretation. tryInstead: one natural sentence the therapist might say, preserving the client’s choice. question: one open supervision question about the therapist’s participation.',
+      'Use “the client then said” rather than causal claims. Check who first proposed each step. Preserve tentative language. Avoid generic action versus feelings contrasts. No assumptions of agreement or commitment. If challenged, explicitly weigh that reading against evidence. Use at most 35 words per field. Describe what was said, never timing or delivery.'
     ].join(' ')},
     {role:'user',content:JSON.stringify({input,challenge})}]
-  const responseFormat={type:'json_schema',json_schema:{name:'practice_feedback',strict:true,schema:obj({...properties,pattern:str,helpful:str,opening:str,alternative:str,tryInstead:str,question:str})}}
+  const responseFormat={type:'json_schema',json_schema:{name:'practice_feedback',strict:true,schema:obj({...properties,pattern:str,helpful:str,opening:str,competingReading:{type:'string',description:'A competing explanation of what happened. Begin with Another possibility is. No suggestions for intervention.'},tryInstead:str,question:str})}}
   if(JSON.stringify({messages,responseFormat}).length>12000) reject()
   const {completion}=await generate({messages,responseFormat,userId,promptVersion:'practice-feedback-v1',temperature:0.2,maxTokens:1000,timeout:60000})
   let result
@@ -73,6 +73,8 @@ export async function feedback(sources,generate,userId,challenge=''){
     return {date:sources[i].date,context:input[key].filter(t=>t!==turn),...turn,observation:check(pick.observation),sampled:input[key].length,total:sources[i].exchanges.length}
   })
   const data={evidence}
-  for(const key of ['pattern','helpful','opening','alternative','tryInstead','question']) data[key]=check(result[key])
+  for(const key of ['pattern','helpful','opening','competingReading','tryInstead','question']) data[key]=check(result[key])
+  data.alternative=data.competingReading
+  delete data.competingReading
   return data
 }

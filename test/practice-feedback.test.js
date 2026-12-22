@@ -11,7 +11,7 @@ test('requires unbroken, identified exchanges',()=>{
 test('binds every returned exchange to a real source and rejects invented lines',async()=>{
   for(const n of [1,3,5]){
     const sources=Array.from({length:n},(_,i)=>({date:i,exchanges:exchanges(raw)}))
-    const result={pattern:'p',helpful:'h',opening:'o',alternative:'a',tryInstead:'t',question:'q'}
+    const result={pattern:'p',helpful:'h',opening:'o',competingReading:'a',tryInstead:'t',question:'q'}
     sources.forEach((s,i)=>result['session'+(i+1)]={line:2,observation:'x'})
     const generate=async()=>({completion:{choices:[{message:{content:JSON.stringify(result)}}]}})
     const answer=await feedback(sources,generate)
