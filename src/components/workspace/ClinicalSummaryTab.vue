@@ -102,18 +102,28 @@
           </div>
         </div>
 
-        <details v-if="status === 'draft'" class="my-4">
-          <summary class="cursor-pointer text-action-link">Add text from a file</summary>
-          <p class="my-2 text-body-sm">Select a plain text file (.txt, up to 100 KB). Check the client and the text before adding it.</p>
-          <input type="file" accept=".txt,text/plain" aria-label="Choose session text" @change="readTextFile" />
-          <p v-if="fileError" role="alert">{{ fileError }}</p>
-          <div v-if="fileText" class="space-y-3">
-            <pre class="max-h-44 overflow-auto whitespace-pre-wrap break-words text-body-sm">{{ fileText }}</pre>
-            <label>Add to <select v-model="fileField"><option disabled value="">Choose field</option>
-              <option v-for="(label,key) in summaryFields" :key="key" :value="key">{{ label }}</option>
-            </select></label>
-            <button type="button" class="button-secondary" :disabled="!fileField || submitting || dictation.busy.value" @click="appendFile">Append to draft</button>
-            <button type="button" class="button-secondary" @click="fileText=''">Cancel</button>
+        <details ref="importPanel" v-if="status === 'draft'" class="my-4 rounded-panel border border-border bg-surface-subtle" @toggle="focusImport">
+          <summary class="cursor-pointer px-4 py-3 text-action-link font-semibold">Paste or import text{{ fileText.trim() ? ' · Pending' : '' }}</summary>
+          <div class="space-y-3 px-4 pb-4">
+            <div class="flex flex-wrap items-center gap-4">
+              <button type="button" class="button-secondary" :disabled="!!fileText || reading" @click="pasteClipboard">Paste from clipboard</button>
+              <button type="button" class="text-action-link text-body-sm" :disabled="!!fileText || reading" @click="$refs.textUpload.click()">Choose a .txt file</button>
+              <input ref="textUpload" hidden type="file" accept=".txt,text/plain" @change="readTextFile" />
+            </div>
+            <textarea ref="importArea" v-model="fileText" @input="fileError=''" :readonly="reading" rows="5"
+              aria-label="Text to add to your draft" placeholder="Paste your notes here (Ctrl+V or ⌘V)…"
+              class="block w-full resize-y rounded-control border border-border bg-surface p-3 text-body-sm text-ink focus:ring-2 focus:ring-action-link"></textarea>
+            <p v-if="fileError || inputError" class="text-body-sm text-state-danger" role="alert">{{fileError || inputError}}</p>
+            <p class="text-caption text-ink-secondary">{{ reading ? 'Reading text…' : 'Up to 100 KB. Check the client and wording before adding. Existing notes will be kept.' }}</p>
+            <div class="flex flex-wrap items-end gap-3">
+              <label class="flex flex-col gap-1 text-body-sm font-semibold">Add to
+                <select v-model="fileField" class="rounded-control border border-border bg-surface p-2 text-ink">
+                  <option v-for="(label,key) in summaryFields" :key="key" :value="key">{{ label }}</option>
+                </select>
+              </label>
+              <button type="button" class="button-primary disabled:opacity-50" :disabled="!canAppend" @click="appendFile">Add to draft</button>
+              <button type="button" class="text-action-link" @click="clearFile">Cancel</button>
+            </div>
           </div>
         </details>
         <div v-if="incomingNote" class="mb-4 space-y-3 rounded-panel border border-border p-4">
@@ -188,7 +198,7 @@
           <button 
             v-if="status === 'draft'"
             @click="markReady"
-            :disabled="!hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
+            :disabled="reading || !!fileText.trim() || !hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
             class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm disabled:opacity-50"
           >
             Review draft
@@ -370,7 +380,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, watch, onMounted } from 'vue';
+import { ref, reactive, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import StatusBadge from './StatusBadge.vue';
 import ClinicalWorkflowIndicator from './ClinicalWorkflowIndicator.vue';
@@ -422,33 +432,60 @@ function onClinicalFieldEdited(key){
 
 
 const fileText = ref('')
-const fileField = ref('')
+const fileField = ref('sessionThemes')
 const fileError = ref('')
+const reading = ref(false)
+const importPanel = ref(null)
+const importArea = ref(null)
+const inputError = computed(()=>fileText.value.includes('\0') ? 'Use plain text only.' :
+  new TextEncoder().encode(fileText.value).length > 100000 ? 'Reduce the text to 100 KB or less.' : '')
+const canAppend = computed(()=>status.value==='draft' && !submitting.value && !dictation.busy.value &&
+  !reading.value && !inputError.value && !!fileText.value.trim() && Object.hasOwn(summaryFields,fileField.value))
 let fileRequest = 0
+function focusImport(){
+  if(importPanel.value?.open)importArea.value?.focus({preventScroll:true})
+}
 function clearFile() {
   fileRequest++
-  fileText.value = fileField.value = fileError.value = ''
+  reading.value=false
+  fileText.value=fileError.value=''
+  fileField.value='sessionThemes'
+  if(importPanel.value)importPanel.value.open=false
 }
 watch(status, clearFile)
-async function readTextFile(event) {
-  clearFile()
-  const request = fileRequest
-  const file = event.target.files?.[0]
-  event.target.value = ''
-  if (!file) return
+onBeforeUnmount(clearFile)
+async function readImport(read, fallback) {
+  if(fileText.value || reading.value)return
+  const request=++fileRequest
+  reading.value=true
+  fileError.value=''
   try {
-    if (!/\.txt$/i.test(file.name) || file.size > 100000) throw Error()
-    const text = (await file.text()).trim()
-    if (!text || text.includes('\0')) throw Error()
-    if (request === fileRequest) fileText.value = text
+    const value=await read()
+    if(!value?.trim() || value.includes('\0'))throw Error()
+    if(request===fileRequest && !fileText.value)fileText.value=value
   } catch {
-    if (request === fileRequest) fileError.value = 'Choose a non-empty plain text file up to 100 KB.'
+    if(request===fileRequest)fileError.value=fallback
+  } finally {
+    if(request===fileRequest){reading.value=false; focusImport()}
   }
 }
+function pasteClipboard(){
+  return readImport(()=>navigator.clipboard.readText(),'Paste directly into the box using Ctrl+V, ⌘V or your device’s Paste command.')
+}
+function readTextFile(event) {
+  const file=event.target.files?.[0]
+  event.target.value=''
+  if(!file)return
+  return readImport(()=>{
+    if(!/\.txt$/i.test(file.name) || file.size>100000)throw Error()
+    return file.text()
+  },'Choose a non-empty .txt file up to 100 KB.')
+}
 function appendFile() {
-  const key = fileField.value
-  if (status.value !== 'draft' || !Object.hasOwn(summaryFields, key) || !fileText.value) return
-  summaryData[key] = [summaryData[key], fileText.value].filter(Boolean).join('\n\n')
+  if(!canAppend.value)return
+  const key=fileField.value
+  summaryData[key]=[summaryData[key],fileText.value.trim()].filter(Boolean).join('\n\n')
+  noteMessage.value='Text added to '+summaryFields[key]+'.'
   onClinicalFieldEdited(key)
   clearFile()
 }
@@ -780,7 +817,7 @@ const saveDraft = async () => {
 
 const hasNoteText=computed(()=>Object.values(summaryData).some(v=>typeof v==='string' && v.trim()) || !!legacyNotes.value?.trim?.())
 const markReady = () => {
-  if (!hasNoteText.value || incomingNote.value || dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
+  if (reading.value || fileText.value.trim() || !hasNoteText.value || incomingNote.value || dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
   reviewConfirmed.value=false;
   status.value = 'ready_for_review';
   scrollAndFocus();
