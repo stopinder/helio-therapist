@@ -28,7 +28,7 @@ export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
 
 // The three reflective practice workflows share a model. Entitlements and
 // output limits remain independent of model selection.
-const practiceVersions = new Set(['practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
+const practiceVersions = new Set(['practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
 export function getTextModel(feature, promptVersion = null, isFree = false) {
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS && practiceVersions.has(promptVersion)) return 'gpt-4.1';
   if (isFree) return FREE_AI_TEXT_MODEL;

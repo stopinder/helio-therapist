@@ -67,10 +67,11 @@ for (const isFree of [true, false]) {
     return { completion }
   }
   if(feedbackQA){
-    for(const n of isFree?[1,3,5]:[1,5]){
+    for(const n of [1,3,5]){
       try{
         const sources=daniel.slice(-n).map(x=>({date:x.number,exchanges:exchanges(x.text)}))
         const data=await feedback(sources,generate,undefined,!isFree && n===1?'Could the word test have been helpful rather than pressuring? What does maybe tell us?':'')
+        console.info('FeedbackEvidence',tier,n,JSON.stringify(data.evidence.map(e=>[e.line,e.observation])))
         console.info('FeedbackQA',tier,n,JSON.stringify({...data,evidence:data.evidence.map(e=>e.line)}))
       }catch(e){ console.info('FeedbackQA',tier,n,'unavailable',e.status,e.code) }
     }
