@@ -80,10 +80,13 @@ test('Calendar component template and logic requirements', async (t) => {
   })
 
   await t.test('Tablet layout and agenda width exclusivity', () => {
-    // Check for refactored aside classes
-    assert.match(calendarSource, /isMobile \? \(isAgendaExpanded \? 'fixed inset-0 pt-14 flex' : 'hidden'\) : ''/)
-    assert.match(calendarSource, /!isMobile && isTablet \? \(isAgendaExpanded \? 'w-72 flex' : 'w-12 flex'\) : ''/)
-    assert.match(calendarSource, /!isMobile && !isTablet \? 'w-72 flex' : ''/)
+    assert.match(calendarSource, /id="calendar-agenda" v-show="isAgendaExpanded"/)
+    assert.match(calendarSource, /isMobile \? 'absolute inset-0' : 'w-72'/)
+    assert.match(calendarSource, /aria-controls="calendar-agenda" :aria-expanded="isAgendaExpanded"/)
+    assert.match(calendarSource, /:inert="isMobile && isAgendaExpanded"/)
+    assert.match(calendarSource, /window.innerWidth < 1024\) return 'day'/)
+    assert.match(calendarSource, /isAgendaExpanded = ref\(window.innerWidth >= 1280\)/)
+    assert.match(calendarSource, /Back to calendar/)
   })
 
   await t.test('Scrollable grid audit', () => {

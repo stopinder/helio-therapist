@@ -290,7 +290,7 @@
         </div>
 
         <div class="calendar-modes">
-          <button type="button" class="action-compact text-action-link" aria-controls="calendar-agenda" :aria-expanded="isAgendaExpanded" @click="isAgendaExpanded=!isAgendaExpanded">{{ isAgendaExpanded ? 'Hide agenda' : 'Agenda' }}</button>
+          <button type="button" class="action-compact text-[color:var(--action-link)] hover:underline" aria-controls="calendar-agenda" :aria-expanded="isAgendaExpanded" @click="isAgendaExpanded=!isAgendaExpanded">{{ isAgendaExpanded ? 'Hide agenda' : 'Agenda' }}</button>
           <!-- View Switcher -->
           <div
               class="bg-surface-muted rounded-control p-0.5 flex"

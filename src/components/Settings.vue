@@ -23,7 +23,7 @@
     </section>
 
     <details class="mb-6" data-testid="settings-practice-profile">
-      <summary class="type-section-title cursor-pointer py-3">Practice &amp; professional details</summary>
+      <summary class="type-section-title cursor-pointer py-3">Practice & professional details</summary>
       <form class="bg-surface-elevated rounded-panel p-4 sm:p-5 space-y-6" @submit.prevent="saveProfile">
         <div>
           <p class="text-body-sm font-medium text-ink-secondary">Practice logo</p>

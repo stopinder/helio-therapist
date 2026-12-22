@@ -273,7 +273,7 @@ function download() {
             type="search"
             placeholder="Name or status"
         /></label>
-        <button class="action-compact text-action-link" :disabled="!rows.length" @click="download">Export CSV</button>
+        <button class="action-compact text-[color:var(--action-link)] hover:underline" :disabled="!rows.length" @click="download">Export CSV</button>
         <button class="button-secondary" v-if="!sample && !direct" :disabled="busy" @click="load">Refresh</button>
       </div>
       <p v-if="client && last">
