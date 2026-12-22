@@ -52,14 +52,14 @@ test('unowned entries fail before generation', async () =>
 const pattern = {
   pattern: 'Planning',
   reading: 'Reading',
-  alternative: 'Exception',
+  alternative: 'Entry 2 · “I offered a list.” Limit. Rival.',
   question: 'What happens?',
   evidence: [
     { entry: 1, quote: 'I felt my shoulders lift.' },
     { entry: 2, quote: 'I offered a list.' },
   ],
 }
-const indexed = {...pattern, evidence:{entry1:1,entry2:1,entry3:0,entry4:0,entry5:0}}
+const indexed = {...pattern, alternative:{source:"2.1",limit:"Limit.",rival:"Rival."}, evidence:{entry1:1,entry2:1,entry3:0,entry4:0,entry5:0}}
 const generate = (patterns) => async (req) => {
   assert.equal(req.maxRetries, 0)
   assert.deepEqual(
@@ -133,4 +133,12 @@ test('sample headers cannot be cited, when numbered excerpts are used', async ()
   const texts = writing.map(t=>'Fictional sample · Demo\n'+t)
   const result = await analyseWriting(texts,generate([indexed]))
   assert.deepEqual(result.patterns[0].evidence,pattern.evidence)
+})
+
+test('counter-reading uses a real passage or explicitly reports insufficient evidence', async () => {
+  const run = alternative => reviewJournal({...fixture(),generate:generate([{...indexed,alternative}])})
+  const result = await run({source:'none',limit:'',rival:''})
+  assert.match(result.patterns[0].alternative,/not give enough evidence/)
+  for(const change of [{source:'2.99'}, {limit:pattern.reading}, {rival:pattern.evidence[0].quote}])
+    await assert.rejects(run({...indexed.alternative,...change}),{status:502})
 })

@@ -43,7 +43,7 @@ export async function analyseWriting(texts, generate, userId) {
     text = text.replace(/^\s*Fictional sample · [^\r\n]*(?:\r?\n|$)/i, '').trim()
     if (text.length < 6) fail(400)
     let parts = text.split(/(?<=[.!?])\s+|\n+/).map(v => v.trim()).filter(Boolean)
-    if (parts.length > 20 || parts.some(v => v.length > 160 || v.length < 6))
+    if (parts.length > 20 || texts.join('').length > 6000 || parts.some(v => v.length > 160 || v.length < 6))
       parts = text.match(/[\s\S]{1,150}/g) || []
     if (parts.length > 1 && parts.at(-1).length < 6)
       parts.splice(-2, 2, parts.at(-2) + parts.at(-1))
@@ -55,22 +55,27 @@ export async function analyseWriting(texts, generate, userId) {
     pattern: {
       ...string,
       description:
-        'Plain sentence-case heading of 3 to 7 words. Name a repeated action in everyday language. No slashes or punctuation.',
+        'Short natural heading',
     },
     reading: {
       ...string,
       description:
-        'Two short sentences addressed to you. Start with a specific exchange, not a generalisation. Contrast a later moment.',
+        'Address the therapist as you.',
     },
     alternative: {
-      ...string,
-      description:
-        'Write an original sentence beginning In entry followed by a number. Offer a different plausible function for the same move, grounded in that entry.',
+      type:'object', additionalProperties:false,
+      properties:{
+        source:{type:'string', description:'Entry.passage that most challenges the reading, or none.',
+          enum:['none', ...sources.flatMap(({entry,passages})=>passages.map((_,i)=>entry+'.'+(i+1)))]},
+        limit:{...string,description:'Name the challenged inference.'},
+        rival:{...string,description:'Give the rival explanation.'},
+      },
+      required:['source','limit','rival'],
     },
     question: {
       ...string,
       description:
-        'One open first-person supervision question anchored to a distinctive detail. Ask about my part in an exchange. No presumed omissions or avoidance. No either/or or technique questions.',
+        'One first-person supervision question.',
     },
     evidence: {
       type:'object', additionalProperties:false,
@@ -109,7 +114,7 @@ export async function analyseWriting(texts, generate, userId) {
 Answer in these fields. evidence: select evidence first. Each entry contains an ordered list of passages numbered from 1. Choose nonzero numbers for at least TWO different entries. Select passages about what each person did or said. Cite any turning point and the latest relevant moment.
 Keep who said or initiated what, timing and qualifications exact. Only name a feeling if explicitly written, tied to that speaker and event. Never name a feeling absent from the source even hypothetically. A question is not an admission. An urge is not an action. Almost missing is not missing. Never supply an unreported reaction or claim an intervention caused change.
 pattern: a short plain heading. reading: address the writer as you in plain British English. In two or three sentences wonder how a specific exchange might recreate a difficulty the other person described. Include the therapist's part. ${texts.length>=4?'Trace a reversal. Look for an earlier pull returning in a different form after an exception, even if the initiative changed hands. Test this against the last entry.':'Look for a moment when the therapist responded differently. Leave its effect open.'}
-Alternative: start In entry N. Find a detail that would count AGAINST your interpretation of that same exchange. Explain why. Neither generic helpful intentions nor a later improvement are competing explanations.
+Alternative: try to disprove your central claim. Find the strongest contrary observation. A change in who initiated an action, a correction or a refusal may matter more than a repeated topic. Give its entry.passage number (2.3 means third passage of entry two). The exact passage will be displayed. Explain which assumption it weakens. Offer an incompatible account of what was happening between them, grounded in the same moment. Do not recast the same behaviour as helpful, caring, clarifying or providing structure. If both accounts could equally describe the same process, reconsider. If there is no contrary evidence use none with empty sentences.
 question: one short first-person supervision question about my participation in the latest revealing detail. No advice, labels, invented motives, names, quotations or either/or questions. Under 115 words.`,
     },
     { role: 'user', content: JSON.stringify(sources.map(({entry, passages}) => ({entry, passages:passages.map((line,i)=> (i+1)+'. '+line)}))) },
@@ -136,15 +141,13 @@ question: one short first-person supervision question about my participation in 
   for (const p of result.patterns) {
     if (
       !p?.evidence || Array.isArray(p.evidence) ||
-      ['pattern', 'reading', 'alternative', 'question'].some(
+      ['pattern', 'reading', 'question'].some(
         (k) => typeof p[k] !== 'string' || !p[k].trim() || p[k].length > 1000,
       )
     )
       continue
     if (
-      [p.reading, p.alternative].some((line) =>
-        texts.some((t) => t.includes(line.trim())),
-      ) ||
+      texts.some(t => t.includes(p.reading.trim())) ||
       /\bwhat (?:am|was) I avoiding\b/i.test(p.question) ||
       !p.question.trim().endsWith('?')
     )
@@ -158,8 +161,21 @@ question: one short first-person supervision question about my participation in 
           quote.length > 160 || !texts[entry-1].includes(quote)) fail(502)
       evidence.push({ entry, quote })
     }
+    const alt = p.alternative
+    let alternative = 'These excerpts do not give enough evidence for a competing reading.'
+    if (alt?.source !== 'none') {
+      if (!fields.alternative.properties.source.enum.includes(alt?.source)) fail(502)
+      const [entry, number] = alt.source.split('.').map(Number)
+      const quote = sources[entry-1].passages[number-1]
+      const lines = [alt.limit,alt.rival]
+      if (!texts[entry-1].includes(quote) || lines.some(line =>
+        typeof line !== 'string' || !line.trim() || line.length>650 ||
+        [p.reading,...texts].some(text=>text.includes(line.trim())))) fail(502)
+      if (alt.limit.trim() !== alt.rival.trim())
+        alternative = 'Entry '+entry+' · “'+quote+'” '+alt.limit.trim()+' '+alt.rival.trim()
+    }
     // Guard common unsupported affect attributions in all visible fields.
-    const prose = [p.pattern,p.reading,p.alternative,p.question].join(' ')
+    const prose = [p.pattern,p.reading,alternative,p.question].join(' ')
     const affect = [/\brelie(?:f|ved)\b/i, /\bembarrass(?:ed|ment)\b/i,
       /\banxi(?:ous|ety)\b/i, /\bshame(?:d)?\b/i, /\bfrustrat(?:ion|ed)\b/i,
       /\bguilt(?:y)?\b/i, /\banger|\bangry\b/i]
@@ -168,7 +184,7 @@ question: one short first-person supervision question about my participation in 
       patterns.push({
         pattern: /[\/<>→]|.{72}/.test(p.pattern) ? 'A recurring moment' : p.pattern.trim(),
         reading: p.reading,
-        alternative: p.alternative,
+        alternative,
         question: p.question,
         evidence,
       })
