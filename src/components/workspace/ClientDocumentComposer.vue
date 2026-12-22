@@ -1,12 +1,12 @@
 <template>
   <teleport to="body">
     <div class="fixed inset-0 z-[70] bg-black/45 flex">
-      <section class="relative w-full h-full bg-surface-subtle flex flex-col" role="dialog" aria-modal="true" data-testid="client-document-composer">
+      <section :class="{ 'client-summary': clientCopy }" class="relative w-full h-full bg-surface-subtle flex flex-col" role="dialog" aria-modal="true" data-testid="client-document-composer">
         <header class="px-5 py-3 border-b border-border bg-surface-elevated flex flex-wrap items-center justify-between gap-3 shrink-0 max-h-[40dvh] overflow-auto">
-          <div><p class="type-overline text-ink-muted">{{ isLongitudinalClinicalRecord ? 'Clinical record' : isSessionSummary ? 'Summary for client' : 'Client document' }}</p><h2 class="text-h3 font-semibold">{{ finalised ? (isLongitudinalClinicalRecord ? 'Clinical Record Finalised' : isSessionSummary ? 'Session Summary Finalised' : 'Document Finalised') : (document ? (isLongitudinalClinicalRecord ? 'Edit longitudinal clinical record' : isSessionSummary ? 'Edit client summary' : 'Edit client document') : (isLongitudinalClinicalRecord ? 'Prepare a clinical report across sessions' : isSessionSummary ? 'Prepare for client' : 'Create client document')) }}</h2></div>
+          <div><p v-if="!clientCopy" class="type-overline text-ink-muted">{{ isLongitudinalClinicalRecord ? 'Clinical record' : isSessionSummary ? 'Summary for client' : 'Client document' }}</p><h2 class="text-h3 font-semibold">{{ finalised ? (isLongitudinalClinicalRecord ? 'Clinical Record Finalised' : isSessionSummary ? 'Session Summary Finalised' : 'Document Finalised') : (document ? (isLongitudinalClinicalRecord ? 'Edit longitudinal clinical record' : isSessionSummary ? 'Edit client summary' : 'Edit client document') : (isLongitudinalClinicalRecord ? 'Prepare a clinical report across sessions' : isSessionSummary ? 'Prepare client summary' : 'Create client document')) }}</h2></div>
           <div v-if="!finalised" class="flex flex-wrap items-center gap-2"><SaveTemplate :profile="profile" :client="client" v-if="!loading && !isSessionSummary && form.page" :form="form" @saved="$emit('saved')" />
             <HelpLink v-if="isSessionSummary" topic="client-summary" label="How client summaries work" /><span class="text-caption" :class="dirty ? 'text-state-warning' : 'text-ink-muted'">{{ dirty ? 'Unsaved changes' : saveMessage }}</span><button v-if="!isSessionSummary" class="button-secondary" type="button" @click="sourcePanelOpen = true">Add from clinical notes</button>
-            <button v-if="!isSessionSummary" :class="form.body.trim() ? 'button-secondary' : 'button-primary'" :disabled="loading || saving || !form.title.trim()" @click="drafting=true">Draft with Helios</button><button class="button-secondary" v-if="!clientCopy" :disabled="saving || !form.title.trim()" @click="saveDraft">{{ saving && action === 'save' ? 'Saving…' : 'Save Draft' }}</button><button v-if="clientCopy" class="button-secondary" :disabled="generatingSummary" @click="editCopy">Edit</button><button :class="form.body.trim() ? 'button-primary' : 'button-secondary'" :disabled="saving || generatingSummary || (clientCopy && !hasExistingSummary) || !form.title.trim() || !form.body.trim() || (form.page?.showLogo && profile.logoError) || !!sourceReview || summaryUnsafe || sourceSafetyChecking" @click="finaliseDocument">{{ saving && action === 'finalise' ? 'Finalising…' : clientCopy ? 'Save PDF' : 'Finalise PDF' }}</button><button class="button-secondary" :disabled="saving" @click="requestClose">Close</button></div>
+            <button v-if="!isSessionSummary" :class="form.body.trim() ? 'button-secondary' : 'button-primary'" :disabled="loading || saving || !form.title.trim()" @click="drafting=true">Draft with Helios</button><button class="button-secondary" v-if="!clientCopy" :disabled="saving || !form.title.trim()" @click="saveDraft">{{ saving && action === 'save' ? 'Saving…' : 'Save Draft' }}</button><button v-if="clientCopy && hasExistingSummary" class="button-secondary" :disabled="generatingSummary" @click="editCopy">Edit</button><button :class="form.body.trim() ? 'button-primary' : 'button-secondary'" :disabled="saving || generatingSummary || (clientCopy && !hasExistingSummary) || !form.title.trim() || !form.body.trim() || (form.page?.showLogo && profile.logoError) || !!sourceReview || summaryUnsafe || sourceSafetyChecking" @click="finaliseDocument">{{ saving && action === 'finalise' ? 'Finalising…' : clientCopy ? 'Save PDF' : 'Finalise PDF' }}</button><button class="button-secondary" :disabled="saving" @click="requestClose">Close</button></div>
         </header>
         <p v-if="sourceSafetyChecking" role="status" class="p-4">Checking source material...</p>
         <section v-if="sourceReview || summaryUnsafe" class="p-4 border-b border-border bg-surface-elevated" data-testid="composer-source-review">
@@ -45,11 +45,15 @@
           <div v-else-if="loadingEvidence && availableSummarySessions.length === 0">Loading available sessions…</div>
           <div v-else>Loading document workspace…</div>
         </div>
-        <div v-else ref="composerScrollContainer" class="flex-1 min-h-0 overflow-auto" @scroll.passive="handleComposerScroll"><div class="max-w-5xl mx-auto px-4 sm:px-8 py-5 space-y-5">
-          <section v-if="isSessionSummary" class="rounded-panel bg-surface-elevated p-4 sm:p-5" aria-labelledby="clinical-intelligence-heading"><div v-if="clientCopy" class="flex flex-wrap items-center justify-between gap-3">
-<div><h3 class="font-semibold">{{client.display_name || client.name}} · {{evidenceDateRange}}</h3>
-<p class="text-body-sm text-ink-secondary">{{ generatingSummary ? 'Preparing your draft…' : summaryGenerationError ? summaryGenerationMessage : !evidenceWindow.length ? evidenceError || 'Review a session summary first, or write your own text below.' : summaryGeneration?.sample ? 'Sample draft · No AI allowance used.' : 'Edit the draft below. Check the wording before saving your PDF.' }}</p></div>
+        <div v-else ref="composerScrollContainer" class="flex-1 min-h-0 overflow-auto" @scroll.passive="handleComposerScroll"><div class="max-w-5xl mx-auto px-4 sm:px-8 " :class="clientCopy ? 'py-3 space-y-3' : 'py-5 space-y-5'">
+          <section v-if="isSessionSummary" class="rounded-panel bg-surface-elevated " :class="clientCopy ? 'p-3' : 'p-4 sm:p-5'" aria-labelledby="clinical-intelligence-heading"><div v-if="clientCopy" class="flex flex-wrap items-center justify-between gap-3">
+<div><h3 class="font-semibold">{{client.display_name || client.name}}<span v-if="evidenceDateRange"> · {{evidenceDateRange}}</span></h3>
+<p class="text-body-sm text-ink-secondary">{{ generatingSummary ? 'Preparing your draft…' : summaryGenerationError ? summaryGenerationMessage : hasExistingSummary ? (summaryGeneration?.sample ? 'Sample draft · No AI allowance used.' : 'Check the wording before saving your PDF.') : !evidenceWindow.length ? evidenceError || 'Review a session summary first, or write your own text below.' : 'Generate a draft from reviewed material or write your own.' }}</p></div>
 <button class="text-action-link" :aria-expanded="optionsOpen" @click="optionsOpen=!optionsOpen">{{optionsOpen?'Hide options':'Change sessions or perspective'}}</button></div>
+            <div v-if="clientCopy && !optionsOpen && !hasExistingSummary && !generatingSummary" class="mt-2 flex flex-wrap gap-2">
+              <button v-if="evidenceWindow.length && !evidenceError" class="button-primary" :disabled="loading || saving || loadingEvidence || guidanceDictation.busy.value || sourceSafetyChecking || (summaryWindow === 'last_n' && (!Number.isInteger(customSessionCount) || customSessionCount < 2 || customSessionCount > 200))" @click="generateSummary">Generate summary</button>
+              <button :class="evidenceWindow.length ? 'button-secondary' : 'button-primary'" @click="editCopy">Write my own</button>
+            </div>
 <div v-show="!clientCopy || optionsOpen">
             <div v-if="!clientCopy">
               <h3 id="clinical-intelligence-heading" class="text-h3 font-semibold text-ink mt-1">{{ isLongitudinalClinicalRecord ? 'Clinical report across sessions' : 'Summary for client' }}</h3>
@@ -139,7 +143,7 @@
             <MessageEvidence :client-id="client.id" :claims="summaryClaims" :sources="summarySources" />
             <div v-if="summarySources.length && (!clientCopy || optionsOpen)" class="mt-4 rounded-control border border-border-muted bg-surface-subtle p-3"><div class="flex flex-wrap items-center justify-between gap-2"><p class="text-caption font-semibold text-ink">Evidence used</p><button v-if="previousSummaryVersions.length" type="button" class="text-caption font-semibold text-action-link" @click="restorePreviousSummary">Restore previous version</button></div><ul class="mt-2 space-y-1 text-caption text-ink-secondary"><li v-for="source in summarySources" :key="source.id">{{ sourceLabel(source) }}</li></ul><p class="mt-2 text-caption text-ink-muted">Provenance is stored with this draft. Review the wording against these sources before finalising.</p></div>
           </section>
-<p v-if="clientCopy && error" role="alert" class="text-state-danger">{{error}}</p><details :open="!clientCopy" @toggle="toolsOpen=$event.target.open"><summary v-if="clientCopy" class="cursor-pointer text-action-link mb-2">Document details and formatting</summary>          <section class="rounded-control bg-surface-elevated p-3" aria-labelledby="document-details-heading"><div :class="isSessionSummary ? 'mb-4' : 'sr-only'"><div><h3 id="document-details-heading" class="text-body font-semibold text-ink">Document details</h3><p class="text-caption text-ink-muted mt-1">{{ isLongitudinalClinicalRecord ? 'This private, therapist-facing record is saved separately from individual session records.' : isSessionSummary ? 'Write this for the client. Internal clinical notes are not included automatically.' : 'Keep the document generic or add clinical context when it is useful.' }}</p></div><span v-if="!isSessionSummary && selectedSourceIds.length" class="text-caption text-ink-muted">{{ selectedSourceIds.length }} clinical source{{ selectedSourceIds.length === 1 ? '' : 's' }} linked</span></div><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"><label class="block xl:col-span-2"><span class="text-caption font-semibold">Filing name (not printed)</span><input v-model="form.title" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Document title" /></label><label class="block"><span class="text-caption font-semibold">Document type</span><select v-model="form.documentType" :disabled="isSessionSummary" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface"><option value="other">General document</option><option v-if="isSessionSummary" value="session_summary">Session summary</option><option v-if="isSessionSummary" value="across_session_review">Longitudinal clinical record</option><option value="clinical_summary">Clinical summary</option><option value="progress_report">Progress report</option><option value="care_letter">Therapy letter</option></select></label><label class="block"><span class="text-caption font-semibold">Recipient</span><input v-model="form.recipient" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label><button v-if="!isSessionSummary" type="button" class="text-left text-body-sm text-action-link" :aria-expanded="moreDetails" @click="moreDetails=!moreDetails">{{ moreDetails?'Hide':'Show' }} purpose and dates</button><template v-if="isSessionSummary || moreDetails"><label class="block md:col-span-2"><span class="text-caption font-semibold">Purpose (internal)</span><input v-model="form.purpose" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label><div class="grid grid-cols-2 gap-2 md:col-span-2"><label><span class="text-caption font-semibold">From <span class="font-normal text-ink-muted">(optional)</span></span><input v-model="form.periodStart" type="date" class="mt-1 w-full p-2 border border-border rounded-control bg-surface" /></label><label><span class="text-caption font-semibold">To <span class="font-normal text-ink-muted">(optional)</span></span><input v-model="form.periodEnd" type="date" class="mt-1 w-full p-2 border border-border rounded-control bg-surface" /></label><p v-if="isSessionSummary && evidenceWindow.length" class="col-span-2 text-caption text-ink-muted">Auto-filled from the selected evidence window. You can edit or clear either date.</p></div></template></div><div v-if="error" class="mt-4 p-3 rounded-control bg-state-danger/10 text-state-danger text-body-sm">{{ error }}</div></section><button v-if="clientCopy" class="button-secondary mt-2" :disabled="saving || generatingSummary || !hasExistingSummary" @click="saveDraft">Save draft</button></details>
+<p v-if="clientCopy && error" role="alert" class="text-state-danger">{{error}}</p><details :open="!clientCopy || toolsOpen" @toggle="toolsOpen=$event.target.open"><summary v-if="clientCopy" class="cursor-pointer text-action-link mb-2">Document settings</summary>          <section class="rounded-control bg-surface-elevated p-3" aria-labelledby="document-details-heading"><div :class="isSessionSummary ? 'mb-4' : 'sr-only'"><div><h3 id="document-details-heading" class="text-body font-semibold text-ink">Document details</h3><p class="text-caption text-ink-muted mt-1">{{ isLongitudinalClinicalRecord ? 'This private, therapist-facing record is saved separately from individual session records.' : isSessionSummary ? 'Write this for the client. Internal clinical notes are not included automatically.' : 'Keep the document generic or add clinical context when it is useful.' }}</p></div><span v-if="!isSessionSummary && selectedSourceIds.length" class="text-caption text-ink-muted">{{ selectedSourceIds.length }} clinical source{{ selectedSourceIds.length === 1 ? '' : 's' }} linked</span></div><div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"><label class="block xl:col-span-2"><span class="text-caption font-semibold">Filing name (not printed)</span><input v-model="form.title" @input="filingNameEdited=true" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Document title" /></label><label v-if="!clientCopy" class="block"><span class="text-caption font-semibold">Document type</span><select v-model="form.documentType" :disabled="isSessionSummary" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface"><option value="other">General document</option><option v-if="isSessionSummary" value="session_summary">Session summary</option><option v-if="isSessionSummary" value="across_session_review">Longitudinal clinical record</option><option value="clinical_summary">Clinical summary</option><option value="progress_report">Progress report</option><option value="care_letter">Therapy letter</option></select></label><label class="block"><span class="text-caption font-semibold">Recipient</span><input v-model="form.recipient" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label><button v-if="!isSessionSummary" type="button" class="text-left text-body-sm text-action-link" :aria-expanded="moreDetails" @click="moreDetails=!moreDetails">{{ moreDetails?'Hide':'Show' }} purpose and dates</button><template v-if="isSessionSummary || moreDetails"><label class="block md:col-span-2"><span class="text-caption font-semibold">Purpose (internal)</span><input v-model="form.purpose" class="mt-1 w-full p-2.5 border border-border rounded-control bg-surface" placeholder="Optional" /></label><div class="grid grid-cols-2 gap-2 md:col-span-2"><label><span class="text-caption font-semibold">From <span class="font-normal text-ink-muted">(optional)</span></span><input v-model="form.periodStart" type="date" class="mt-1 w-full p-2 border border-border rounded-control bg-surface" /></label><label><span class="text-caption font-semibold">To <span class="font-normal text-ink-muted">(optional)</span></span><input v-model="form.periodEnd" type="date" class="mt-1 w-full p-2 border border-border rounded-control bg-surface" /></label><p v-if="isSessionSummary && evidenceWindow.length" class="col-span-2 text-caption text-ink-muted">Auto-filled from the selected evidence window. You can edit or clear either date.</p></div></template></div><div v-if="error" class="mt-4 p-3 rounded-control bg-state-danger/10 text-state-danger text-body-sm">{{ error }}</div></section><button v-if="clientCopy" class="button-secondary mt-2" :disabled="saving || generatingSummary || !form.title.trim() || !hasExistingSummary" @click="saveDraft">Save draft</button></details>
           <DocumentTools v-show="!clientCopy || toolsOpen" v-if="form.page && !finalised" :form="form" :profile="profile" :disabled="loading || saving || generatingSummary || !!sourceReview || summaryUnsafe || sourceSafetyChecking" @signature="setDocumentSignature(form, signingEditor, $event)" />
           <article :class="{'reading-copy':clientCopy && !toolsOpen}" ref="composerDocumentCanvas" class="clinical-paper mx-auto bg-white text-ink shadow-lg" data-testid="clinical-document-canvas"><PageFields v-model:page="form.page" :profile="profile" /><div v-if="isSessionSummary && generatingSummary" ref="composerGenerationProgress" tabindex="-1" class="summary-generation-placeholder scroll-mt-8" data-testid="summary-generation-placeholder" role="status" aria-live="polite">
   <div class="summary-generation-spinner" aria-hidden="true"></div>
@@ -151,7 +155,7 @@
   v-else
   v-model="form.body"
   v-model:rich-content="form.richContent"
-  :placeholder="isLongitudinalClinicalRecord ? 'Prepare the record above, then review and edit it here.' : isSessionSummary ? 'Write a client summary above, then review and edit it here.' : 'Write the document here. Use Add from clinical notes when you want to bring completed session material into the draft.'"
+  :placeholder="clientCopy ? 'Write your summary here…' : isLongitudinalClinicalRecord ? 'Prepare the record above, then review and edit it here.' : isSessionSummary ? 'Write a client summary above, then review and edit it here.' : 'Write the document here. Use Add from clinical notes when you want to bring completed session material into the draft.'"
 /><SignatureInk v-if="!form.signaturePosition" :lines="form.signature" /><PageFields v-model:page="form.page" footer :profile="profile" /></article>
         </div></div>
         <div v-if="isSessionSummary && !finalised && showComposerTop" class="fixed bottom-5 right-5 z-[80] pointer-events-none" data-testid="composer-back-to-top">
@@ -211,6 +215,8 @@ async function sendCopy(){
   catch(e){sendError.value=e.message || 'Unable to send PDF.'}
   finally{sending.value=false}
 }
+let closed=false
+onBeforeUnmount(()=>{closed=true})
 function editCopy(){
   const editor=composerDocumentCanvas.value?.querySelector('[contenteditable=true]')
   editor?.focus()
@@ -237,7 +243,9 @@ async function scrollToComposerTarget(target){
 }
 const initialBody = clientCopy ? (props.document?.content?.body || '') : props.document?.content?.body || props.starter?.body || (['session_summary','across_session_review'].includes(initialType) ? SESSION_SUMMARY_TEMPLATE : '')
 const initialRichContent = props.document?.content?.richContent || props.starter?.richContent || (['session_summary','across_session_review'].includes(initialType) && initialBody.trim() && initialBody.trim() !== SESSION_SUMMARY_TEMPLATE.trim() ? summaryBodyToRichContent(initialBody) : null)
-const form = reactive({ signaturePosition:props.document?.content?.signaturePosition ?? null, signature:props.document?.content?.signature || null, title: props.document?.title || props.starter?.title || (initialType === 'across_session_review' ? 'Longitudinal clinical record' : initialType === 'session_summary' ? 'Session summary' : ''), documentType: initialType, recipient: props.document?.recipient || '', purpose: props.document?.purpose || props.starter?.purpose || (initialType === 'across_session_review' ? 'Therapist-facing review across selected sessions' : initialType === 'session_summary' ? 'A client-facing summary of the session' : ''), periodStart: props.document?.periodStart || '', periodEnd: props.document?.periodEnd || '', body: initialBody, richContent: initialRichContent })
+const clientName = props.client.display_name || props.client.name || ''
+const filingNameEdited = ref(false)
+const form = reactive({ signaturePosition:props.document?.content?.signaturePosition ?? null, signature:props.document?.content?.signature || null, title: props.document?.title || props.starter?.title || (initialType === 'across_session_review' ? 'Longitudinal clinical record' : initialType === 'session_summary' ? 'Session summary' : ''), documentType: initialType, recipient: props.document?.recipient || (clientCopy && !props.document ? clientName : ''), purpose: props.document?.purpose || props.starter?.purpose || (initialType === 'across_session_review' ? 'Therapist-facing review across selected sessions' : initialType === 'session_summary' ? 'A client-facing summary of the session' : ''), periodStart: props.document?.periodStart || '', periodEnd: props.document?.periodEnd || '', body: initialBody, richContent: initialRichContent })
 const anchorSessionId = computed(() => selectedAnchorId.value || availableSummarySessions.value[0]?.sessionId || null)
 const evidenceWindow=computed(()=>{const index=availableSummarySessions.value.findIndex(session=>session.sessionId===anchorSessionId.value);if(index<0)return[];const count=summaryWindow.value==='current'?1:summaryWindow.value==='last_three'?3:summaryWindow.value==='last_five'?5:summaryWindow.value==='last_n'?customSessionCount.value:null;return count===null?availableSummarySessions.value.slice(index):availableSummarySessions.value.slice(index,count===1?index+1:index+count)})
 const evidenceDateRange = computed(() => {
@@ -245,6 +253,13 @@ const evidenceDateRange = computed(() => {
   const last = formatDate(evidenceWindow.value[0]?.occurredAt)
   return first === last ? last : `${first} to ${last}`
 })
+if (clientCopy && !props.document) {
+  watch(evidenceDateRange, range => {
+    if (!filingNameEdited.value && !currentDocument.value) {
+      form.title = ['Session summary', clientName, range].filter(Boolean).join(' – ')
+    }
+  }, { immediate: true, flush: 'sync' })
+}
 const resourceAssignmentIds = ref([])
 const {available:messageRows,ids:messageIds,busy:messagesBusy,error:messageError,retry:retryMessages}=useMessageSelection(
   ()=>!clientCopy && isSessionSummary.value?props.client.id:null,()=>[anchorSessionId.value,summaryWindow.value,customSessionCount.value].join('/'),
@@ -346,8 +361,8 @@ watch(()=>[form.recipient,periodLabel.value],([recipient,period],[previous,oldPe
   form.page.details=lines.filter(Boolean).join('\n')
 })
 const dirty = computed(() => !finalised.value && baseline.value !== snapshot())
-let closed=false
-onBeforeUnmount(()=>{closed=true})
+
+
 onMounted(() => { loadWorkspace() })
 onBeforeUnmount(() => window.clearTimeout(copySummaryResetTimer))
 async function loadWorkspace() {
@@ -398,11 +413,11 @@ async function loadWorkspace() {
   } finally {
     loading.value = false
   }
-  if(clientCopy && !props.document && !error.value && !hasExistingSummary.value && evidenceWindow.value.length){
-    await nextTick()
 
-    if(!closed && !form.body.trim())await generateSummary()
-  }
+
+
+
+
 }
 
 async function requestSummaryRefinement(payload){
@@ -493,4 +508,12 @@ function formatDate(v) { if (!v) return ''; const d = new Date(v.length === 10 ?
 
 <style scoped>
 .reading-copy :deep(.brand-controls){display:none}
+.client-summary > header { padding: .5rem 1rem; gap: .5rem }
+.client-summary :is(.button-primary,.button-secondary) { min-height: 2.25rem; height: auto; padding: .45rem .85rem; font-size: .875rem; line-height: 1.25rem }
+.client-summary :is(summary,.text-action-link) { font-size: .875rem }
+.client-summary details :is(input:not([type=checkbox]):not([type=radio]),select) { padding: .45rem .65rem; font-size: .875rem; min-height: 2.25rem }
+@media (max-width:640px) {
+  .client-summary details :is(input:not([type=checkbox]):not([type=radio]),select) { font-size: 1rem }
+  .client-summary :is(.button-primary,.button-secondary) { min-height: 2.75rem }
+}
 </style>
