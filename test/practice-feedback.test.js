@@ -11,13 +11,20 @@ test('requires unbroken, identified exchanges',()=>{
 test('binds every returned exchange to a real source and rejects invented lines',async()=>{
   for(const n of [1,3,5]){
     const sources=Array.from({length:n},(_,i)=>({date:i,exchanges:exchanges(raw)}))
-    const result={pattern:n===1?'A single exchange':'Sessions 1 and 2',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
+    const result={earlierSession:1,laterSession:n,pattern:n===1?'A single exchange':'Sessions 1 and 2',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
     sources.forEach((s,i)=>result['session'+(i+1)]={line:2,observation:'x'})
     const generate=async()=>({completion:{choices:[{message:{content:JSON.stringify(result)}}]}})
     const answer=await feedback(sources,generate)
     assert.equal(answer.evidence.length,n)
     assert.equal(answer.evidence[0].after,'Afterwards')
     assert.ok(answer.helpful.endsWith('x'))
+    if(n>1){
+      result.pattern='Their replies differ.'
+      assert.ok((await feedback(sources,generate)).pattern.startsWith('Sessions 1 and '+n))
+      result.laterSession=1
+      await assert.rejects(feedback(sources,generate),{status:502})
+      result.laterSession=n
+    }
     result.session1.line=9
     await assert.rejects(feedback(sources,generate),{status:502})
   }
