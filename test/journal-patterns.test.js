@@ -52,14 +52,14 @@ test('unowned entries fail before generation', async () =>
 const pattern = {
   pattern: 'Planning',
   reading: 'Reading',
-  alternative: 'Entry 2 · “I offered a list.” Limit. Rival.',
+  alternative: 'Entry 2 · “I offered a list.” Limit. Rival?',
   question: 'What happens?',
   evidence: [
     { entry: 1, quote: 'I felt my shoulders lift.' },
     { entry: 2, quote: 'I offered a list.' },
   ],
 }
-const indexed = {...pattern, alternative:{source:"2.1",limit:"Limit.",rival:"Rival."}, evidence:{entry1:1,entry2:1,entry3:0,entry4:0,entry5:0}}
+const indexed = {...pattern, alternative:{source:"2.1",limit:"Limit.",rival:"Rival?"}, evidence:{entry1:1,entry2:1,entry3:0,entry4:0,entry5:0}}
 const generate = (patterns) => async (req) => {
   assert.equal(req.maxRetries, 0)
   assert.deepEqual(
@@ -141,4 +141,21 @@ test('counter-reading uses a real passage or explicitly reports insufficient evi
   assert.match(result.patterns[0].alternative,/not give enough evidence/)
   for(const change of [{source:'2.99'}, {limit:pattern.reading}, {rival:pattern.evidence[0].quote}])
     await assert.rejects(run({...indexed.alternative,...change}),{status:502})
+})
+
+test('two references to relief in one entry cannot establish a recurring feeling',async()=>{
+  const mock=async()=>({completion:{choices:[{message:{content:JSON.stringify({
+    patterns:[{...indexed,reading:'You often feel relief when a plan emerges.'}]
+  })}}]}})
+  const texts=[...writing]
+  texts[4]+=' I felt relief.'
+  await assert.rejects(analyseWriting(texts,mock),{status:502})
+  texts[2]+=' I felt relief.'
+  assert.equal((await analyseWriting(texts,mock)).patterns.length,1)
+})
+test('restating the initial claim as a question is withheld',async()=>{
+  const reading='You made a suggestion early.'
+  const output=await reviewJournal({...fixture(),generate:generate([{...indexed,reading,
+    alternative:{...indexed.alternative,rival:'You made a suggestion early?'}}])})
+  assert.match(output.patterns[0].alternative,/not give enough evidence/)
 })
