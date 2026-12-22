@@ -1,75 +1,15 @@
 <template>
-  <div class="flex flex-1 h-full overflow-hidden" data-testid="calendar-layout">
+  <div class="relative flex flex-1 h-full min-w-0 overflow-hidden" data-testid="calendar-layout">
     <!-- Agenda Panel (Desktop/Tablet Sidebar) -->
     <aside
         class="border-r border-border-muted bg-surface flex flex-col shrink-0 transition-all duration-300 ease-in-out z-30 overflow-hidden"
         data-testid="calendar-agenda"
-        :class="[
-        isMobile ? (isAgendaExpanded ? 'fixed inset-0 pt-14 flex' : 'hidden') : '',
-        !isMobile && isTablet ? (isAgendaExpanded ? 'w-72 flex' : 'w-12 flex') : '',
-        !isMobile && !isTablet ? 'w-72 flex' : ''
-      ]"
+        id="calendar-agenda" v-show="isAgendaExpanded"
+        :class="isMobile ? 'absolute inset-0' : 'w-72'"
     >
+      <button v-if="isMobile" class="button-secondary m-2 shrink-0" @click="isAgendaExpanded=false">Back to calendar</button>
       <div v-if="!isTablet || isAgendaExpanded" class="flex-1 flex flex-col min-h-0">
-        <div class="p-page space-y-stack-lg overflow-y-auto">
-          <!-- Mini Month Calendar -->
-          <div class="bg-surface-subtle border border-border-muted rounded-panel p-inline-md">
-            <div class="flex items-center justify-between mb-stack-sm mt-stack-sm">
-              <span class="text-body-sm font-semibold text-ink">{{ miniMonthName }}</span>
-
-              <div class="flex gap-1">
-                <button
-                    @click="miniPrevMonth"
-                    class="p-1 hover:bg-surface-muted rounded"
-                    aria-label="Previous month"
-                >
-                  ‹
-                </button>
-
-                <button
-                    @click="miniNextMonth"
-                    class="p-1 hover:bg-surface-muted rounded"
-                    aria-label="Next month"
-                >
-                  ›
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-7 gap-1 text-center mb-stack-sm">
-              <span
-                  v-for="(d, idx) in ['M','T','W','T','F','S','S']"
-                  :key="`${d}-${idx}`"
-                  class="text-caption text-ink-subtle font-bold py-1"
-              >
-                {{ d }}
-              </span>
-
-              <div
-                  v-for="cell in miniCalendarCells"
-                  :key="cell.key"
-                  @click="cell.date && selectDate(cell.date)"
-                  @keydown.enter="cell.date && selectDate(cell.date)"
-                  @keydown.space.prevent="cell.date && selectDate(cell.date)"
-                  :tabindex="cell.date ? 0 : -1"
-                  class="text-body-sm p-1 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
-                  :class="[
-                  cell.date ? 'cursor-pointer' : '',
-                  cell.isSelected
-                    ? 'bg-action-primary text-on-action'
-                    : cell.isToday
-                      ? 'text-action-primary font-bold'
-                      : cell.date
-                        ? 'hover:bg-surface-muted text-ink'
-                        : ''
-                ]"
-                  :aria-label="cell.date ? cell.date.toDateString() : ''"
-              >
-                {{ cell.date ? cell.date.getDate() : '' }}
-              </div>
-            </div>
-          </div>
-
+        <div class="p-4 space-y-4 overflow-y-auto">
           <!-- Google Sync State in Sidebar -->
           <div
               v-if="isGoogleConnected || googleLoading || googleError"
@@ -232,20 +172,67 @@
               </div>
             </div>
           </section>
+          <details><summary class="cursor-pointer text-action-link py-2">Jump to a date</summary>
+          <div class="bg-surface-subtle border border-border-muted rounded-panel p-inline-md">
+            <div class="flex items-center justify-between mb-stack-sm mt-stack-sm">
+              <span class="text-body-sm font-semibold text-ink">{{ miniMonthName }}</span>
+
+              <div class="flex gap-1">
+                <button
+                    @click="miniPrevMonth"
+                    class="p-1 hover:bg-surface-muted rounded"
+                    aria-label="Previous month"
+                >
+                  ‹
+                </button>
+
+                <button
+                    @click="miniNextMonth"
+                    class="p-1 hover:bg-surface-muted rounded"
+                    aria-label="Next month"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1 text-center mb-stack-sm">
+              <span
+                  v-for="(d, idx) in ['M','T','W','T','F','S','S']"
+                  :key="`${d}-${idx}`"
+                  class="text-caption text-ink-subtle font-bold py-1"
+              >
+                {{ d }}
+              </span>
+
+              <div
+                  v-for="cell in miniCalendarCells"
+                  :key="cell.key"
+                  @click="cell.date && selectDate(cell.date)"
+                  @keydown.enter="cell.date && selectDate(cell.date)"
+                  @keydown.space.prevent="cell.date && selectDate(cell.date)"
+                  :tabindex="cell.date ? 0 : -1"
+                  class="text-body-sm p-1 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
+                  :class="[
+                  cell.date ? 'cursor-pointer' : '',
+                  cell.isSelected
+                    ? 'bg-action-primary text-on-action'
+                    : cell.isToday
+                      ? 'text-action-primary font-bold'
+                      : cell.date
+                        ? 'hover:bg-surface-muted text-ink'
+                        : ''
+                ]"
+                  :aria-label="cell.date ? cell.date.toDateString() : ''"
+              >
+                {{ cell.date ? cell.date.getDate() : '' }}
+              </div>
+            </div>
+          </div>
+
+          </details>
         </div>
       </div>
-
-      <!-- Tablet Collapse Toggle -->
-      <button
-          v-if="isTablet"
-          @click="isAgendaExpanded = !isAgendaExpanded"
-          class="absolute -right-3 top-20 w-6 h-6 bg-surface border border-border-muted rounded-pill shadow-sm flex items-center justify-center z-40 hover:bg-surface-elevated transition-colors"
-          aria-label="Toggle agenda"
-      >
-        <span class="text-caption leading-none">
-          {{ isAgendaExpanded ? '‹' : '›' }}
-        </span>
-      </button>
 
       <!-- Footer -->
       <div
@@ -264,30 +251,15 @@
 
     <!-- Main Calendar Canvas -->
     <main
-        class="flex-1 flex flex-col bg-surface-canvas overflow-hidden relative"
+         class="min-w-0 flex-1 flex flex-col bg-surface-canvas overflow-hidden relative"
         data-testid="calendar-canvas"
     >
-      <!-- Mobile Agenda Toggle -->
-      <button
-          v-if="isMobile"
-          @click="isAgendaExpanded = !isAgendaExpanded"
-          class="fixed bottom-6 right-6 w-14 h-14 bg-action-primary text-on-action rounded-pill shadow-overlay flex items-center justify-center z-50 hover:bg-action-primary-hover transition-all"
-          :class="isAgendaExpanded ? 'rotate-45' : ''"
-          aria-label="Toggle agenda"
-      >
-        <span class="text-h2">
-          {{ isAgendaExpanded ? '+' : '📅' }}
-        </span>
-      </button>
-
-      <!-- Calendar Header/Toolbar -->
-      <header
-          class="h-14 flex items-center justify-between px-page border-b border-border-muted bg-surface shrink-0 z-20"
-      >
-        <div class="flex items-center gap-inline-md">
-          <h2 class="text-body font-semibold text-ink">
+      <header :inert="isMobile && isAgendaExpanded" class="calendar-tools border-b border-border-muted bg-surface shrink-0 z-20">
+        <div class="calendar-range">
+          
+          <h1 class="text-body font-semibold text-ink">
             {{ currentRangeLabel }}
-          </h2>
+          </h1>
 
           <div
               class="flex items-center bg-surface-muted rounded-control p-0.5"
@@ -317,7 +289,8 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-inline-sm">
+        <div class="calendar-modes">
+          <button type="button" class="action-compact text-action-link" aria-controls="calendar-agenda" :aria-expanded="isAgendaExpanded" @click="isAgendaExpanded=!isAgendaExpanded">{{ isAgendaExpanded ? 'Hide agenda' : 'Agenda' }}</button>
           <!-- View Switcher -->
           <div
               class="bg-surface-muted rounded-control p-0.5 flex"
@@ -325,7 +298,7 @@
             <button
                 v-for="mode in ['day', 'week', 'month']"
                 :key="mode"
-                @click="viewMode = mode"
+                :aria-pressed="viewMode === mode" @click="viewMode = mode"
                 class="action-compact capitalize"
                 :class="
                 viewMode === mode
@@ -351,6 +324,7 @@
         </div>
       </header>
 
+      <button v-if="googleError && !isAgendaExpanded" class="text-state-danger py-2" @click="isAgendaExpanded=true">Calendar sync failed · View options</button>
       <!-- Loading/Error State -->
       <div
           v-if="loading && !normalizedEvents.length"
@@ -379,8 +353,8 @@
 
       <!-- Grid Area -->
       <div
-          class="flex-1 flex flex-col min-h-0 overflow-hidden relative"
-          ref="gridContainer"
+          class="isolate flex-1 flex flex-col min-h-0 overflow-hidden relative"
+          :inert="isMobile && isAgendaExpanded" ref="gridContainer"
           @click="selectedEventId = null"
       >
         <!-- Day View -->
@@ -519,7 +493,7 @@
             </div>
 
             <!-- Days Grid -->
-            <div class="flex-1 grid grid-cols-7 h-full relative min-w-0">
+            <div class="flex-1 grid grid-cols-7 h-full relative min-w-[35rem]">
               <div
                   v-for="day in weekDays"
                   :key="day.date.toISOString()"
@@ -829,6 +803,7 @@ const sessionOpenErrorId = ref(null)
 const viewDate = ref(new Date())
 
 const viewMode = ref((() => {
+  if (window.innerWidth < 1024) return 'day'
   const today = new Date()
   const day = today.getDay()
 
@@ -839,7 +814,7 @@ const viewMode = ref((() => {
 
 const gridContainer = ref(null)
 const popoverPosition = ref(null)
-const isAgendaExpanded = ref(true)
+const isAgendaExpanded = ref(window.innerWidth >= 1280)
 
 const timedGridScrollDay = ref(null)
 const timedGridScrollWeek = ref(null)
@@ -923,14 +898,9 @@ async function startSession(event) {
 }
 
 const updateDimensions = () => {
+  if (window.innerWidth < 1024 && windowWidth.value >= 1024) isAgendaExpanded.value = false
   windowWidth.value = window.innerWidth
   windowHeight.value = window.innerHeight
-
-  if (windowWidth.value < 1024) {
-    isAgendaExpanded.value = false
-  } else {
-    isAgendaExpanded.value = true
-  }
 }
 
 const hourHeight = computed(() => {
@@ -1039,12 +1009,12 @@ onUnmounted(() => {
 })
 
 const isMobile = computed(
-    () => windowWidth.value < 640
+    () => windowWidth.value < 900
 )
 
 const isTablet = computed(
     () =>
-        windowWidth.value >= 640 &&
+        windowWidth.value >= 900 &&
         windowWidth.value < 1024
 )
 
@@ -1518,20 +1488,13 @@ function selectAppointment(
 }
 
 function selectDate(date) {
-  const oldMonth =
-      viewDate.value.getMonth()
-
-  viewDate.value =
-      new Date(date)
-
-  if (
-      viewDate.value.getMonth() !==
-      oldMonth
-  ) {
-    refreshEvents()
-  }
-
+  const switchToDay = isMobile.value && viewMode.value !== 'day'
+  if (isMobile.value) isAgendaExpanded.value = false
+  viewDate.value = new Date(date)
   selectedEventId.value = null
+  // The viewMode watcher already reloads when switching from week or month.
+  if (switchToDay) viewMode.value = 'day'
+  else refreshEvents()
 }
 
 function move(dir) {
@@ -1601,6 +1564,15 @@ function handleGlobalEsc(e) {
 </script>
 
 <style scoped>
+.calendar-tools,.calendar-range,.calendar-modes{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.calendar-tools{padding:8px 12px;container-type:inline-size}
+.calendar-range h1{overflow-wrap:anywhere}
+@container(max-width:680px){
+.calendar-range,.calendar-modes{width:100%;gap:4px}
+.calendar-range h1:not(.sr-only){flex:1;min-width:85px;font-size:14px}
+.calendar-tools button.action-compact{padding-inline:7px;min-height:44px}
+}
+
 .fade-enter-active,
 .fade-leave-active {
   transition:
