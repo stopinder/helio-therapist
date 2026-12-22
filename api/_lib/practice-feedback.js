@@ -47,7 +47,7 @@ export async function feedback(sources,generate,userId,challenge=''){
     return key
   })
   const responseStyle=sources.length===1
-    ? 'Reflect their own wording tentatively, preserving hedges. Use a gentle checking question if unsure.'
+    ? 'Ask what one exact word of theirs means to them. No suggested answers, assumed feelings or either/or.'
     : sources.length<=3
       ? 'Acknowledge your own part in the exchange in the first person. Leave the client free to set direction.'
       : 'Ask a single gentle question about how the interaction between us feels to the client now.'
@@ -97,12 +97,14 @@ export async function feedback(sources,generate,userId,challenge=''){
   }
   const tentative=/\b(?:maybe|perhaps|possibly|might|could|not sure|i suppose|i guess)\b/i
   const overstates=/\b(?:(?:a|the|their|your|our|concrete|specific|agreed|generated|definite|firm|clear|shared|joint|detailed) plan\b|(?:they|client) (?:have )?(?:agreed to|committed to|settled on|decided to|will try)|(?:confirmed|made|reached) (?:a |their )?(?:commitment|agreement|decision))\b/i
+  // A denial of a plan is not a claim that one exists.
+  const claimsPlan=value=>overstates.test(value.replace(/\b(?:not|never|isn['’]t|wasn['’]t|no)\s+(?:yet\s+)?(?:a\s+)?(?:(?:firm|definite|settled|agreed|concrete|fixed|clear)\s+)?plan\b/gi,''))
   const evidence=keys.map((key,i)=>{
     const pick=result?.[key]
     const turn=input[key].find(t=>t.line===pick?.line)
     if(!turn) reject(502)
     if(/^I (?:said|asked|told)\b/i.test(pick.observation)) reject(502)
-    if(tentative.test(turn.after) && overstates.test(pick.observation)) reject(502)
+    if(tentative.test(turn.after) && claimsPlan(pick.observation)) reject(502)
     const observation=check(pick.observation)
     const hedge=turn.after.match(tentative)?.[0]
     const qualifier=hedge && !observation.toLowerCase().includes(hedge.toLowerCase()) ? ' Their reply includes “'+hedge+'”.' : ''
@@ -113,7 +115,7 @@ export async function feedback(sources,generate,userId,challenge=''){
   const shared=check(result.shared)
   if(data.pattern.length<10 || /^I (?:said|asked|told)\b/i.test(data.pattern)) reject(502)
   if(!/\b(?:may|might|could|perhaps|possibly|wonder)\b|\?$/i.test(shared)) reject(502)
-  if(evidence.some(e=>tentative.test(e.after)) && [...Object.values(data).slice(1),shared].some(v=>overstates.test(v))) reject(502)
+  if(evidence.some(e=>tentative.test(e.after)) && [data.pattern,data.opening,data.competingReading,data.tryInstead,data.question,shared].some(claimsPlan)) reject(502)
   if(/\b(?:options|alternatives|brainstorm|would you rather|shall (?:we|I)|would you like (?:us|me) to|talk through (?:a few |some )?(?:ideas|possibilities))\b/i.test(data.tryInstead) || (data.tryInstead.match(/\?/g)||[]).length>1) reject(502)
   data.pattern+=' '+shared
   if(!data.question.endsWith('?') || /\bhow (?:do|did|would) you (?:decide|choose|balance)\b/i.test(data.question)) reject(502)
