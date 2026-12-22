@@ -1,3 +1,4 @@
+import { exchanges, feedback } from '../../api/_lib/practice-feedback.js'
 // Fixed fictional cases only. No account data, database reads, or user budgets.
 import { writing } from './daniel-journal.js'
 import { dialogue, analyseWriting } from '../../api/_lib/journal-patterns.js'
@@ -15,6 +16,7 @@ import {
   getTextModel,
 } from '../../api/_lib/ai-execution.js'
 
+const feedbackQA = process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Daniel feedback QA (synthetic)') && ['preview','production'].includes(process.env.VERCEL_ENV)
 const release =
   process.env.VERCEL_ENV === 'production' &&
   process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith(
@@ -23,7 +25,7 @@ const release =
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/shared-reflective-enquiry'
-if (!release && !preview && !process.argv.includes('--run-synthetic'))
+if (!feedbackQA && !release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
   console.info('DanielQA provider unavailable')
@@ -63,6 +65,16 @@ for (const isFree of [true, false]) {
       limit,
     )
     return { completion }
+  }
+  if(feedbackQA){
+    for(const n of isFree?[1,3,5]:[1,5]){
+      try{
+        const sources=daniel.slice(-n).map(x=>({date:x.number,exchanges:exchanges(x.text)}))
+        const data=await feedback(sources,generate,undefined,!isFree && n===1?'Could the word test have been helpful rather than pressuring? What does maybe tell us?':'')
+        console.info('FeedbackQA',tier,n,JSON.stringify({...data,evidence:data.evidence.map(e=>e.line)}))
+      }catch(e){ console.info('FeedbackQA',tier,n,'unavailable',e.status,e.code) }
+    }
+    continue
   }
   const relational =
     release &&

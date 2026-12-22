@@ -1,0 +1,23 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {exchanges,feedback} from '../api/_lib/practice-feedback.js'
+
+const raw='Client: Before\nTherapist: What matters?\nClient: Afterwards'
+test('requires unbroken, identified exchanges',()=>{
+  for(const input of [raw.replace('Therapist','Unknown'),raw.replace('What matters?', 'What matters?\nOther: interrupted'),'Some notes','Client: a\nTherapist: b'])
+    assert.throws(()=>exchanges(input),{status:409})
+  assert.equal(exchanges(raw.replace('Therapist','Speaker 2'),{'Speaker 2':'Therapist'})[0].response,'What matters?')
+})
+test('binds every returned exchange to a real source and rejects invented lines',async()=>{
+  for(const n of [1,3,5]){
+    const sources=Array.from({length:n},(_,i)=>({date:i,exchanges:exchanges(raw)}))
+    const result={pattern:'p',helpful:'h',opening:'o',competingReading:'a',tryInstead:'t',question:'q'}
+    sources.forEach((s,i)=>result['session'+(i+1)]={line:2,observation:'x'})
+    const generate=async()=>({completion:{choices:[{message:{content:JSON.stringify(result)}}]}})
+    const answer=await feedback(sources,generate)
+    assert.equal(answer.evidence.length,n)
+    assert.equal(answer.evidence[0].after,'Afterwards')
+    result.session1.line=9
+    await assert.rejects(feedback(sources,generate),{status:502})
+  }
+})

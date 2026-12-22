@@ -1,3 +1,4 @@
+import { exchanges, feedback } from './practice-feedback.js'
 import {
   assertSourceAvailable,
   assertSourcesUnchanged,
@@ -210,7 +211,7 @@ function excerpts(text, limit) {
   )
 }
 
-export async function collectPracticeSources(db, userId, clientId, ids) {
+export async function collectPracticeSources(db, userId, clientId, ids, feedbackOnly=false) {
   if (
     typeof clientId !== 'string' ||
     !uuid.test(clientId) ||
@@ -269,6 +270,11 @@ export async function collectPracticeSources(db, userId, clientId, ids) {
     const mapped = mappings.data.find(
       (c) => c.session_id === item.id && c.transcript_id === matches[0]?.id,
     )
+    if(feedbackOnly) {
+      if(!matches.length) unavailable()
+      return {id:item.id,date:item.occurred_at,version:item.version,
+        exchanges:exchanges(matches[0].original_transcript,mapped?.speaker_identities || {},clean(client.data.display_name))}
+    }
     const transcript = roleText(
       matches[0]?.original_transcript,
       mapped?.speaker_identities || {},
@@ -599,4 +605,13 @@ export function personalQuestion(sources, observations, angle) {
       ', what other responses, if any, seemed possible to you?'
     )
   return 'As you said ' + cue + ', where was your attention?'
+}
+
+export async function reviewResponses({db,userId,clientId,sessionIds,generate,challenge}) {
+  const read=()=>collectPracticeSources(db,userId,clientId,sessionIds,true)
+  const {sources,rows}=await read()
+  const answer=await feedback(sources,generate,userId,challenge)
+  await assertSourcesUnchanged(db,userId,rows)
+  if(JSON.stringify((await read()).sources)!==JSON.stringify(sources)) unavailable()
+  return answer
 }

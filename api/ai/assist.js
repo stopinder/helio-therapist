@@ -1,5 +1,5 @@
 import { reviewJournal } from '../_lib/journal-patterns.js';
-import { reflectOnPractice } from '../_lib/practice-reflection.js';
+import { reflectOnPractice, reviewResponses } from '../_lib/practice-reflection.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
 import { requireAuthenticatedUser, getSupabaseUserClient } from '../_lib/supabase.js';
 import { AI_FEATURES, runTextAI } from '../_lib/ai-execution.js';
@@ -127,6 +127,19 @@ export default async function handler(req, raw) {
           : status === 429 ? 'Your AI allowance or request limit has been reached.'
           : 'Unable to review this selection. Check your entries and try again.';
         return res.status(status).json({success:false,error:{message}});
+      }
+    }
+    if (mode === 'practice_feedback') {
+      if(req.body.consent!==true) return res.status(400).json({success:false,error:{message:'Consent is required.'}})
+      try {
+        const data=await reviewResponses({db,userId:user.id,clientId:req.body.clientId,sessionIds:req.body.sessionIds,
+          challenge:req.body.challenge,generate:options=>runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS})})
+        return res.status(200).json({success:true,data})
+      } catch(error) {
+        if(error.status===409 || error.code==='PRACTICE_EVIDENCE') return res.status(error.status).json({success:false,error:{message:error.status===409?
+          'Each session needs an available transcript with a clear client, therapist and client exchange. Check speaker labels and source reviews or change sessions.':
+          'Helios could not verify the exchanges. No new feedback was shown.'}})
+        throw error
       }
     }
     if (mode === 'practice_reflection') {

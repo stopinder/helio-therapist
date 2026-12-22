@@ -58,6 +58,58 @@
       </fieldset>
       </details>
       <template v-if="!saved">
+        <details v-if="ready" class="rounded-control border border-border-muted bg-surface p-3">
+          <summary class="cursor-pointer font-semibold text-action-link">Feedback on my practice</summary>
+          <div class="mt-3 space-y-3">
+            <p>Explore your responses and what followed. Use this for reflection alongside supervision.</p>
+            <p v-if="blocked">Resolve the outstanding source review first.</p>
+            <template v-else>
+              <p class="text-caption">Requires identified speakers. Each review uses one advanced AI action. Your journal is excluded.</p>
+              <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" v-model="allowFeedback" :disabled="!!busy">
+                I agree to AI review of these transcript excerpts and any challenge I enter.</label>
+              <button v-if="!review" type="button" class="button-secondary" :disabled="!allowFeedback || !!busy || mic.busy.value" @click="reviewPractice">
+                {{ chosen.length===1 ? 'Review my responses' : 'Review across '+chosen.length+' sessions' }}
+              </button>
+              <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
+              <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
+              <template v-if="review">
+                <h4 class="font-semibold">{{chosen.length===1?'The exchange':'Across these sessions'}}</h4>
+                <p>{{review.pattern}}</p>
+                <details v-for="(e,i) in review.evidence" :key="i" :open="chosen.length===1" class="border-l-2 border-border pl-3">
+                  <summary class="cursor-pointer text-action-link">Session {{i+1}} · {{date(e.date)}} · {{e.time || 'Line '+e.line}}</summary>
+                  <blockquote class="my-2 space-y-1">
+                    <p>Client · {{e.before}}</p><p class="font-semibold">You · {{e.response}}</p><p>Client · {{e.after}}</p>
+                  </blockquote>
+                  <p>{{e.observation}}</p>
+                  <details v-if="e.context?.length" class="my-2">
+                    <summary class="cursor-pointer text-action-link">Other exchanges reviewed</summary>
+                    <div v-for="t in e.context" :key="t.line" class="my-2">
+                      <p class="text-caption">{{t.time || 'Line '+t.line}}</p>
+                      <p>Client · {{t.before}}</p><p class="font-semibold">You · {{t.response}}</p><p>Client · {{t.after}}</p>
+                    </div>
+                  </details>
+                  <p class="text-caption">Reviewed {{e.sampled}} of {{e.total}} eligible exchanges. Check the surrounding context.</p>
+                </details>
+                <div v-for="(label,key) in feedbackLabels" :key="key">
+                  <h4 class="font-semibold">{{label}}</h4><p>{{review[key]}}</p>
+                </div>
+                <details>
+                  <summary class="cursor-pointer text-action-link">Challenge this interpretation</summary>
+                  <label class="block my-2">What would you read differently?
+                    <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
+                  </label>
+                  <button type="button" class="button-secondary" :disabled="!allowFeedback || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider feedback</button>
+                </details>
+                <p class="text-caption">Choose what to add to your private draft. Save it before selecting it for supervision.</p>
+                <div class="flex flex-wrap gap-3">
+                  <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(true)">Add supervision question</button>
+                  <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(false)">Add feedback to reflection</button>
+                  <button type="button" class="text-action-link" :disabled="!!busy" @click="clearReview">Clear feedback</button>
+                </div>
+              </template>
+            </template>
+          </div>
+        </details>
         <div v-if="ready" class="space-y-3">
           <label class="block font-semibold" :for="inputId">Free writing</label>
           <div class="relative">
@@ -281,7 +333,7 @@
         </div>
       </div>
       <LiveDraft v-if="liveText" :text="liveText" />
-          <p v-if="busy" role="status">
+          <p v-if="busy && busy!=='feedback'" role="status">
         {{ busy === 'generate' ? 'Preparing questions…' : 'Saving…' }}
       </p>
       <p v-if="error || mic.error.value" role="alert" class="text-state-danger">
@@ -332,7 +384,8 @@ const initialIds=()=>props.anchor?[props.anchor]:props.sessions.slice(0,1).map(s
 const scopes=computed(()=>[
   {id:'one',label:props.anchor?'This session':'Latest session'},
   ...(props.sessions.length>=3 ? [{id:'three',label:'Last three'}] : []),
-  ...(props.sessions.length>1 && props.sessions.length<=5 && props.sessions.length!==3 ? [{id:'all',label:'All sessions'}] : []),
+  ...(props.sessions.length>=5 ? [{id:'five',label:'Last five'}] : []),
+  ...(props.sessions.length>1 && props.sessions.length<5 && props.sessions.length!==3 ? [{id:'all',label:'All sessions'}] : []),
   {id:'choose',label:'Choose'}
 ])
 function chooseScope(id){
@@ -408,6 +461,44 @@ const locked = computed(
     ),
 )
 const started = computed(() => locked.value || selection.value.length)
+const allowFeedback=ref(false), review=ref(null), challenge=ref(''), feedbackError=ref('')
+const feedbackLabels={helpful:'What may have helped',opening:'A possible missed opening',alternative:'Another reading',tryInstead:'An alternative response',question:'For supervision'}
+function clearReview(){
+  review.value=null
+  allowFeedback.value=false
+  challenge.value=feedbackError.value=''
+}
+const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s=>[s.id,s.version,s.reviewTranscriptId])]))
+watch(feedbackKey,clearReview)
+function addFeedback(questionOnly){
+  const r=review.value
+  const lines=questionOnly?[r.question]:[r.pattern,...Object.entries(feedbackLabels).map(([k,label])=>label+' — '+r[k])]
+  append('AI feedback for reflection\n'+lines.join('\n\n'))
+  if(!error.value) document.getElementById(inputId.value)?.focus()
+}
+async function reviewPractice(){
+  if(!allowFeedback.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
+  const key=feedbackKey.value
+  busy.value='feedback'
+  feedbackError.value=''
+  try{
+    const response=await authenticatedFetch('/api/ai/assist',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mode:'practice_feedback',consent:true,clientId:props.clientId,
+        sessionIds:chosen.value.map(s=>s.id),
+        challenge:review.value?'Earlier reading: '+review.value.pattern.slice(0,260)+'\nChallenge: '+challenge.value:''})
+    })
+    const result=await response.json()
+    if(key!==feedbackKey.value)return
+    if(!response.ok || !result.success || result.data?.evidence?.length!==chosen.value.length)
+      feedbackError.value=result.error?.message || 'Unable to review responses.'
+    else {
+      review.value=result.data
+      challenge.value=''
+    }
+  } catch { feedbackError.value='Unable to review responses. Your draft is unchanged.' }
+  finally { busy.value='' }
+}
 watch(selection, () => {
   error.value = ''
 })
@@ -431,6 +522,7 @@ function reset() {
     !window.confirm('Discard your unsaved reflection?')
   )
     return
+  clearReview()
   guide.value = blankGuide()
   active.value = -1
   note.value = error.value = ''
