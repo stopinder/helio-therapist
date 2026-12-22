@@ -1,12 +1,11 @@
 <template>
   <div class="space-y-stack-lg max-w-4xl mx-auto" data-testid="completed-clinical-record">
-    <div class="bg-surface-elevated border border-border-muted rounded-panel p-6 shadow-sm">
-      <NoticeBanner type="success" message="This approved record is read-only. Corrections must be added through an amendment." icon="🔒" />
+    <div class="bg-surface-elevated rounded-panel p-5">
       <ClinicalRecordMetadata :version="1" :timestamp="recordTimestamp" :author="therapistName" />
       <ApprovedClinicalRecordView :fields="summaryFields" :data="recordContent" />
-      <div v-if="legacyNotes" class="mt-8 pt-8 border-t border-border">
-        <h4 class="text-caption font-bold text-ink-muted uppercase tracking-wider mb-4">Legacy Session Notes</h4>
-        <div class="p-4 rounded-control border border-border-muted bg-surface-muted text-body-sm text-ink whitespace-pre-wrap leading-relaxed">{{ legacyNotes }}</div>
+      <div v-if="legacyNotes" class="mt-5">
+        <h4 class="text-caption font-bold text-ink-muted uppercase tracking-wider mb-4">Session notes</h4>
+        <div class="text-body-sm text-ink whitespace-pre-wrap leading-relaxed">{{ legacyNotes }}</div>
       </div>
 
       <section v-for="amendment in amendments" :key="amendment.id" class="mt-8 pt-8 border-t-2 border-dashed border-border-muted">
@@ -19,8 +18,8 @@
       </section>
 
       <div v-if="loadError" class="mt-6 p-3 rounded-control bg-state-danger-surface text-state-danger text-body-sm" role="alert">{{ loadError }}</div>
-      <div class="mt-8 pt-6 border-t border-border flex flex-wrap gap-3">
-        <button type="button" class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm" @click="startAmendment">Create Record Amendment</button>
+      <div class="mt-5 pt-4 border-t border-border-muted flex flex-wrap gap-3">
+        <button type="button" class="button-secondary" @click="startAmendment">Add amendment</button>
       </div>
     </div>
 
@@ -61,7 +60,6 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import ApprovedClinicalRecordView from './ApprovedClinicalRecordView.vue'
 import ClinicalRecordMetadata from './ClinicalRecordMetadata.vue'
-import NoticeBanner from './NoticeBanner.vue'
 import RecordHistoryPanel from './RecordHistoryPanel.vue'
 import WhisperMicButton from '../ui/WhisperMicButton.vue'
 import { appendDictation, useWhisperDictation } from '../../composables/useWhisperDictation.js'
