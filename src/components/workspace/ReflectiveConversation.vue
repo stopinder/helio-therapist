@@ -1,5 +1,8 @@
 <template>
   <section class="conversation" aria-label="Private reflection">
+    <button type="button" v-if="!turns.length" class="text-action-link" @click="quiet=!quiet">
+      {{quiet?'Show a prompt':'Hide prompt'}}
+    </button>
     <div v-if="!turns.length && !quiet" class="space-y-3">
       <h2 class="font-serif text-2xl">Something worth returning to</h2>
       <blockquote v-for="item in moments" :key="item.id">
@@ -21,7 +24,7 @@
         </blockquote>
       </div>
     </div>
-    <p v-if="quiet" class="font-serif text-xl">Take as long as you like.</p>
+
     <div class="relative">
       <textarea
         ref="editor"
@@ -127,15 +130,12 @@
             Save my words privately
           </button>
           <button
-            v-if="!quiet"
+            v-if="writing.trim()"
             class="text-action-link"
             :disabled="!writing.trim()"
             @click="review"
           >
             Explore with AI
-          </button>
-          <button class="text-action-link" @click="quiet = !quiet">
-            {{ quiet ? 'Return to reflection' : 'Stay with this' }}
           </button>
           <button
             v-if="turns.length || writing"
@@ -185,7 +185,7 @@ const props = defineProps(['rows', 'client'])
 const emit = defineEmits(['saved', 'locate', 'active'])
 const writing = ref(''),
   turns = ref([]),
-  quiet = ref(false),
+  quiet = ref(true),
   reviewing = ref(false),
   busy = ref(false),
   index = ref(0),
@@ -321,7 +321,7 @@ function reset() {
   cancel()
   turns.value = []
   writing.value = ''
-  quiet.value = false
+  quiet.value = true
   saved.value = null
 }
 function discard() {
@@ -370,4 +370,5 @@ button:disabled {
   opacity: 0.55;
 }
 </style>
+
 

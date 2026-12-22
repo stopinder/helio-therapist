@@ -155,18 +155,11 @@
             data-testid="document-search"
           />
         </label>
-        <div class="flex flex-wrap gap-2" aria-label="Document filters">
-          <button
-            v-for="item in documentFilters"
-            :key="item.value"
-            type="button"
-            class="rounded-full border px-4 py-2 text-body-sm transition"
-            :class="filter===item.value ? 'border-[#9caf9f] bg-[#e4ebe4] font-semibold text-[#35514b]' : 'border-border bg-surface text-ink-muted hover:text-ink'"
-            @click="filter=item.value"
-          >
-            {{ item.label }}
-          </button>
-        </div>
+        <div><label class="flex items-center gap-2 text-body-sm">Show
+          <select v-model="filter" class="rounded-control border border-border bg-surface p-2 max-w-full">
+            <option v-for="item in documentFilters" :key="item.value" :value="item.value">{{ item.label }}</option>
+          </select>
+        </label></div>
       </div>
 
       <p v-if="filter==='all'" class="text-caption text-ink-muted">Search by client or document to include client records.</p>
@@ -363,3 +356,4 @@ function completionLabel(value) {
 }
 
 </script>
+

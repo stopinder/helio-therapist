@@ -4,7 +4,7 @@
       <h2 class="text-h2" id="new-document-heading">New document</h2>
       <button class="button-secondary" @click="closePicker" :disabled="batchPanel?.busy">Close</button>
     </div>
-    <button type="button" class="text-action-link text-body-sm mb-3" :disabled="batchPanel?.busy" @click="toggleBatch">{{batch?'Back to templates':'Create multiple drafts from one session'}}</button>
+    <button v-if="batch" type="button" class="text-action-link text-body-sm mb-3" :disabled="batchPanel?.busy" @click="toggleBatch">Back to templates</button>
     <template v-if="batch">
       <label v-if="!client" class="block mb-3">Client
         <select v-model="clientId" :disabled="!!batchPanel?.busy || !!batchPanel?.unsaved" class="block w-full p-2 border border-border rounded-control">
@@ -21,7 +21,17 @@
       <button class="text-action-link text-body-sm" @click="compact=false">Change template</button>
       <p class="mt-2 whitespace-pre-line break-words max-h-[30dvh] overflow-auto text-body-sm">{{ choice.body }}</p>
     </div>
+    <div v-else-if="!browse" class="space-y-2">
+      <p v-if="client" class="font-semibold">{{ client.display_name || client.name }}</p>
+      <button v-for="item in common" :key="item.key" type="button"
+        class="flex w-full items-center justify-between rounded-control border border-border p-4 text-left hover:bg-surface-subtle"
+        :aria-pressed="choice?.key===item.key" @click="choice=item; if(client) start()">
+        {{ item.label }} <span aria-hidden="true">{{choice?.key===item.key?'✓':'→'}}</span>
+      </button>
+      <button class="text-action-link py-2" @click="browse=true; choice=null">Browse all templates</button>
+    </div>
     <div v-else>
+      <button class="text-action-link mb-3" @click="browse=false; choice=null">← Common documents</button>
       <nav aria-label="What would you like to prepare?" class="flex flex-wrap gap-2 mb-4">
         <button v-for="group in purposes" :key="group.label" class="min-h-touch rounded-control px-3 text-body-sm font-medium" :aria-pressed="purpose===group"
           :class="purpose===group ? 'bg-state-selected text-action-link' : 'text-ink-secondary hover:bg-surface-subtle'" @click="purpose=group; choice=null">{{ group.label }}</button>
@@ -30,8 +40,8 @@
       <button v-if="!client" class="button-secondary" @click="emit('custom')">+ Custom template</button>
     </TemplateGallery></div>
     <p v-if="choice" class="mt-2 text-body-sm font-semibold">Selected · {{ choice.label }}</p>
-    <p v-if="client" class="mt-4 font-semibold">{{ client.display_name || client.name }}</p>
-    <label v-else-if="choice" class="block mt-4">Save to
+    <p v-if="client && (browse || compact)" class="mt-4 font-semibold">{{ client.display_name || client.name }}</p>
+    <label v-else-if="choice && !client" class="block mt-4">Save to
       <select v-model="clientId" class="w-full border border-border rounded-control p-3 bg-surface">
         <option value="" :disabled="choice.clientOnly">{{ choice.clientOnly?'Choose a client':'Practice library' }}</option>
         <option v-for="person in clients" :key="person.id" :value="person.id">{{ person.display_name || person.name }}</option>
@@ -39,7 +49,8 @@
     </label>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="choice && selected" class="mt-2 text-caption">Choose clinical material in the editor. Nothing is sent to the recipient.</p>
-    <button class="button-primary mt-4 w-full" :disabled="!choice || (choice.clientOnly && !selected)" @click="start">Open editor</button>
+    <button v-if="choice" class="button-primary mt-4 w-full" :disabled="!choice || (choice.clientOnly && !selected)" @click="start">Open editor</button>
+    <button v-if="!choice" type="button" class="block text-action-link text-body-sm mt-4" @click="toggleBatch">Multiple drafts from one session</button>
     </template>
   </dialog>
   <ClientDocumentComposer v-if="writing" :key="writing.id" :client="writing" :client-email="writing.email || ''"
@@ -72,7 +83,10 @@ function openBatchDocuments(){
 const compact=ref(!!props.initial)
 const choice=ref(props.initial), library=ref(props.documents || [])
 const choices=computed(()=>documentChoices(library.value).map(item =>
-  item.key==='across_session_review' ? {...item,label:'Clinical report across sessions'} : item))
+  item.key==='session_summary' ? {...item,label:'Summary for the client'} : item.key==='across_session_review' ? {...item,label:'Clinical report across sessions'} : item))
+const browse=ref(false)
+const common=computed(()=>['session_summary','correspondence','across_session_review']
+  .map(key=>choices.value.find(item=>item.key===key)).filter(Boolean))
 const purposes=[
   {label:'For a client',keys:['session_summary','information_sheet','marketing_letter','correspondence','agreement']},
   {label:'Letters and reports',keys:['gp','referral','correspondence','attendance','progress','across_session_review','other']},
@@ -80,7 +94,7 @@ const purposes=[
   {label:'Reusable templates',custom:true},
   {label:'All'}
 ]
-const purpose=shallowRef(purposes[props.initial ? 4 : 0])
+const purpose=shallowRef(purposes[4])
 const filteredChoices=computed(()=>choices.value.filter(item=>purpose.value.custom ? item.custom || !item.clientOnly :
   !purpose.value.keys || purpose.value.keys.includes(item.key)))
 const clientType=computed(()=> {
@@ -108,3 +122,4 @@ function showDocuments(id=writing.value.id){
   router.push({name:'ClientWorkspace',params:{clientId:id},hash:'#section-documents'})
 }
 </script>
+

@@ -71,6 +71,7 @@ it('keeps unsent writing private and adds to supervision only by request', async
 })
 it('only compares explicitly selected sessions', async () => {
   const w = await open()
+  await btn(w, 'Choose').trigger('click')
   const checks = w.findAll('[type=checkbox]')
   await checks[2].setValue(true)
   expect(btn(w, 'Explore this session').element.disabled).toBe(false)

@@ -35,11 +35,13 @@
       </div>
       <ReflectiveConversation v-show="view==='journal'" :key="client" :client="client" :rows="scope" @active="active=$event" @saved="addWriting" @locate="locate"/>
       <div v-if="active && view!=='journal'"><button class="text-action-link" @click="show('journal')">Return to your unfinished reflection</button></div>
-      <div class="pt-1">
-      </div>
-      <nav class="tabs" aria-label="Reflective practice">
-        <button v-for="(title,key) in views" :key="key" type="button" :aria-pressed="view===key" @click="show(key)">{{title}}</button>
-      </nav>
+      <label class="flex items-center gap-3 text-body-sm">View
+        <select :value="view" @change="show($event.target.value)" class="rounded-control border border-border bg-surface p-2">
+          <option v-for="(title,key) in views" :key="key" :value="key">{{title}}</option>
+        </select>
+      </label>
+      <details ref="previous" :open="view!=='journal'||!!(search||theme||unresolved)" class="space-y-5">
+      <summary class="cursor-pointer font-serif text-xl" v-show="view==='journal'">{{view==='journal'?'Previous reflections':'Explore this view'}} · {{filtered.length}}</summary>
       <details :open="!!(theme||search||unresolved)" class="space-y-3">
       <summary class="cursor-pointer text-action-link">Search and filter entries</summary>
       <div class="flex flex-wrap items-center gap-3">
@@ -55,8 +57,6 @@
         <button v-if="theme||unresolved||search" class="text-action-link underline" @click="clear">Clear filters</button>
       </div>
       </details>
-      <details ref="previous" :open="view!=='journal'||!!(search||theme||unresolved)" class="space-y-5">
-      <summary class="cursor-pointer font-serif text-xl" v-show="view==='journal'">{{view==='journal'?'Previous reflections':'Explore this view'}} · {{filtered.length}}</summary>
       <div v-if="view==='journal'" class="flex flex-wrap items-center gap-3">
 
         <button v-if="recurring.length" class="text-action-link underline" @click="show('patterns')">{{recurring.length}} recurring themes →</button>
@@ -364,3 +364,4 @@ async function select(row) {
   color: white;
 }
 </style>
+

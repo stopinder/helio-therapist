@@ -7,7 +7,7 @@
     <summary v-if="!embedded" class="cursor-pointer text-body-sm font-semibold text-action-link">
       Reflect on my practice
       <span class="ml-1 font-normal text-ink-muted">{{
-        single ? '· This session' : '· Choose sessions'
+        single ? '· This session' : ''
       }}</span>
     </summary>
     <div
@@ -26,7 +26,12 @@
           >My reflective practice ↗</a
         >
       </div>
-      <fieldset v-if="!single && sessions.length" :disabled="locked" class="space-y-2">
+      <p v-if="chosen.length" class="text-caption text-ink-muted">
+        {{ chosen.length===1 ? 'Session' : chosen.length+' sessions' }} · {{ dates }}
+      </p>
+      <details v-if="!single && sessions.length>1" v-show="!locked" :open="picking" @toggle.self="picking=$event.target.open">
+        <summary class="cursor-pointer text-action-link">{{chosen.length?'Change sessions':'Choose sessions'}}</summary>
+      <fieldset :disabled="locked" class="space-y-2">
         <legend class="font-semibold">Which sessions?</legend>
         <div class="flex flex-wrap gap-2">
           <button v-for="option in scopes" :key="option.id" type="button" class="rounded-control border border-border px-3 py-2" :class="scope===option.id ? 'bg-state-selected text-action-link font-semibold' : ''" :aria-pressed="scope===option.id" @click="chooseScope(option.id)">{{ option.label }}</button>
@@ -51,9 +56,7 @@
           </label>
         </div>
       </fieldset>
-      <p v-if="chosen.length" class="text-caption text-ink-muted">
-        {{ dates }}
-      </p>
+      </details>
       <template v-if="!saved">
         <div v-if="ready" class="space-y-3">
           <label class="block font-semibold" :for="inputId">Free writing</label>
@@ -324,7 +327,8 @@ function open(){
   }
 }
 defineExpose({open})
-const scope=ref(props.anchor ? 'one' : 'choose')
+const picking=ref(false), scope=ref('one')
+const initialIds=()=>props.anchor?[props.anchor]:props.sessions.slice(0,1).map(s=>s.id)
 const scopes=computed(()=>[
   {id:'one',label:props.anchor?'This session':'Latest session'},
   ...(props.sessions.length>=3 ? [{id:'three',label:'Last three'}] : []),
@@ -333,12 +337,13 @@ const scopes=computed(()=>[
 ])
 function chooseScope(id){
   if(locked.value)return
+  picking.value=id==='choose'
   scope.value=id
   selection.value=id==='choose'?[]:id==='one'?[props.anchor||props.sessions[0].id]:
     props.sessions.slice(0,id==='three'?3:5).map(s=>s.id)
 }
 const expanded = ref(props.embedded),
-  selection = ref(props.anchor ? [props.anchor] : []),
+  selection = ref(initialIds()),
   answer = ref(null),
   note = ref(''),
   busy = ref(''),
@@ -431,8 +436,9 @@ function reset() {
   note.value = error.value = ''
   saved.value = answer.value = null
   included.value = false
-  selection.value = props.anchor ? [props.anchor] : []
-  scope.value=props.anchor?'one':'choose'
+  selection.value = initialIds()
+  scope.value='one'
+  picking.value=false
   mic.resetError()
 }
 async function generate() {
@@ -531,3 +537,4 @@ async function include() {
   color: currentColor;
 }
 </style>
+
