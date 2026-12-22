@@ -312,7 +312,7 @@
               <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
               <button v-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !isEditingSummary && !summarySaveError" class="button-secondary" @click="preparingClient=true">Prepare for client</button>
               <button v-if="session.status==='completed'" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
-              <button v-else-if="singleNote" class="button-primary" :disabled="transferBlocked" @click="useReviewedNote">{{ reviewSaveBusy ? 'Checking…' : needsTherapistReview ? 'Mark reviewed and use in record' : 'Use in clinical record' }}</button>
+              <button v-else-if="singleNote" class="button-primary" :disabled="transferBlocked" @click="useReviewedNote">{{ reviewSaveBusy ? 'Checking…' : needsTherapistReview ? 'Review complete — use in record' : 'Use in clinical record' }}</button>
               <button v-else-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body" class="button-secondary" @click="activeView='clinical'">Write record separately</button>
               <p v-if="singleNote && summaryReviewError" role="alert" class="w-full text-state-danger">{{summaryReviewError}}</p>
             </div>
@@ -801,6 +801,9 @@ async function loadTranscript(){
     if(requestedId&&!source)throw new Error('The assigned source could not be found. Return to Transcript Inbox to review it.');
     if(source&&(String(source.clientId)!==clientId||String(source.sessionRef)!==sessionRef||(requestedId&&source.id!==requestedId)))throw new Error('This transcript no longer belongs to this encounter. Return to Transcript Inbox to review its assignment.');
     transcript.value=source||null;
+    if(!source && !summaryDocument.value && !prepareRequested.value && route.query.view!=='summary' &&
+       summaryKind.value==='session' && !client.value?.archived && session.value?.id===sessionRef &&
+       session.value.status==='in_progress' && activeView.value==='summary') activeView.value='clinical';
     if(source?.sourceReview?.state==='needs_review' && !sourceReview.value){
       sourceReview.value={message:'Check the linked source before drafting.',sources:[{transcriptId:source.id,state:'needs_review'}]}
     }
@@ -829,5 +832,3 @@ const generatedSummaryLabel = computed(() => {
 const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported transcript encounter':'Session',videoProvider:'zoom',isInPerson:false}});
 onMounted(loadSession);
 </script>
-
-

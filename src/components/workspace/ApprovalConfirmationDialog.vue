@@ -1,6 +1,6 @@
 <template>
   <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-backdrop backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
-    <div class="bg-surface-overlay border border-border rounded-panel shadow-overlay max-w-lg w-full p-6 animate-in fade-in zoom-in duration-200" ref="dialogRef">
+    <div class="bg-surface-overlay border border-border rounded-panel shadow-overlay max-w-2xl max-h-[90dvh] overflow-y-auto w-full p-6 animate-in fade-in zoom-in duration-200" ref="dialogRef" tabindex="-1">
       <h3 id="dialog-title" class="text-h3 font-semibold text-ink mb-4">{{ title }}</h3>
       
       <div class="space-y-4 mb-6">
@@ -8,7 +8,9 @@
           {{ message }}
         </p>
         
-        <ul class="text-caption text-ink-muted space-y-2 list-disc pl-5">
+        <slot />
+        <p v-if="sessionRecord" class="text-caption text-ink-muted">Approval locks this record. Later corrections are added as amendments.</p>
+        <ul v-else class="text-caption text-ink-muted space-y-2 list-disc pl-5">
           <li>Approval creates the official clinical-record version.</li>
           <li>The approved version becomes read-only.</li>
           <li>Future corrections must be made through amendments.</li>
@@ -86,7 +88,7 @@ watch(() => props.isOpen, (newVal) => {
     nextTick(() => {
       if (dialogRef.value) {
         const focusable = dialogRef.value.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-        if (focusable.length > 0) focusable[0].focus();
+        if (props.sessionRecord) dialogRef.value.focus(); else if (focusable.length > 0) focusable[0].focus();
       }
     });
   } else {
@@ -98,4 +100,3 @@ const handleEsc = (e) => {
   if (e.key === 'Escape') close();
 };
 </script>
-

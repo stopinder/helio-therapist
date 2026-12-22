@@ -1,71 +1,11 @@
 <template>
   <div class="space-y-stack-md max-w-4xl mx-auto" data-testid="clinical-summary-workspace">
 
-
-    <!-- Preparation State -->
-    <div v-if="status === 'not_started'" class="bg-surface-elevated rounded-panel p-4">
-      <p class="mb-4 text-body-sm text-ink-secondary">Type, dictate or import notes. Review the record before approving it.</p>
-      <div class="space-y-5">
-
-        <section v-if="reviewedCapture" class="rounded-panel border border-state-info/20 bg-state-info/10 p-4">
-          <p class="text-caption font-semibold uppercase tracking-wider text-state-info">Reviewed Session Capture · AI-assisted source</p>
-          <h4 class="mt-1 text-body font-semibold text-ink">Reviewed Session Capture available</h4>
-          <p class="mt-1 text-body-sm text-ink-secondary">Choose the fields to carry into this session’s editable draft. Starting a draft does not approve the record.</p>
-          <div class="mt-4 grid gap-3">
-            <label v-for="(label, key) in summaryFields" :key="key" class="flex items-start gap-3 text-body-sm text-ink-secondary">
-              <input v-model="selectedCaptureFields" type="checkbox" :value="key" class="mt-1 h-4 w-4 rounded border-border text-action-link focus:ring-state-focus-ring" />
-              <span><strong class="font-medium text-ink">{{ label }}</strong><span class="block mt-0.5 line-clamp-2">{{ reviewedCapture.content[key] || 'No supported material' }}</span></span>
-            </label>
-          </div>
-        </section>
-
-        <p v-if="captureLoadError" class="text-body-sm text-state-danger" role="alert">{{ captureLoadError }}</p>
-
-        <div class="flex flex-col gap-4">
-          <button 
-            @click="reviewedCapture ? prepareDraftFromCapture() : prepareDraft()"
-            :disabled="!canPrepareDraft"
-            class="w-full py-3 bg-action-link text-on-action font-medium rounded-control flex items-center justify-center gap-2 transition-all hover:bg-action-link-hover focus-visible:ring-2 focus-visible:ring-state-focus-ring focus-visible:outline-none"
-            :class="{ 'opacity-50 cursor-not-allowed': !canPrepareDraft }"
-          >
-            {{ reviewedCapture ? 'Prepare draft from reviewed Session Capture' : 'Start draft' }}
-          </button>
-          
-          <NoticeBanner 
-            message="AI-assisted content must be reviewed and approved by the therapist before it becomes part of the clinical record."
-          >
-            <p class="text-caption text-ink-muted italic border-t border-border pt-2 mt-2">
-              Therapist reflection is private working material and is not automatically included in the clinical record.
-            </p>
-          </NoticeBanner>
-        </div>
-      </div>
-    </div>
-
-    <!-- Workflow Active states -->
-    <div v-else-if="status !== 'not_started'" class="space-y-stack-lg">
-      <!-- Workflow Indicator -->
-      <div class="bg-surface-elevated rounded-panel p-4 pb-2">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-h2 font-semibold text-ink editorial-heading" ref="mainHeading">{{ pageTitle }}</h2>
-          <StatusBadge :status="status" :label="statusLabel" />
-        </div>
-        <ClinicalWorkflowIndicator :state="status" />
-      </div>
-
-      <!-- Draft & Review Area -->
+    <div ref="mainHeading" class="space-y-stack-lg">
       <div v-if="['draft', 'ready_for_review'].includes(status)" class="bg-surface-elevated rounded-panel p-4">
-        <NoticeBanner 
-          v-if="status === 'draft'"
-          type="info" 
-          message="This is a working draft and is not yet part of the clinical record."
-          icon="✨"
-        >
-          <p class="text-caption text-ink-muted italic">Therapist reflection is private working material and is not automatically included.</p>
-        </NoticeBanner>
-
-        <section v-if="reviewedCapture && status === 'draft'" class="mb-8 rounded-panel border border-state-info/20 bg-state-info/10 p-4">
-          <p class="text-caption font-semibold uppercase tracking-wider text-state-info">From reviewed Session Capture</p>
+        <p v-if="captureLoadError" role="alert">{{ captureLoadError }}</p>
+        <details v-if="reviewedCapture && status === 'draft'" class="mb-8 rounded-panel border border-state-info/20 bg-state-info/10 p-4">
+          <summary class="cursor-pointer text-action-link">Add from reviewed session capture</summary>
           <p class="mt-1 text-body-sm text-ink-secondary">Use or replace individual draft fields. Session Capture remains separate and unchanged.</p>
           <div class="mt-4 grid gap-3">
             <div v-for="(label, key) in summaryFields" :key="key" class="flex flex-wrap items-start justify-between gap-3 border-t border-state-info/10 pt-3 first:border-0 first:pt-0">
@@ -74,33 +14,7 @@
               <span v-else-if="reviewedCapture.content[key]" class="text-caption font-medium text-state-success">In draft</span>
             </div>
           </div>
-        </section>
-
-        <!-- Review Panel -->
-        <div v-if="status === 'ready_for_review'" class="mb-8 p-6 bg-state-selected border border-action-link/30 rounded-panel">
-          <h4 class="text-body-sm font-bold text-action-link uppercase tracking-wider mb-2">Review and save</h4>
-          <p class="text-body-sm text-ink-secondary mb-6">
-            Check the record for accuracy. Approving it locks the record and completes the session.
-          </p>
-          <div class="space-y-4">
-            <div class="flex gap-3">
-              <button 
-                @click="openApprovalDialog"
-                :disabled="submitting"
-                class="px-inline-lg py-3 bg-action-primary text-on-action text-body-sm font-bold rounded-control hover:bg-action-primary-hover transition-all disabled:opacity-50 shadow-sm"
-              >
-                {{ submitting ? 'Processing...' : 'Continue to approval' }}
-              </button>
-              <button 
-                @click="status = 'draft'"
-                :disabled="submitting"
-                class="px-inline-lg py-3 bg-surface border border-border text-body-sm font-medium text-ink rounded-control hover:bg-state-hover transition-colors disabled:opacity-50"
-              >
-                Return to Draft
-              </button>
-            </div>
-          </div>
-        </div>
+        </details>
 
         <details ref="importPanel" v-if="status === 'draft'" class="my-4 rounded-panel border border-border bg-surface-subtle" @toggle="focusImport">
           <summary class="cursor-pointer px-4 py-3 text-action-link font-semibold">Paste or import text{{ fileText.trim() ? ' · Pending' : '' }}</summary>
@@ -129,15 +43,14 @@
         <div v-if="incomingNote" class="mb-4 space-y-3 rounded-panel border border-border p-4">
           <p>Your record already has text. Keep it or append the reviewed note below.</p>
           <pre class="whitespace-pre-wrap max-h-48 overflow-auto text-body-sm">{{ incomingNote }}</pre>
-          <button type="button" class="button-secondary" :disabled="submitting || dictation.busy.value" @click="appendNote">Append to session themes</button>
+          <button type="button" class="button-secondary" :disabled="submitting || dictation.busy.value" @click="appendNote">Append to clinical note</button>
           <button type="button" class="text-action-link" @click="incomingNote=''">Keep existing record</button>
         </div>
         <p v-if="noteMessage" role="status" class="mb-3 text-body-sm">{{ noteMessage }}</p>
-        <button v-if="noteMode && status==='draft'" class="text-action-link mb-4" @click="showFields=!showFields">{{showFields?'Hide empty sections':'Add other clinical sections'}}</button>
         <!-- Editor Fields -->
         <div class="grid grid-cols-1 gap-6">
-          <div v-for="(label, key) in summaryFields" :key="key" v-show="!noteMode || showFields || key==='sessionThemes' || summaryData[key]" class="space-y-2">
-            <label :for="key" class="text-body-sm font-bold text-ink uppercase tracking-wider">
+          <div v-for="(label, key) in visibleFields" :key="key" class="space-y-2">
+            <label :for="key" class="text-body-sm font-semibold text-ink">
               {{ label }}
             </label>
             <div class="relative">
@@ -145,9 +58,11 @@
                 ref="firstField"
                 :id="key"
                 v-model="summaryData[key]"
-                @input="onClinicalFieldEdited(key)"
-                :rows="noteMode && key==='sessionThemes' ? 16 : 4"
-                :disabled="dictation.busy.value || submitting"
+                @focus="!expanded.includes(key) && expanded.push(key)" @input="onClinicalFieldEdited(key)"
+                :rows="key==='sessionThemes' ? 8 : 3"
+                style="field-sizing: content; min-height: 5rem"
+                :placeholder="key==='sessionThemes' ? 'Write, paste or dictate what matters from this session…' : ''"
+                :disabled="dictation.busy.value || submitting || status!=='draft'"
                 class="w-full p-3 pr-12 rounded-control border border-border bg-surface focus:ring-2 focus:ring-action-link focus:border-action-link outline-none transition-all text-body-sm text-ink disabled:opacity-60"
               ></textarea>
               <div v-if="status === 'draft'" class="absolute bottom-2 right-2">
@@ -163,7 +78,15 @@
             <p v-if="dictationTargetKey === key && dictation.error.value" class="text-caption text-state-danger" role="alert">{{ dictation.error.value }}</p>
           </div>
         </div>
-
+        <div v-if="status==='draft'" class="mt-4 flex flex-wrap gap-3 text-body-sm">
+          <button v-for="key in ['riskSafeguarding','planNextSession'].filter(k => !visibleFields[k])"
+            :key="key" type="button" class="text-action-link" @click="addSection(key)">+ {{ summaryFields[key] }}</button>
+          <details v-if="moreSections.length">
+            <summary class="cursor-pointer text-action-link">More sections</summary>
+            <button v-for="key in moreSections" :key="key" type="button" class="block py-2 text-action-link"
+              @click="addSection(key)">+ {{ summaryFields[key] }}</button>
+          </details>
+        </div>
         <!-- Legacy Plain Text Display in Editor -->
         <div v-if="legacyNotes" class="mt-8 pt-8 border-t border-border">
           <h4 class="text-caption font-bold text-ink-muted uppercase tracking-wider mb-4">Legacy Session Notes</h4>
@@ -171,13 +94,6 @@
             {{ legacyNotes }}
           </div>
         </div>
-
-        <!-- Local persistence notice -->
-        <NoticeBanner 
-          class="mt-8 mb-0"
-          message="Your changes are saved as a draft on the session record."
-          icon="📋"
-        />
 
         <label v-if="hasAcceptedSuggestions && status === 'draft'" class="mt-6 flex items-start gap-3 rounded-panel border border-border p-4 text-body-sm">
           <input type="checkbox" v-model="evidenceReviewed" class="mt-1 h-4 w-4" />
@@ -201,7 +117,7 @@
             :disabled="reading || !!fileText.trim() || !hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
             class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm disabled:opacity-50"
           >
-            Review draft
+            Review and approve
           </button>
         </div>
       </div>
@@ -313,7 +229,7 @@
 
           <div class="space-y-6">
             <div class="space-y-2">
-              <label for="amendment-reason" class="text-body-sm font-bold text-ink uppercase tracking-wider">Amendment Reason</label>
+              <label for="amendment-reason" class="text-body-sm font-semibold text-ink">Amendment Reason</label>
               <div class="relative">
                 <textarea
                   id="amendment-reason"
@@ -327,7 +243,7 @@
               </div>
             </div>
             <div class="space-y-2">
-              <label for="amendment-content" class="text-body-sm font-bold text-ink uppercase tracking-wider">Amendment Content</label>
+              <label for="amendment-content" class="text-body-sm font-semibold text-ink">Amendment Content</label>
               <div class="relative">
                 <textarea
                   id="amendment-content"
@@ -374,8 +290,16 @@
       confirm-button-label="Approve record and complete session"
       message="Approve this clinical record and complete the session?"
       @confirm="confirmApproval"
-      @close="isApprovalDialogOpen = false"
-    />
+      @close="isApprovalDialogOpen = false; if (!submitting) status = 'draft'" 
+    >
+      <div class="space-y-4 break-words">
+        <section v-for="(label,key) in filledFields" :key="key">
+          <h4 class="font-semibold">{{ label }}</h4>
+          <p class="whitespace-pre-wrap">{{ summaryData[key] }}</p>
+        </section>
+        <section v-if="legacyNotes"><h4>Earlier notes</h4><p class="whitespace-pre-wrap">{{ legacyNotes }}</p></section>
+      </div>
+    </ApprovalConfirmationDialog>
   </div>
 </template>
 
@@ -407,7 +331,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:session']);
 
-const status = ref('not_started');
+const status = ref('draft');
 const saveMessage = ref('');
 const firstField = ref(null);
 const mainHeading = ref(null);
@@ -417,7 +341,6 @@ const submitting = ref(false);
 const legacyNotes = ref('');
 const dictationTargetKey = ref('');
 const reviewedCapture = ref(null);
-const selectedCaptureFields = ref([]);
 const captureLoadError = ref('');
 const acceptedEvidence = reactive({});
 const evidenceReviewed = ref(false);
@@ -490,14 +413,25 @@ function appendFile() {
   clearFile()
 }
 
+// Keep the stored key for compatibility with existing records.
+const expanded = ref([])
+const filledFields = computed(() => Object.fromEntries(Object.entries(summaryFields).filter(([key]) => summaryData[key]?.trim?.())))
+const visibleFields = computed(() => Object.fromEntries(Object.entries(summaryFields).filter(([key]) =>
+  key==='sessionThemes' || expanded.value.includes(key) || filledFields.value[key])))
+const moreSections = computed(() => Object.keys(summaryFields).filter(key =>
+  !visibleFields.value[key] && !['riskSafeguarding','planNextSession'].includes(key)))
+function addSection(key) {
+  if (!expanded.value.includes(key)) expanded.value.push(key)
+  nextTick(() => document.getElementById(key)?.focus())
+}
 const summaryFields = {
+  sessionThemes: 'Clinical note',
   presentingConcerns: 'Presenting concerns',
-  sessionThemes: 'Session themes',
   interventionsUsed: 'Interventions used',
   clientResponse: 'Client response',
   riskSafeguarding: 'Risk and safeguarding',
-  progressGoals: 'Progress toward goals',
-  planNextSession: 'Plan for next session'
+  progressGoals: 'Changes or developments',
+  planNextSession: 'Anything to carry forward?'
 };
 
 const summaryData = reactive({
@@ -530,9 +464,6 @@ async function loadReviewedCapture() {
     const capture = await getSessionCapture({ sessionId, clientId });
     if(version!==captureRequestVersion||props.session.id!==sessionId||props.session.clientId!==clientId)return;
     reviewedCapture.value = capture?.status === 'reviewed' ? capture : null;
-    selectedCaptureFields.value = reviewedCapture.value
-      ? Object.keys(summaryFields).filter(key => reviewedCapture.value.content[key])
-      : [];
   } catch (error) {
     if(version!==captureRequestVersion)return;
     console.error('Failed to load reviewed Session Capture:', error);
@@ -567,7 +498,7 @@ const loadFromSession = () => {
   }
 
   if (!props.session.notes) {
-    status.value = 'not_started';
+    status.value = 'draft';
     return;
   }
 
@@ -579,10 +510,6 @@ const loadFromSession = () => {
           summaryData[key] = parsed[key];
         }
       });
-      // If we have content, move to draft state automatically if it was not_started
-      if (status.value === 'not_started' && Object.values(summaryData).some(v => v)) {
-        status.value = 'draft';
-      }
       legacyNotes.value = parsed.legacyNotes || '';
       clearAcceptedEvidence();
       const provenance = parsed.aiSuggestionProvenance;
@@ -604,7 +531,7 @@ const loadFromSession = () => {
 // Re-load if session changes externally (e.g. from another tab/component)
 watch([() => props.session?.id, () => props.session?.clientId], () => {
   clearFile()
-  status.value='not_started';Object.keys(summaryData).forEach(key=>summaryData[key]='');legacyNotes.value='';reviewedCapture.value=null;selectedCaptureFields.value=[];captureLoadError.value='';
+  expanded.value=[];incomingNote.value='';noteMessage.value='';isApprovalDialogOpen.value=false;status.value='draft';Object.keys(summaryData).forEach(key=>summaryData[key]='');legacyNotes.value='';reviewedCapture.value=null;captureLoadError.value='';
   clearAcceptedEvidence();
   loadFromSession();void loadReviewedCapture();
 });
@@ -689,11 +616,6 @@ const recordHistory = computed(() => {
   return history;
 });
 
-const canPrepareDraft = computed(() => {
-  // Allow starting a draft even if source material is not yet verified for this sprint
-  return status.value === 'not_started';
-});
-
 const statusLabel = computed(() => {
   switch (status.value) {
     case 'not_started': return 'Not Started';
@@ -719,13 +641,13 @@ const pageTitle = computed(() => {
   }
 });
 
-const incomingNote=ref(''),noteMessage=ref(''),noteMode=ref(false),showFields=ref(false)
+const incomingNote=ref(''),noteMessage=ref('')
 function useNote(id,body){
   if(id!==props.session.id || !body?.trim() || !['not_started','draft'].includes(status.value) ||
      props.session.status==='completed' || submitting.value || dictation.busy.value || isApprovalDialogOpen.value)return false
   status.value='draft'
   reviewConfirmed.value=false
-  noteMode.value=true
+
   incomingNote.value=''
   noteMessage.value=''
   if(summaryData.sessionThemes.includes(body)){
@@ -745,26 +667,12 @@ function appendNote(){
     onClinicalFieldEdited('sessionThemes')
   }
   incomingNote.value=''
-  noteMessage.value='Reviewed wording added to Session themes. Edit it here, then save or review your draft.'
+  noteMessage.value='Reviewed note added. Edit it here before approval.'
 }
 defineExpose({useNote})
-const prepareDraft = async () => {
-  status.value = 'draft';
-  scrollAndFocus();
-};
-
-const prepareDraftFromCapture = async () => {
-  if (!reviewedCapture.value) return prepareDraft();
-  for (const key of selectedCaptureFields.value) {
-    if (reviewedCapture.value.content[key] && !summaryData[key]) summaryData[key] = reviewedCapture.value.content[key];
-  }
-  status.value = 'draft';
-  scrollAndFocus();
-};
-
 function useCaptureField(key) {
   const suggestion = reviewedCapture.value?.content?.[key];
-  if (suggestion) { summaryData[key] = suggestion;delete acceptedEvidence[key];evidenceReviewed.value=false; }
+  if (suggestion && (!summaryData[key] || window.confirm('Replace the existing text in this section?'))) { summaryData[key] = suggestion;delete acceptedEvidence[key];evidenceReviewed.value=false; }
 }
 
 function toggleDictation(key) {
@@ -816,18 +724,14 @@ const saveDraft = async () => {
 };
 
 const hasNoteText=computed(()=>Object.values(summaryData).some(v=>typeof v==='string' && v.trim()) || !!legacyNotes.value?.trim?.())
-const markReady = () => {
+const markReady = async () => {
   if (reading.value || fileText.value.trim() || !hasNoteText.value || incomingNote.value || dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
   reviewConfirmed.value=false;
   status.value = 'ready_for_review';
-  scrollAndFocus();
-};
-
-const openApprovalDialog = async () => {
   if(status.value!=='ready_for_review' || incomingNote.value || props.session.status==='completed')return;
   if(hasAcceptedSuggestions.value && !evidenceReviewed.value)return;
   // Always save latest draft before opening approval dialog to ensure data is persistent
-  if(!await saveDraft()) return;
+  if(!await saveDraft()) { status.value='draft'; return; }
   await nextTick();
   if(status.value!=='ready_for_review')return;
   isApprovalDialogOpen.value = true;
@@ -861,6 +765,7 @@ const confirmApproval = async () => {
     status.value = 'approved_record';
     scrollAndFocus();
   } catch (error) {
+    status.value='draft';
     console.error('Failed to approve clinical record:', error);
     if (error.code === 'SESSION_CONFLICT') {
       saveMessage.value = 'Conflict: Session was updated in another tab.';
@@ -919,4 +824,3 @@ const scrollAndFocus = () => {
   50% { opacity: .5; }
 }
 </style>
-

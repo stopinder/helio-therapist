@@ -71,7 +71,7 @@ const props = defineProps({
   session: { type: Object, required: true },
   therapistName: { type: String, default: '' }
 })
-const summaryFields = { presentingConcerns:'Presenting concerns', sessionThemes:'Session themes', interventionsUsed:'Interventions used', clientResponse:'Client response', riskSafeguarding:'Risk and safeguarding', progressGoals:'Progress toward goals', planNextSession:'Plan for next session' }
+const summaryFields = { sessionThemes:'Clinical note', presentingConcerns:'Presenting concerns', interventionsUsed:'Interventions used', clientResponse:'Client response', riskSafeguarding:'Risk and safeguarding', progressGoals:'Changes or developments', planNextSession:'Anything to carry forward?' }
 const amendments = ref([]), editing = ref(false), saving = ref(false), reviewConfirmed = ref(false), loadError = ref(''), saveError = ref('')
 const dictationTargetKey = ref('')
 const draft = reactive({ reason:'', content:'' })
