@@ -31,19 +31,19 @@
         @client-updated="client = $event"
       >
         <template #actions>
-          <button v-if="sessions.length && !isPanelOpen" class="button-secondary" @click="togglePanel()">Ask Helios</button>
+          <button v-if="sessions.length && !isPanelOpen" class="workspace-link" @click="togglePanel()">Ask Helios</button>
         </template>
       </ClientWorkspaceHeader>
 
-      <div class="flex-1 overflow-auto p-inline-lg py-stack-lg">
+      <div class="flex-1 overflow-auto workspace-content">
         <div class="mx-auto max-w-6xl space-y-stack-md">
           <div v-if="client.archived" class="rounded-panel border border-border bg-surface-elevated px-inline-lg py-stack-md text-body-sm text-ink-secondary">
             <strong class="text-ink">Archived client.</strong> Historical records remain available. Restore the client before opening a session, joining a meeting, or scheduling a new appointment.
           </div>
 
-          <section v-if="isSampleClient" class="rounded-panel border border-action-link/20 bg-state-selected px-inline-lg py-2 text-body-sm" data-testid="sample-client-guide">
+          <section v-if="isSampleClient" class="rounded-control bg-state-selected px-4 py-2 text-body-sm" data-testid="sample-client-guide">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <strong>Exploring sample practice · Fictional data</strong>
+              <strong>Sample practice · Fictional data</strong>
               <router-link v-if="isDaniel && guideOpen" :to="{path:'/supervision/my-practice',query:{client:client.id}}" class="text-action-link underline">Open Daniel’s reflective journal →</router-link>
               <router-link v-if="guideOpen" class="text-action-link underline" to="/clients?start=new">Start my own practice →</router-link>
               <button type="button" class="text-action-link" :aria-expanded="guideOpen" @click="guideOpen = !guideOpen">{{ guideOpen ? 'Dismiss guide' : 'Show guide' }}</button>
@@ -80,7 +80,7 @@
 
           <nav aria-label="Client workspace sections" class="flex flex-wrap gap-x-inline-md gap-y-stack-xs border-b border-border-muted">
             <button v-for="section in workspaceSections" :key="section.id" type="button"
-              class="border-b-2 px-inline-sm py-stack-xs text-body-sm font-medium"
+              class="border-b-2 min-h-touch px-inline-sm py-stack-xs text-body-sm font-medium"
               :class="activeWorkspaceSection === section.id ? 'border-action-link text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
               :aria-current="activeWorkspaceSection === section.id ? 'page' : undefined"
               @click="openWorkspaceSection(section.id, false)">{{ section.label }}</button>
@@ -96,7 +96,7 @@
                 {{ formatSessionDate(item.startedAt) }} · {{ humanReadableState(item) }}
               </button>
             </div>
-            <div class="clinical-overview grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div class="clinical-overview grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div class="min-w-0">
             <CurrentCareFocus
               :key="`${route.params.clientId}:${careRefreshKey}`"
@@ -176,7 +176,6 @@
                 <button type="button" class="flex w-full items-center justify-between gap-inline-md px-inline-lg py-stack-md text-left" :aria-expanded="transcriptsOpen" @click="transcriptsOpen=!transcriptsOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Transcript sources</h3>
-                    <p class="mt-1 text-caption text-ink-muted">View original transcript text or correct its session link when needed.</p>
                   </div>
                   <span class="text-body-sm font-semibold text-action-link">{{ transcriptsOpen ? 'Hide' : 'Open' }}</span>
                 </button>
@@ -189,15 +188,13 @@
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="measuresOpen" @click="measuresOpen=!measuresOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Measures</h3>
-                    <p class="mt-1 text-caption text-ink-muted">Outcome measures and scores, when you need them.</p>
                   </div>
                   <span class="text-body-sm font-semibold text-action-link">{{ measuresOpen ? 'Hide' : 'Open' }}</span>
                 </button>
                 <div v-if="measuresOpen" class="border-t border-border-muted px-inline-lg py-stack-lg"><ClientMeasuresPanel :client="client" /></div>
               </section>
               <section v-if="meaningfulTimelineEvents.length" id="section-timeline" class="border-b border-border-muted px-inline-lg py-stack-lg">
-                <h3 class="text-h3 font-semibold text-ink">Meaningful timeline</h3>
-                <p class="mt-1 text-caption text-ink-muted">Milestones and changes that add something beyond the session list.</p>
+                <h3 class="text-h3 font-semibold text-ink">Timeline</h3>
                 <div class="mt-stack-md space-y-0">
                   <TimelineItem
                     v-for="(event, index) in meaningfulTimelineEvents"
@@ -236,7 +233,6 @@
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="resourcesOpen" @click="resourcesOpen=!resourcesOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Resources</h3>
-                    <p class="mt-1 text-caption text-ink-muted">Materials and activities sent to this client.</p>
                   </div>
                   <span class="text-body-sm font-semibold text-action-link">{{ resourcesOpen ? 'Hide' : 'Open' }}</span>
                 </button>
@@ -247,7 +243,6 @@
                 <button type="button" class="flex w-full items-center justify-between px-inline-lg py-stack-md text-left" :aria-expanded="detailsOpen" @click="detailsOpen=!detailsOpen">
                   <div>
                     <h3 class="text-h3 font-semibold text-ink">Client details</h3>
-                    <p class="mt-1 text-caption text-ink-muted">Contact, emergency and administrative information.</p>
                   </div>
                   <span class="text-body-sm font-semibold text-action-link">{{ detailsOpen ? 'Hide' : 'Open' }}</span>
                 </button>

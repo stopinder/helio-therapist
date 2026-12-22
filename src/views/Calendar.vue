@@ -73,7 +73,7 @@
           <!-- Google Sync State in Sidebar -->
           <div
               v-if="isGoogleConnected || googleLoading || googleError"
-              class="p-inline-sm py-stack-sm rounded-panel border border-border-muted bg-surface-subtle space-y-2"
+              class="p-inline-sm py-stack-sm rounded-control bg-surface-subtle space-y-2"
           >
             <div class="flex items-center justify-between">
               <span class="text-caption font-bold text-ink-muted uppercase">
@@ -135,7 +135,7 @@
 
           <!-- Today Section -->
           <section class="space-y-stack-sm">
-            <h3 class="text-caption font-bold text-ink-muted uppercase tracking-widest">
+            <h3 class="text-caption font-semibold text-ink-muted uppercase tracking-wider">
               Today
             </h3>
 
@@ -185,7 +185,7 @@
 
           <!-- Upcoming Section -->
           <section class="space-y-stack-sm">
-            <h3 class="text-caption font-bold text-ink-muted uppercase tracking-widest">
+            <h3 class="text-caption font-semibold text-ink-muted uppercase tracking-wider">
               Upcoming
             </h3>
 
@@ -290,7 +290,7 @@
           </h2>
 
           <div
-              class="flex items-center bg-surface-muted rounded-control p-0.5 border border-border-muted"
+              class="flex items-center bg-surface-muted rounded-control p-0.5"
           >
             <button
                 @click="move(-1)"
@@ -320,7 +320,7 @@
         <div class="flex items-center gap-inline-sm">
           <!-- View Switcher -->
           <div
-              class="bg-surface-muted rounded-control p-0.5 flex border border-border-muted"
+              class="bg-surface-muted rounded-control p-0.5 flex"
           >
             <button
                 v-for="mode in ['day', 'week', 'month']"

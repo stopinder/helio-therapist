@@ -23,8 +23,8 @@
     </div>
     <div v-else>
       <nav aria-label="What would you like to prepare?" class="flex flex-wrap gap-2 mb-4">
-        <button v-for="group in purposes" :key="group.label" class="button-secondary" :aria-pressed="purpose===group"
-          :class="purpose===group ? 'ring-2 ring-action-link' : ''" @click="purpose=group; choice=null">{{ group.label }}</button>
+        <button v-for="group in purposes" :key="group.label" class="min-h-touch rounded-control px-3 text-body-sm font-medium" :aria-pressed="purpose===group"
+          :class="purpose===group ? 'bg-state-selected text-action-link' : 'text-ink-secondary hover:bg-surface-subtle'" @click="purpose=group; choice=null">{{ group.label }}</button>
       </nav>
       <TemplateGallery :key="purpose.label" picker :items="filteredChoices" :selected="choice" @choose="choice=$event">
       <button v-if="!client" class="button-secondary" @click="emit('custom')">+ Custom template</button>

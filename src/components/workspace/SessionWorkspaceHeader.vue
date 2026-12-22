@@ -1,6 +1,6 @@
 <template>
-  <header class="bg-surface border-b border-border-muted px-inline-lg py-stack-md">
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-stack-md">
+  <header class="bg-surface border-b border-border-muted workspace-bar">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
       <div class="flex items-center gap-inline-md">
         <RouterLink
             :to="`/clients/${session.clientId}`"
@@ -97,4 +97,3 @@ const videoLabel = computed(() =>
         })
 )
 </script>
-

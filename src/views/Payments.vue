@@ -281,12 +281,12 @@ function download() {
       <div
         v-for="(group, currency) in totals"
         :key="currency"
-        class="grid grid-cols-2 md:flex gap-3"
+        class="grid grid-cols-2 md:flex flex-wrap gap-4 bg-surface-elevated rounded-panel p-4"
       >
         <div
           v-for="(amount, title) in group"
           :key="title"
-          class="flex-1 rounded-panel bg-surface-elevated border border-border-muted p-4"
+          class="flex-1 min-w-0 break-words"
         >
           <div class="text-ink-muted">{{ title }}</div>
           <strong class="text-xl tabular-nums">{{
@@ -336,7 +336,7 @@ function download() {
         <button type="button" @click="editing = null">Cancel</button>
       </form>
       <div
-        class="overflow-x-auto rounded-panel border border-border-muted bg-surface-elevated"
+        class="overflow-x-auto rounded-panel bg-surface-elevated"
       >
         <table class="w-full text-left">
           <thead>

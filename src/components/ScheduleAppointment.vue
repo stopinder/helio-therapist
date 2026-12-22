@@ -1,7 +1,7 @@
 <template>
   <section class="max-w-3xl mx-auto px-4 py-8 md:px-8 md:py-10" data-testid="schedule-appointment-workspace">
-    <header class="mb-6"><h1 class="type-h1 text-ink">Schedule an appointment</h1></header>
-    <div class="rounded-xl border border-border bg-surface p-5 md:p-6">
+    <header class="mb-4"><h1 class="type-h1 text-ink">Schedule an appointment</h1></header>
+    <div class="py-2">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
         <label for="schedule-client" class="block min-w-0 flex-1 type-body-sm font-semibold text-ink">Existing client
           <select id="schedule-client" v-model="clientId" :disabled="clientsLoading || loading || !!bookingUrl" class="mt-2 block w-full rounded-control border border-border bg-surface-elevated px-3 py-2.5 font-normal text-ink"><option value="">{{ clientsLoading ? 'Loading clients…' : 'Choose a client' }}</option><option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option></select>
@@ -10,8 +10,8 @@
       </div>
       <p v-if="!clientsLoading && !clients.length" class="type-body-sm text-ink-muted mt-3">No client records yet. Add a client here to create a booking that will be linked to their Helios record.</p><p v-if="error" class="type-body-sm text-state-danger mt-3" role="alert">{{ error }}</p>
       <div v-if="clientId && !bookingUrl" class="mt-5 grid gap-3 sm:grid-cols-2">
-        <button type="button" class="rounded-xl border border-border p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('therapist')"><span class="block type-body-sm font-semibold text-ink">Choose a time</span><span class="block type-body-sm text-ink-secondary mt-1">Book directly in Zoom Scheduler.</span></button>
-        <button type="button" class="rounded-xl border border-border p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('client')"><span class="block type-body-sm font-semibold text-ink">Let the client choose</span><span class="block type-body-sm text-ink-secondary mt-1">Create a private booking link.</span></button>
+        <button type="button" class="rounded-control bg-surface-elevated border border-border-muted p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('therapist')"><span class="block type-body-sm font-semibold text-ink">Choose a time</span><span class="block type-body-sm text-ink-secondary mt-1">Book directly in Zoom Scheduler.</span></button>
+        <button type="button" class="rounded-control bg-surface-elevated border border-border-muted p-4 text-left hover:border-action-link disabled:opacity-50" :disabled="loading" @click="createBookingLink('client')"><span class="block type-body-sm font-semibold text-ink">Let the client choose</span><span class="block type-body-sm text-ink-secondary mt-1">Create a private booking link.</span></button>
       </div>
       <p v-if="loading" class="type-body-sm text-ink-muted mt-4">Preparing scheduling…</p>
       <div v-if="bookingUrl && mode === 'client'" class="mt-5 rounded-lg bg-surface-subtle border border-border-muted p-4" role="status">

@@ -5,7 +5,7 @@
     <SurfaceCard v-if="!loading && !scheduleError && isNewWorkspace" class="border-accent/15 bg-accent/5">
       <p class="type-eyebrow text-ink-muted">Getting started</p>
       <h2 class="mt-2 type-body-medium text-ink">Explore a sample session or add your first client</h2>
-      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">See how a fictional session becomes a reviewed note. No connections or real client details needed.</p>
+      <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Try a fictional session without connecting any services.</p>
       <div class="mt-4 flex flex-wrap gap-2"><AppButton variant="primary" :disabled="preparing" @click="explore">{{ preparing ? 'Preparing…' : 'Explore sample practice' }}</AppButton><AppButton to="/clients?start=new">Add first client</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
       <p v-if="sampleError" role="alert">Couldn’t open the example. <router-link to="/clients" class="underline">Open Clients</router-link></p>
     </SurfaceCard>
@@ -13,9 +13,9 @@
     <router-link v-if="sampleIds.length" class="inline-flex text-action-link underline" to="/clients?practice=sample">Return to sample practice</router-link>
 
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-9 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
       <section class="lg:col-span-2 space-y-4">
-        <SectionHeader title="Today"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
+        <SectionHeader title="Appointments"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
         <p v-if="googleError && !scheduleError" role="alert" class="type-ui text-ink-secondary">
           Google Calendar may be incomplete.
           <router-link v-if="googleError === 'RECONNECT_REQUIRED'" to="/settings" class="underline">Reconnect in Settings</router-link>
@@ -25,9 +25,9 @@
         <SurfaceCard v-else-if="loading || (googleLoading && !todayEvents.length)" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
         <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
         <div v-else class="space-y-2.5">
-          <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap md:flex-nowrap items-center justify-between gap-4 group">
+          <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap items-center justify-between gap-4 group">
             <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div v-if="event.allDay || event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
-            <div class="flex items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Open session' }}</AppButton></div>
+            <div class="flex flex-wrap items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Open session' }}</AppButton></div>
             <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open the session workspace. Please try again.</p>
           </SurfaceCard>
         </div>
@@ -36,8 +36,8 @@
 
       <aside class="space-y-6">
     <section aria-label="Zoom imports" class="space-y-2">
-      <SurfaceCard tone="base" compact class="border-accent/20 bg-accent/5">
-              <div class="flex items-center justify-between gap-4">
+      <SurfaceCard tone="base" compact class="bg-accent/5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div class="flex items-center gap-2 type-ui font-semibold text-ink">
                     <svg aria-hidden="true" class="h-4 w-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -62,12 +62,12 @@
                       <router-link v-else-if="zoomImportResult.count > 1" to="/transcripts" class="text-action-link hover:underline">Review imported notes →</router-link>
                     </div>
                     <span v-else-if="zoomImportResult?.error" class="text-state-danger">{{ zoomImportResult.error }}. </span>
-                    <span v-else>Import notes from recent Zoom meetings.</span>
+
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                   <router-link to="/transcripts" class="type-ui font-medium text-action-link hover:underline">Transcript Inbox</router-link>
-                  <AppButton variant="primary" :disabled="isCheckingZoom" :aria-busy="isCheckingZoom" @click="checkZoomNotes">
+                  <AppButton variant="secondary" :disabled="isCheckingZoom" :aria-busy="isCheckingZoom" @click="checkZoomNotes">
                     {{ isCheckingZoom ? 'Checking…' : 'Check for new notes' }}
                   </AppButton>
                 </div>
@@ -81,7 +81,7 @@
 
             <router-link v-if="unmatchedCount > 0" to="/transcripts?filter=unassigned" class="block focus-visible:rounded-panel">
               <SurfaceCard tone="warning" compact class="border-state-warning-subtle/30 bg-state-warning-subtle/10">
-                <div class="flex items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div class="type-ui font-semibold text-ink">{{ unmatchedCount }} Zoom note{{ unmatchedCount === 1 ? '' : 's' }} need{{ unmatchedCount === 1 ? 's' : '' }} matching</div>
                     <div class="type-metadata text-ink-muted mt-1">Link these to the correct session.</div>

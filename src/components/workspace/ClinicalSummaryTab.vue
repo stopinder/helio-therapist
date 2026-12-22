@@ -16,7 +16,7 @@
           </div>
         </details>
 
-        <details ref="importPanel" v-if="status === 'draft'" class="my-4 rounded-panel border border-border bg-surface-subtle" @toggle="focusImport">
+        <details ref="importPanel" v-if="status === 'draft'" class="my-3 rounded-control bg-surface-subtle" @toggle="focusImport">
           <summary class="cursor-pointer px-4 py-3 text-action-link font-semibold">Paste or import text{{ fileText.trim() ? ' · Pending' : '' }}</summary>
           <div class="space-y-3 px-4 pb-4">
             <div class="flex flex-wrap items-center gap-4">
@@ -100,7 +100,7 @@
           <span>I have checked the suggested wording against its supporting records, including any uncertainty. These are my reviewed clinical notes, not automatically approved AI conclusions.</span>
         </label>
         <p v-if="hasAcceptedSuggestions && !evidenceReviewed && status === 'draft'" class="text-caption text-ink-muted">Review the imported fields before marking the draft ready.</p>
-        <div class="mt-8 pt-6 border-t border-border flex justify-end gap-3">
+        <div class="mt-5 pt-4 border-t border-border-muted flex flex-wrap items-center justify-end gap-3">
           <p v-if="saveMessage" class="text-caption text-state-success font-medium animate-pulse flex-1 self-center" aria-live="polite">
             {{ saveMessage }}
           </p>
@@ -258,7 +258,7 @@
             </div>
           </div>
 
-          <div class="mt-8 pt-6 border-t border-border flex justify-end gap-3">
+          <div class="mt-5 pt-4 border-t border-border-muted flex flex-wrap items-center justify-end gap-3">
             <button 
               @click="saveDraft"
               :disabled="amendmentDictation.busy.value"
@@ -678,7 +678,7 @@ function startGeneratedDraft(id,body,sourceId,generationId){
     reading.value || fileText.value || incomingNote.value || legacyNotes.value || Object.values(summaryData).some(Boolean))return false
   summaryData.sessionThemes=body
   generatedFrom.value={sourceId,generationId}
-  noteMessage.value='AI draft · Check the wording and edit before approval.'
+  noteMessage.value='AI draft · Review before approval.'
   return true
 }
 defineExpose({useNote,startGeneratedDraft})

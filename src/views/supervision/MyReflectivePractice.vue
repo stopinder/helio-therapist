@@ -1,6 +1,6 @@
 <template>
-  <div class="mx-auto max-w-5xl space-y-6 journal-page px-4 pt-4 md:px-9 md:pt-9">
-    <header class="space-y-2 border-b border-border-muted pb-5">
+  <div class="mx-auto max-w-5xl space-y-6 journal-page workspace-content">
+    <header class="space-y-2 pb-1">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="type-page-title text-ink">My reflective practice</h1>
         <div class="flex gap-4 text-action-link text-body-sm">
@@ -8,7 +8,6 @@
           <a href="/supervision/workspace">Supervision ↗</a>
         </div>
       </div>
-      <p class="text-ink-secondary">Write privately, or invite Helios to reflect with you.</p>
     </header>
     <p v-if="loading" role="status">Opening your reflections…</p>
     <div v-else-if="failed" role="alert">
@@ -36,7 +35,7 @@
       </div>
       <ReflectiveConversation v-show="view==='journal'" :key="client" :client="client" :rows="scope" @active="active=$event" @saved="addWriting" @locate="locate"/>
       <div v-if="active && view!=='journal'"><button class="text-action-link" @click="show('journal')">Return to your unfinished reflection</button></div>
-      <div class="border-t border-border-muted pt-4">
+      <div class="pt-1">
       </div>
       <nav class="tabs" aria-label="Reflective practice">
         <button v-for="(title,key) in views" :key="key" type="button" :aria-pressed="view===key" @click="show(key)">{{title}}</button>
@@ -365,5 +364,3 @@ async function select(row) {
   color: white;
 }
 </style>
-
-

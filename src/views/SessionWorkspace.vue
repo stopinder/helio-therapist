@@ -12,12 +12,12 @@
       <SessionWorkspaceHeader :session="workspaceSession" />
       <ClientDocumentComposer v-if="preparingClient" :key="session.id" :client="client" :client-email="client.email || ''" :anchor-id="session.id" :preferred-lens="summaryLens" initial-document-type="session_summary" @close="preparingClient=false" @show-documents="preparingClient=false; router.push({name:'ClientWorkspace',params:{clientId:client.id},hash:'#section-documents'})" />
       <NewDocument v-if="choosingDocument && client && !client.archived" :key="session.id" :client="client" :anchor-id="session.id" @close="choosingDocument=false" />
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-inline-lg py-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-inline-lg py-1">
         <nav class="flex gap-1" aria-label="Session">
           <button v-for="tab in ['Notes','Transcript','Reflection']" :key="tab" type="button"
             :aria-pressed="section===tab" @click="visit(tab)"
-            class="rounded-control px-3 py-2 text-body-sm font-semibold"
-            :class="section===tab ? 'bg-state-selected text-action-link' : 'text-ink-muted hover:bg-surface-subtle'">{{ tab }}</button>
+            class="border-b-2 min-h-touch px-3 text-body-sm font-semibold"
+            :class="section===tab ? 'border-action-link text-action-link' : 'border-transparent text-ink-muted hover:bg-surface-subtle'">{{ tab }}</button>
         </nav>
         <details class="relative">
           <summary class="cursor-pointer text-body-sm text-action-link">More options</summary>
@@ -28,7 +28,7 @@
           </div>
         </details>
       </div>
-      <div ref="sessionScrollContainer" class="flex-1 overflow-auto p-inline-lg py-stack-lg" @scroll.passive="handleSessionScroll">
+      <div ref="sessionScrollContainer" class="flex-1 overflow-auto workspace-content" @scroll.passive="handleSessionScroll">
         <div class="mx-auto max-w-4xl pb-24">
           <section v-if="section==='Transcript'" class="space-y-4">
             <div class="flex justify-between gap-2"><h2 class="text-h2 font-serif">Transcript</h2>
@@ -73,15 +73,15 @@
             <div v-if="visitedRecord" v-show="activeView==='clinical'">
             <div v-if="session.status === 'completed'" class="space-y-6">
 
-              <div data-testid="session-completion-handoff" class="rounded-panel border border-state-success/20 bg-state-success-surface p-6">
+              <div data-testid="session-completion-handoff" class="rounded-control bg-state-success-surface p-4">
                 <h2 class="text-h2 font-semibold text-ink">Approved and locked</h2>
-                <p class="mt-2 text-body-sm text-ink-secondary">Add an amendment to make a correction.</p>
-                <div class="mt-4 flex flex-wrap gap-3">
+                <p class="mt-2 text-body-sm text-ink-secondary">Corrections are saved as amendments.</p>
+                <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <RouterLink class="button-primary" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Therapy Focus'}}">Update Therapy Focus</RouterLink>
-                  <button v-if="!client?.archived" class="button-secondary" @click="preparingClient=true">Prepare for client</button>
-                  <button v-if="!client?.archived" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
-                  <RouterLink :to="`/clients/${session.clientId}`" class="button-secondary">Return to client</RouterLink>
-                  <RouterLink :to="`/schedule?clientId=${session.clientId}`" class="button-primary">Schedule next appointment</RouterLink>
+                  <button v-if="!client?.archived" class="workspace-link" @click="preparingClient=true">Prepare for client</button>
+                  <button v-if="!client?.archived" class="workspace-link" @click="visit('Reflection')">Reflect privately</button>
+                  <RouterLink :to="`/clients/${session.clientId}`" class="workspace-link">Return to client</RouterLink>
+                  <RouterLink :to="`/schedule?clientId=${session.clientId}`" class="workspace-link">Schedule next appointment</RouterLink>
                 </div>
               </div>
               <CompletedClinicalRecord :session="session" :therapistName="therapistName" />
@@ -146,7 +146,7 @@
 
 
 
-              <div v-if="transcript && !summaryDocument?.content?.body && !isGenerating && !showSummaryOptions && !sourceReview && !summaryUnsafe && summaryDocument?.status!=='completed'" class="space-y-3 rounded-panel border border-border bg-surface p-5">
+              <div v-if="transcript && !summaryDocument?.content?.body && !isGenerating && !showSummaryOptions && !sourceReview && !summaryUnsafe && summaryDocument?.status!=='completed'" class="space-y-4 py-2">
                 <label v-if="quickNote" class="flex flex-wrap items-center gap-2 text-body-sm text-ink-secondary">
                   <span>Clinical approach</span>
                     <select v-model="summaryLens" class="max-w-full p-2 border border-border rounded-control bg-surface" @change="savePreferredSummaryLens">
@@ -171,7 +171,7 @@
 
               <div
                 v-if="transcript && !isGenerating && summaryDocument?.status !== 'completed' && (showSummaryOptions || summaryUnsafe || sourceReview?.resolved)"
-                class="rounded-panel border border-border bg-surface-elevated p-5 shadow-sm"
+                class="rounded-panel bg-surface-elevated p-4"
                 data-testid="session-summary-options"
               >
                 <div class="flex flex-col gap-1">
@@ -327,8 +327,8 @@
 
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
-              <button v-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !isEditingSummary && !summarySaveError" class="button-secondary" @click="preparingClient=true">Prepare for client</button>
-              <button v-if="session.status==='completed'" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
+              <button v-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !isEditingSummary && !summarySaveError" class="workspace-link" @click="preparingClient=true">Prepare for client</button>
+              <button v-if="session.status==='completed'" class="workspace-link" @click="visit('Reflection')">Reflect privately</button>
               <button v-else-if="singleNote" class="button-primary" :disabled="transferBlocked" @click="useReviewedNote">{{ reviewSaveBusy ? 'Checking…' : needsTherapistReview ? 'Review complete — use in record' : 'Use in clinical record' }}</button>
               <button v-else-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body" class="button-secondary" @click="activeView='clinical'">Write record separately</button>
               <p v-if="singleNote && summaryReviewError" role="alert" class="w-full text-state-danger">{{summaryReviewError}}</p>

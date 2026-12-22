@@ -48,7 +48,7 @@
       />
 
       <main
-        class="relative min-h-0 flex-1 bg-surface-canvas"
+        class="helio-workspace relative min-h-0 flex-1 bg-surface-canvas"
         :class="isFullHeightWorkspace ? 'overflow-hidden' : 'overflow-y-auto overflow-x-hidden'"
       >
         <slot />

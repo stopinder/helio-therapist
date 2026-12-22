@@ -4,7 +4,7 @@
 
     <section class="mb-12" data-testid="settings-connections">
       <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Connected services</h2>
-      <div class="bg-surface-elevated border border-border-muted rounded-panel overflow-hidden">
+      <div class="bg-surface-elevated rounded-panel overflow-hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 border-b border-border-muted gap-4">
           <div class="flex items-start sm:items-center gap-4"><span class="icon-surface icon-surface-accent !w-10 !h-10"><CalendarDays class="workspace-icon-lg" /></span><div><div class="text-body font-medium text-ink">Google Calendar</div><div class="text-body-sm" :class="googleStatus === 'Connected' ? 'text-state-success' : 'text-ink-subtle'"><span v-if="isLoadingStatus">Checking status...</span><template v-else><span>{{ googleStatus }}</span><span v-if="googleEmail" class="block text-ink">{{ googleEmail }}</span><span v-if="googleStatus === 'Connected'" class="block text-ink-subtle text-overline">{{ lastSyncedGoogle }}</span></template></div></div></div>
           <button v-if="googleStatus !== 'Connected'" @click="connectGoogle" :disabled="isConnectingGoogle" class="min-h-touch px-4 py-2 text-body-sm font-medium text-action-link">{{ isConnectingGoogle ? 'Connecting...' : googleStatus === 'Reconnect Required' ? 'Reconnect' : 'Connect' }}</button>
@@ -18,13 +18,13 @@
         <PracticeStripe />
       </div>
 <details class="my-3"><summary class="cursor-pointer text-action-link">How connections work</summary>
-      <p class="mt-3 px-1 text-caption text-ink-subtle">Connect services once so Helios can use supported calendar, appointment and transcript workflows. Video links are chosen when scheduling or working with an appointment rather than stored as a separate default setting.</p>
+      <p class="mt-3 px-1 text-caption text-ink-subtle">Connect a calendar, import Zoom transcripts or view payments. Choose video links when scheduling.</p>
 </details>
     </section>
 
     <section class="mb-12" data-testid="settings-practice-profile">
       <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Practice & professional details</h2>
-      <form class="bg-surface-elevated border border-border-muted rounded-panel p-4 sm:p-5 space-y-6" @submit.prevent="saveProfile">
+      <form class="bg-surface-elevated rounded-panel p-4 sm:p-5 space-y-6" @submit.prevent="saveProfile">
         <div>
           <p class="text-body-sm font-medium text-ink-secondary">Practice logo</p>
           <p class="mt-1 text-caption text-ink-subtle">Optional. PNG, JPEG or WebP up to 2 MB.</p>
@@ -65,7 +65,7 @@
       </div>
       <p v-else-if="pass?.active" role="status" class="mb-4 p-4 bg-brand-sage-soft rounded-panel">Professional trial ends {{ new Date(pass.endsAt).toLocaleString('en-GB') }}. {{ pass.remaining }} advanced trial AI actions remaining. Free limits resume automatically unless you subscribe.</p>
       <p v-else-if="pass?.endsAt" class="mb-3">Your trial has ended. Your records remain available.</p>
-      <div class="bg-surface-elevated border border-border-muted rounded-panel p-4 sm:p-5">
+      <div class="bg-surface-elevated rounded-panel p-4 sm:p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div class="text-body font-medium text-ink">Helios Therapist</div>
@@ -102,7 +102,7 @@
       </label>
       <p class="mt-2 text-caption text-ink-muted" role="status">{{ consentStatus || 'You can change this preference here at any time.' }}</p>
     </section>
-    <section class="mb-12"><h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Account</h2><div class="bg-surface-elevated border border-border-muted rounded-panel p-4 flex items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Secure Supabase session</div></div><button @click="signOut" class="px-4 py-2 text-body-sm font-medium text-state-danger">Sign out</button></div></section>
+    <section class="mb-12"><h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Account</h2><div class="bg-surface-elevated rounded-panel p-4 flex items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Secure Supabase session</div></div><button @click="signOut" class="px-4 py-2 text-body-sm font-medium text-state-danger">Sign out</button></div></section>
   </div>
 </template>
 

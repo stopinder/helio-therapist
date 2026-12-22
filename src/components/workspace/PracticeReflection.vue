@@ -1,7 +1,7 @@
 <template>
   <component :is="embedded ? 'div' : 'details'"
     ref="panel" :open="embedded || expanded"
-    class="practice border-y border-border-muted py-3"
+    class="practice py-3"
     @toggle.self="expanded = $event.target.open"
   >
     <summary v-if="!embedded" class="cursor-pointer text-body-sm font-semibold text-action-link">
@@ -56,10 +56,6 @@
       </p>
       <template v-if="!saved">
         <div v-if="ready" class="space-y-3">
-          <h3 class="font-serif text-xl">Your reflection</h3>
-          <p>
-            Write or dictate privately. Ask Helios only if you want another perspective.
-          </p>
           <label class="block font-semibold" :for="inputId">Free writing</label>
           <div class="relative">
             <textarea
@@ -82,13 +78,12 @@
             />
           </div>
           <p class="text-caption text-ink-muted">
-            Your words, selections and session dates are saved privately.
-            Unsaved changes are lost if you leave.
+            Save before leaving. Your writing and session dates stay private.
           </p>
           <details>
             <summary class="cursor-pointer text-action-link">Prompts for reflection</summary>
           <div
-            class="divide-y divide-border-muted rounded-control border border-border-muted"
+            class="divide-y divide-border-muted"
           >
             <details
               v-for="(area, i) in areas"
@@ -536,5 +531,3 @@ async function include() {
   color: currentColor;
 }
 </style>
-
-

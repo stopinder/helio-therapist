@@ -11,7 +11,6 @@
         <div class="header-orientation">
           <span class="icon-surface icon-surface-accent header-icon" aria-hidden="true"><Inbox class="workspace-icon-lg" /></span>
           <div class="header-copy">
-            <p class="type-eyebrow text-accent">Zoom imports</p>
             <div class="header-heading">
               <h1 class="type-page-title text-ink">Transcript Inbox</h1>
         <label v-if="transcripts.length" class="inbox-search">
@@ -22,7 +21,7 @@
           </span>
         </label>
             </div>
-            <p class="type-body text-ink-muted header-supporting">Identify the session, place it with the right client, or clear it from the queue. Nothing is analysed automatically.</p>
+            <p class="type-body text-ink-muted header-supporting">Match each transcript to a client. Nothing is analysed automatically.</p>
           </div>
         </div>
         <span v-if="errorMessage" class="type-metadata text-state-danger" role="status">Inbox unavailable</span>
@@ -85,7 +84,7 @@
               <div class="assignment-intro">
                 <span class="assignment-icon" aria-hidden="true"><UserPlus class="workspace-icon" /></span>
                 <div>
-                  <p class="type-ui font-semibold text-ink">Place with client</p>
+                  <p class="type-ui font-semibold text-ink">Assign transcript</p>
                 </div>
               </div>
 <details class="my-3"><summary class="cursor-pointer text-action-link">Change session date</summary>
@@ -993,7 +992,7 @@ watch(()=>props.openTranscriptId,openQueuedTranscript);watch(searchQuery,()=>{hi
   opacity:.8;
 }
 .transcript-row:hover { border-color:var(--border-strong); background:var(--surface-elevated); }
-.row-main { display:flex; flex-direction:column; gap:var(--space-stack-md); padding:1.25rem 1.35rem 1.1rem 1.5rem; }
+.row-main { display:flex; flex-direction:column; gap:var(--space-stack-md); padding:1rem 1.25rem; }
 .row-header { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-inline-lg); }
 .identity-block { display:flex; align-items:flex-start; gap:.75rem; }
 .identity-icon { width:2.25rem; height:2.25rem; border-radius:var(--radius-pill); flex-shrink:0; }
@@ -1006,7 +1005,7 @@ watch(()=>props.openTranscriptId,openQueuedTranscript);watch(searchQuery,()=>{hi
 
 .zoom-note-card {
   margin-left:3rem;
-  border:1px solid var(--border-reflection);
+  border:0;
   border-radius:var(--radius-control);
   background:var(--surface-reflection);
   padding:.85rem 1rem;
@@ -1024,10 +1023,8 @@ watch(()=>props.openTranscriptId,openQueuedTranscript);watch(searchQuery,()=>{hi
 .inline-assignment {
   display:block;
   margin-left:3rem;
-  padding:1rem;
-  border:1px solid var(--border-muted);
-  border-radius:var(--radius-control);
-  background:var(--surface-subtle);
+  padding:1rem 0 0;
+  border-top:1px solid var(--border-muted);
   overflow:hidden;
 }
 .assignment-intro { display:flex; align-items:flex-start; gap:.6rem; margin-bottom:.8rem; }

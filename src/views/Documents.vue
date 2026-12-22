@@ -2,7 +2,6 @@
   <div class="workspace-page space-y-6">
     <header class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <p class="type-overline text-ink-muted">Practice library</p>
         <h1 class="type-page-title text-ink">Documents</h1>
 
       </div>
@@ -11,7 +10,7 @@
           <input class="sr-only" type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" :disabled="uploading" @change="uploadDocument" />
           {{ uploading ? 'Uploading…' : 'Upload Document' }}
         </label>
-        <button type="button" class="button-primary" @click="openPicker()">+ New document</button>
+        <button type="button" class="button-primary" @click="openPicker()">New document</button>
       </div>
     </header>
 
