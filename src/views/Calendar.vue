@@ -294,7 +294,7 @@
           >
             <button
                 @click="move(-1)"
-                class="px-2 py-0.5 hover:bg-surface-elevated rounded transition-colors"
+                class="action-compact hover:bg-surface-elevated"
                 aria-label="Previous"
             >
               ‹
@@ -302,14 +302,14 @@
 
             <button
                 @click="goToday"
-                class="px-inline-sm py-0.5 text-body-sm font-medium hover:bg-surface-elevated rounded transition-colors"
+                class="action-compact hover:bg-surface-elevated"
             >
               Today
             </button>
 
             <button
                 @click="move(1)"
-                class="px-2 py-0.5 hover:bg-surface-elevated rounded transition-colors"
+                class="action-compact hover:bg-surface-elevated"
                 aria-label="Next"
             >
               ›
@@ -326,7 +326,7 @@
                 v-for="mode in ['day', 'week', 'month']"
                 :key="mode"
                 @click="viewMode = mode"
-                class="px-inline-md py-stack-xs text-body-sm font-medium rounded-control capitalize transition-all"
+                class="action-compact capitalize"
                 :class="
                 viewMode === mode
                   ? 'bg-surface-elevated shadow-sm text-ink'

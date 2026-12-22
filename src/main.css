@@ -160,7 +160,7 @@ body { background:var(--surface-canvas); }
     --space-page:var(--workspace-gutter);
   }
   .helio-workspace .workspace-bar {padding-block:var(--step-4)}
-  .helio-workspace :is(h1.type-h1,h1.type-page-title,h1.text-h2,.type-greeting) {
+  .helio-workspace :is(h1.text-3xl,h1.type-h1,h1.type-page-title,h1.text-h2,.type-greeting) {
     font:600 var(--type-page-title-size)/1.2 var(--font-editorial);
     letter-spacing:-.025em;
   }
