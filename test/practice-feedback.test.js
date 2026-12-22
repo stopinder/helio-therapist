@@ -11,13 +11,20 @@ test('requires unbroken, identified exchanges',()=>{
 test('binds every returned exchange to a real source and rejects invented lines',async()=>{
   for(const n of [1,3,5]){
     const sources=Array.from({length:n},(_,i)=>({date:i,exchanges:exchanges(raw)}))
-    const result={pattern:n===1?'p':'Sessions 1 and 2',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
+    const result={earlierSession:1,laterSession:n,pattern:n===1?'A single exchange':'Sessions 1 and 2',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
     sources.forEach((s,i)=>result['session'+(i+1)]={line:2,observation:'x'})
     const generate=async()=>({completion:{choices:[{message:{content:JSON.stringify(result)}}]}})
     const answer=await feedback(sources,generate)
     assert.equal(answer.evidence.length,n)
     assert.equal(answer.evidence[0].after,'Afterwards')
     assert.ok(answer.helpful.endsWith('x'))
+    if(n>1){
+      result.pattern='Their replies differ.'
+      assert.ok((await feedback(sources,generate)).pattern.startsWith('Sessions 1 and '+n))
+      result.laterSession=1
+      await assert.rejects(feedback(sources,generate),{status:502})
+      result.laterSession=n
+    }
     result.session1.line=9
     await assert.rejects(feedback(sources,generate),{status:502})
   }
@@ -25,8 +32,8 @@ test('binds every returned exchange to a real source and rejects invented lines'
 
 test('rejects invented delivery, overclaims and formulaic questions',async()=>{
   const sources=[{exchanges:exchanges(raw)}]
-  const result={session1:{line:2,observation:'x'},pattern:'Here',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
-  for(const sample of [{pattern:'You often ask'},{pattern:'You paused'},{session1:{line:2,observation:'Pausing to reflect'}},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
+  const result={session1:{line:2,observation:'x'},pattern:'A single exchange',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
+  for(const sample of [{pattern:'.'},{session1:{line:2,observation:'I said hello.'}},{pattern:'You often ask'},{pattern:'You paused'},{session1:{line:2,observation:'Pausing to reflect'}},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
     await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...result,...sample})}}]}})),{status:502})
   }
 })
@@ -39,6 +46,8 @@ test('keeps complete exchanges within budget even for five long sessions', async
     const {input}=JSON.parse(messages[1].content)
     for(const [k,v] of Object.entries(input)){
       assert.ok(v.length)
+      assert.equal(v[0].therapistYou,'what?')
+      assert.equal(v[0].clientAfter,'yes')
       assert.deepEqual(v.map(t=>t.line),responseFormat.json_schema.schema.properties[k].properties.line.enum)
     }
     checked=true
@@ -46,4 +55,18 @@ test('keeps complete exchanges within budget even for five long sessions', async
   }
   await assert.rejects(feedback(sources,generate,null,'x'.repeat(600)),/test complete/)
   assert.ok(checked)
+})
+
+test('keeps proposals tentative, preserves choice and requires a tentative shared reading',async()=>{
+  const sources=[{exchanges:exchanges(raw.replace('Afterwards','Twenty minutes, maybe.'))}]
+  const valid={session1:{line:2,observation:'They said maybe.'},pattern:'A suggestion.',shared:'Could my question invite a reply that encourages me to ask again?',helpfulSession:1,opening:'Duration remains open.',competingReading:'A different possibility.',tryInstead:'You said maybe.',question:'What was I hoping for?'}
+  const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
+  assert.ok((await run({})).pattern.includes(valid.shared))
+  const proposed=await run({tryInstead:'I can pause here.',session1:{line:2,observation:'They suggested twenty minutes.'}})
+  await run({opening:'It was a possibility, not a firm plan.'})
+  await assert.rejects(run({opening:'Not a firm plan. They agreed to go.'}),{status:502})
+  assert.ok(proposed.helpful.includes('maybe'))
+  for(const patch of [{pattern:'A concrete self-generated plan.'},{session1:{line:2,observation:'They agreed to try it.'}},{tryInstead:'Would you like to talk through some options?'},{shared:'You both need to succeed.'}]){
+    await assert.rejects(run(patch),{status:502})
+  }
 })
