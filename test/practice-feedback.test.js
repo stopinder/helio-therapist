@@ -11,12 +11,13 @@ test('requires unbroken, identified exchanges',()=>{
 test('binds every returned exchange to a real source and rejects invented lines',async()=>{
   for(const n of [1,3,5]){
     const sources=Array.from({length:n},(_,i)=>({date:i,exchanges:exchanges(raw)}))
-    const result={pattern:n===1?'p':'Sessions 1 and 2',helpful:'h',opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
+    const result={pattern:n===1?'p':'Sessions 1 and 2',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
     sources.forEach((s,i)=>result['session'+(i+1)]={line:2,observation:'x'})
     const generate=async()=>({completion:{choices:[{message:{content:JSON.stringify(result)}}]}})
     const answer=await feedback(sources,generate)
     assert.equal(answer.evidence.length,n)
     assert.equal(answer.evidence[0].after,'Afterwards')
+    assert.ok(answer.helpful.endsWith('x'))
     result.session1.line=9
     await assert.rejects(feedback(sources,generate),{status:502})
   }
@@ -24,8 +25,8 @@ test('binds every returned exchange to a real source and rejects invented lines'
 
 test('rejects invented delivery, overclaims and formulaic questions',async()=>{
   const sources=[{exchanges:exchanges(raw)}]
-  const result={session1:{line:2,observation:'x'},pattern:'Here',helpful:'h',opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
-  for(const sample of [{pattern:'You often ask'},{pattern:'You paused'},{helpful:'Pausing to reflect'},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
+  const result={session1:{line:2,observation:'x'},pattern:'Here',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
+  for(const sample of [{pattern:'You often ask'},{pattern:'You paused'},{session1:{line:2,observation:'Pausing to reflect'}},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
     await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...result,...sample})}}]}})),{status:502})
   }
 })
