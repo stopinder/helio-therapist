@@ -41,6 +41,21 @@
             <strong class="text-ink">Archived client.</strong> Historical records remain available. Restore the client before opening a session, joining a meeting, or scheduling a new appointment.
           </div>
 
+          <div v-if="activeWorkspaceSection === 'now' && !client.archived"
+            class="flex flex-wrap items-center gap-2" role="group" aria-label="Private practice tools">
+            <button type="button" class="button-primary justify-center whitespace-normal"
+              :disabled="!reflectionSessions.length" @click="openFeedback">
+              Feedback on my practice
+            </button>
+            <button v-if="reflectionSessions.length" type="button"
+              class="button-secondary justify-center whitespace-normal" @click="openReflection">
+              Reflect on my practice
+            </button>
+            <span v-else class="text-caption text-ink-secondary">
+              {{ sessionsFailed ? 'Reload sessions to check feedback availability.' : 'Feedback needs a completed or reviewed session with a transcript.' }}
+            </span>
+          </div>
+
           <section v-if="isSampleClient" class="rounded-control bg-state-selected px-4 py-2 text-body-sm" data-testid="sample-client-guide">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <strong>Sample practice · Fictional data</strong>
@@ -67,7 +82,7 @@
               <button type="button" class="button-secondary justify-center" @click="openSampleSummary">Summary</button>
             </div>
             <div v-if="isDaniel" class="mt-4">
-              <button type="button" class="mb-3 text-action-link underline" @click="openReflection()">Reflect on my practice →</button>
+
               <h3 class="font-semibold">Ask Helios · Sample answers</h3>
               <p class="text-caption">These examples use no AI credits.</p>
               <div class="mt-2 flex flex-wrap gap-2">
@@ -121,7 +136,7 @@
             </aside>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border-muted pt-4">
-              <button v-if="!client.archived && reflectionSessions.length" class="text-action-link font-semibold" @click="openReflection">Reflect on my practice →</button>
+
               <button class="text-body-sm text-action-link" @click="detailsOpen=true; scrollToRecordAnchor('details')">Details &amp; emergency contacts</button>
             </div>
             <details class="border-t border-border-muted py-3">
@@ -437,6 +452,12 @@ function humanReadableState(session) {
 }
 
 const practice=ref(null)
+async function openFeedback(){
+  if(!reflectionSessions.value.length || client.value?.archived) return
+  await openWorkspaceSection('history',false)
+  await nextTick()
+  await practice.value?.openFeedback()
+}
 async function openReflection(){
   await openWorkspaceSection('history',false)
   await nextTick()
