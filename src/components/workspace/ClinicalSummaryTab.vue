@@ -115,7 +115,7 @@
             v-if="status === 'draft'"
             @click="markReady"
             :disabled="reading || !!fileText.trim() || !hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
-            class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm disabled:opacity-50"
+            class="button-primary "
           >
             Review and approve
           </button>
@@ -178,7 +178,7 @@
             <button 
               v-if="status === 'approved_record'"
               @click="startAmendment"
-              class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm"
+              class="button-primary "
             >
               Create Record Amendment
             </button>
@@ -213,7 +213,7 @@
                 <button 
                   @click="approveAmendment"
                   :disabled="!reviewConfirmed || amendmentDictation.busy.value"
-                  class="px-inline-lg py-3 bg-action-primary text-on-action text-body-sm font-bold rounded-control hover:bg-action-primary-hover transition-all disabled:opacity-50 shadow-sm"
+                  class="button-primary "
                 >
                   Approve Amendment
                 </button>
@@ -270,7 +270,7 @@
               v-if="status === 'amendment_draft'"
               @click="status = 'amendment_ready_for_review'"
               :disabled="amendmentDictation.busy.value"
-              class="px-inline-lg py-stack-sm bg-action-link text-on-action text-body-sm font-medium rounded-control hover:bg-action-link-hover transition-colors shadow-sm"
+              class="button-primary "
             >
               Mark Amendment Ready for Review
             </button>

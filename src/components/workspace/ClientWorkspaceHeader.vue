@@ -22,17 +22,17 @@
       </div>
 
       <div class="flex items-center gap-inline-sm flex-wrap">
-        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" class="px-inline-md py-stack-xs bg-action-link text-on-action text-body-sm font-semibold rounded-control hover:bg-action-link-hover transition-colors disabled:opacity-60" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session' : hasSessions ? 'Start session' : 'Start first session' }}</button>
+        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" :aria-busy="workspaceBusy || sessionBusy" class="button-primary" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session' : hasSessions ? 'Start session' : 'Start first session' }}</button>
         <slot name="actions" />
         <details class="relative" @keydown.esc="$event.currentTarget.open=false">
-          <summary class="cursor-pointer rounded-control border border-border bg-surface-elevated px-inline-md py-stack-xs text-body-sm font-medium text-ink-secondary">More actions</summary>
+          <summary class="button-secondary cursor-pointer">More actions</summary>
           <div class="absolute right-0 z-30 max-w-[90vw] mt-stack-xs grid w-64 rounded-control border border-border bg-surface p-inline-xs shadow-sm" @click="$event.currentTarget.closest('details').open=false">
             <button class="button-secondary" @click="$emit('details')">Client details &amp; emergency contacts</button>
             <RouterLink v-if="!client.archived" class="button-secondary" :to="{path:'/schedule',query:{clientId:client.id}}">Schedule appointment</RouterLink>
             <RouterLink class="button-secondary" :to="{path:'/payments',query:{client:client.id}}">Payments</RouterLink>
-        <button @click="openSupervisionPicker" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle transition-colors">Add to Supervision</button>
+        <button @click="openSupervisionPicker" class="button-secondary transition-colors">Add to Supervision</button>
         <button v-if="!client.archived" @click="$emit('create-document')" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors" data-testid="create-client-document">Create Document</button>
-            <button v-if="client.archived || !activeSession" type="button" :disabled="archiveSaving" @click="requestArchiveChange" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink-secondary rounded-control hover:bg-surface-subtle disabled:opacity-50" data-testid="client-archive-action">{{ archiveSaving ? 'Saving…' : (client.archived ? 'Restore client' : 'Archive client') }}</button>
+            <button v-if="client.archived || !activeSession" type="button" :disabled="archiveSaving" @click="requestArchiveChange" class="button-secondary disabled:opacity-50" data-testid="client-archive-action">{{ archiveSaving ? 'Saving…' : (client.archived ? 'Restore client' : 'Archive client') }}</button>
           </div>
         </details>
       </div>

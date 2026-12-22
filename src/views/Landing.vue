@@ -18,7 +18,7 @@
         <nav class="account-nav" aria-label="Primary navigation">
           <a href="#pricing-cta" class="pricing-nav-link">Pricing</a>
           <router-link to="/sign-in" class="sign-in-link">Sign in</router-link>
-          <router-link to="/get-started" class="header-cta">Start free →</router-link>
+          <router-link to="/get-started" class="header-cta action-standard">Start free →</router-link>
         </nav>
         </div>
       </div>
@@ -34,8 +34,8 @@
           <h1>Pick up where you left off.</h1>
           <p class="hero-lede">Turn transcripts into editable session notes, follow your client’s progress and reflect on your own part in the therapeutic relationship.</p>
           <div class="hero-actions">
-            <router-link to="/get-started" class="button button-light">Start free →</router-link>
-            <button type="button" class="button button-ghost" aria-controls="daniel-tour" @click="playTour"><span aria-hidden="true">▶</span> See how Helios works</button>
+            <router-link to="/get-started" class="button action-large button-light">Start free →</router-link>
+            <button type="button" class="button action-large button-ghost" aria-controls="daniel-tour" @click="playTour"><span aria-hidden="true">▶</span> See how Helios works</button>
           </div>
           <a class="trial-link" href="#pricing-cta">Free for up to five active clients · No card required · Compare plans →</a>
         </div>
@@ -54,7 +54,7 @@
         <p class="eyebrow">Two-minute tour · Fictional client</p>
         <h2 id="tour-heading">“Twenty minutes, maybe.”</h2>
         <p>Did Daniel agree to twenty minutes, or just suggest it? Watch his therapist search the transcript, check the draft note and challenge Helios’s AI response before supervision.</p>
-        <button type="button" class="try" @click="explore">Explore Daniel’s sample practice free →</button>
+        <button type="button" class="try action-large" @click="explore">Explore Daniel’s sample practice free →</button>
         <p>No account or client details needed for this preview.</p>
         <router-link to="/tour">Chapters and transcript →</router-link>
       </div>
@@ -68,7 +68,7 @@
       <div class="film-body">
         <div class="bar"><span>Helios　/　Daniel Reed · Fictional client</span><button type="button" autofocus @click="cinema.close()">Close ✕</button></div>
         <video ref="tourVideo" aria-label="Daniel Reed, narrated and captioned tour" controls playsinline preload="none" src="/daniel-reflective-practice.mp4"></video>
-        <div class="bar"><button class="try" @click="explore">Explore Daniel’s sample practice free →</button><router-link to="/tour">Transcript</router-link></div>
+        <div class="bar"><button class="try action-large" @click="explore">Explore Daniel’s sample practice free →</button><router-link to="/tour">Transcript</router-link></div>
       </div>
     </dialog>
     <dialog ref="sample" aria-labelledby="sample-title" class="sample" @click.self="sample.close()">
@@ -83,7 +83,7 @@
           <p>{{steps[selected].body}}</p>
           <button v-if="selected < steps.length-1" @click="selected++">Next · {{ steps[selected+1].title }} →</button>
         </article>
-        <router-link to="/get-started" class="try">Start free →</router-link>
+        <router-link to="/get-started" class="try action-large">Start free →</router-link>
         <p>To try the full workspace, create a free account and choose the sample practice in Clients.</p>
       </div>
     </dialog>
@@ -116,7 +116,7 @@
     <section id="reflect" class="landing-container detail-note">
       <h2>From the session to supervision</h2>
       <p id="ask-helios">Ask Helios to look back across sessions. Keep your own reflections in a private journal and choose a question to take to supervision.</p>
-      <button id="worked-example" class="try" @click="explore">Try Daniel’s example →</button>
+      <button id="worked-example" class="try action-large" @click="explore">Try Daniel’s example →</button>
     </section>
     <section id="tools" class="tools-section">
       <div class="landing-container">
@@ -169,21 +169,21 @@
               <p>Keep up to five active clients with no payment card required. Unlimited standard session summaries, subject to fair use.</p>
               <p>Each month includes 20 advanced AI actions and up to 60 minutes of dictation.</p>
               <p>Explore the sample practice free. Across-session reviews and AI refinements count towards the 20 actions.</p>
-              <router-link to="/get-started" class="button button-light">Start Free — no card required →</router-link>
+              <router-link to="/get-started" class="button action-large button-light">Start Free — no card required →</router-link>
             </article>
             <article>
               <h3>Professional trial</h3>
               <strong>14 days free</strong>
               <p>Unlimited active clients, unlimited standard summaries, 60 advanced AI actions across the trial and Professional dictation limits.</p>
               <p>No card or automatic charge. Your records stay available when you return to Free.</p>
-              <router-link to="/get-started?redirect=%2Fsettings%23subscription" class="button button-ghost">Try Professional for 14 days →</router-link>
+              <router-link to="/get-started?redirect=%2Fsettings%23subscription" class="button action-large button-ghost">Try Professional for 14 days →</router-link>
             </article>
             <article>
               <h3>Professional</h3>
               <strong>£29/month</strong>
               <p>Or £290/year paid upfront. Save £58 a year.</p>
               <p>Unlimited active clients, extended AI access and up to 1,000 minutes of dictation each month.</p>
-              <router-link to="/settings#subscription" class="button button-ghost">View subscription options →</router-link>
+              <router-link to="/settings#subscription" class="button action-large button-ghost">View subscription options →</router-link>
             </article>
           </div>
           <p class="start-note">Already on Free? <router-link to="/settings#subscription">Open Settings → Subscription</router-link> and select <b>Start my 14-day trial</b>. One trial per verified Free account with no previous subscription. Dictation is available across plans subject to fair use.</p>

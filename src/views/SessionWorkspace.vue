@@ -13,7 +13,7 @@
       <ClientDocumentComposer v-if="preparingClient" :key="session.id" :client="client" :client-email="client.email || ''" :anchor-id="session.id" :preferred-lens="summaryLens" initial-document-type="session_summary" @close="preparingClient=false" @show-documents="preparingClient=false; router.push({name:'ClientWorkspace',params:{clientId:client.id},hash:'#section-documents'})" />
       <NewDocument v-if="choosingDocument && client && !client.archived" :key="session.id" :client="client" :anchor-id="session.id" @close="choosingDocument=false" />
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-inline-lg py-1">
-        <nav class="flex gap-1" aria-label="Session">
+        <nav class="ui-tabs" aria-label="Session">
           <button v-for="tab in ['Notes','Transcript','Reflection']" :key="tab" type="button"
             :aria-pressed="section===tab" @click="visit(tab)"
             class="border-b-2 min-h-touch px-3 text-body-sm font-semibold"
@@ -74,7 +74,7 @@
             <div v-if="session.status === 'completed'" class="space-y-6">
 
               <div data-testid="session-completion-handoff" class="rounded-control bg-state-success-surface p-4">
-                <h2 class="text-h2 font-semibold text-ink">Approved and locked</h2>
+                <p class="type-subsection text-ink">Approved and locked</p>
                 <p class="mt-2 text-body-sm text-ink-secondary">Corrections are saved as amendments.</p>
                 <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <RouterLink class="button-primary" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Therapy Focus'}}">Update Therapy Focus</RouterLink>
@@ -90,7 +90,7 @@
               <details v-if="summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !summarySaveError" class="mb-4 rounded-panel border border-border p-4">
                 <summary class="cursor-pointer text-action-link">Show original summary</summary>
                 <p class="mt-2 text-caption">For reference only. Your record edits leave this summary unchanged.</p>
-                <div class="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words">{{ summaryDocument.content.body }}</div>
+                <div class="clinical-reading mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words">{{ summaryDocument.content.body }}</div>
               </details>
               <p v-for="warning in summaryDocument?.content?.summaryGeneration?.reviewCautions || []" :key="warning" class="mb-2 text-body-sm text-ink-secondary">{{ warning }}</p>
               <ClinicalSummaryTab :validate-source="validateRecordSource" ref="recordEditor" :key="session.id" :session="session" :therapistName="therapistName" @update:session="handleSessionUpdate" />
@@ -136,9 +136,9 @@
                   </template>
                   
                   
-                   <button v-if="summaryDocument?.content?.body && summaryDocument.status !== 'completed'" type="button" class="button-secondary !min-h-0 py-1.5 px-3 text-body-sm shadow-sm" :aria-expanded="showRefinement" @click="showRefinement = !showRefinement">{{ showRefinement ? 'Hide refinement' : 'Refine' }}</button>
+                   <button v-if="summaryDocument?.content?.body && summaryDocument.status !== 'completed'" type="button" class="button-secondary action-compact" :aria-expanded="showRefinement" @click="showRefinement = !showRefinement">{{ showRefinement ? 'Hide refinement' : 'Refine' }}</button>
                   <button v-if="transcript && summaryDocument?.status !== 'completed'" class="text-body-sm text-action-link" :aria-expanded="showSummaryOptions" @click="showSummaryOptions=!showSummaryOptions">{{showSummaryOptions?'Hide options':'Customise'}}</button>
-                  <button v-if="summaryDocument?.content?.body" @click="copySummary" :disabled="isGenerating || !summaryDocument?.content?.body || !!sourceReview || summaryUnsafe || needsTherapistReview" class="button-secondary !min-h-0 py-1.5 px-3 text-body-sm shadow-sm">Copy</button>
+                  <button v-if="summaryDocument?.content?.body" @click="copySummary" :disabled="isGenerating || !summaryDocument?.content?.body || !!sourceReview || summaryUnsafe || needsTherapistReview" class="button-secondary action-compact">Copy</button>
                 </div>
               </div>
 
@@ -159,7 +159,7 @@
                 </label>
                 <p v-else class="text-body-sm text-ink-secondary">{{summaryApproachLabel(summaryLens)}} · {{summaryKind==='across'?'Up to three sessions':'This session'}}</p>
                 <div class="flex flex-wrap items-center gap-4">
-                  <button class="button-primary" :disabled="messagesBusy || transcriptLoading || !!transcriptError" @click="generateSummary()">{{quickNote ? 'Generate session note' : 'Generate summary'}}</button>
+                  <button class="button-primary" :aria-busy="isGenerating" :disabled="messagesBusy || transcriptLoading || !!transcriptError" @click="generateSummary()">{{quickNote ? 'Generate session note' : 'Generate summary'}}</button>
                   <button v-if="quickNote" type="button" class="text-action-link" @click="showSummaryOptions=true">Customise</button>
                 </div>
               </div>

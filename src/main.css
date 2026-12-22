@@ -137,3 +137,112 @@ body { background:var(--surface-canvas); }
   }
   .helio-workspace .workspace-link:hover { text-decoration:underline; }
 }
+
+/* Shared screen controls. Keep printed notes and rich text outside these rules. */
+@media screen {
+  :root {
+    --step-1:.25rem; --step-2:.5rem; --step-3:.75rem;
+    --step-4:1rem; --step-6:1.5rem; --step-8:2rem;
+    --radius-control:.625rem;
+    --action-sm:2.25rem; --action-md:2.75rem; --action-lg:3rem;
+    --label-sm:.8125rem; --label-md:.875rem; --label-lg:.9375rem;
+    --control-target:var(--action-md);
+    --type-page-title-size:1.75rem;
+    --type-section-title-size:1.375rem;
+    --accent-hover:#17465b;
+  }
+  .helio-workspace {
+    --type-page-title-size:1.75rem; --type-section-title-size:1.375rem;
+    --space-inline-md:var(--step-3); --space-inline-lg:var(--step-4);
+    --space-stack-md:var(--step-4); --space-stack-lg:var(--step-6);
+    --space-stack-xl:var(--step-8);
+    --workspace-gutter:var(--step-4);
+    --space-page:var(--workspace-gutter);
+  }
+  .helio-workspace .workspace-bar {padding-block:var(--step-4)}
+  .helio-workspace :is(h1.type-h1,h1.type-page-title,h1.text-h2,.type-greeting) {
+    font:600 var(--type-page-title-size)/1.2 var(--font-editorial);
+    letter-spacing:-.025em;
+  }
+  .helio-workspace :is(h2.text-h2,h2.font-serif,h2.type-section-title,.type-h2) {
+    font:600 var(--type-section-title-size)/1.25 var(--font-editorial);
+    letter-spacing:-.015em;
+  }
+  .helio-workspace :is(.text-h3,.type-subsection) {
+    font:600 var(--type-subsection-size)/1.4 var(--font-ui);
+  }
+  .helio-workspace :is(.type-body-long,.clinical-reading) {
+    font:400 1rem/1.75 var(--font-ui);
+  }
+  .helio-workspace :is(.surface-card,.surface-panel):is(.p-5,.p-6) {padding:var(--step-4)}
+  :is(body,.helio-workspace) :is(a,button,label,summary):is(.button-primary,.button-secondary,.action-standard,.inbox-control,.action-compact,.action-large) {
+    box-sizing:border-box; min-height:var(--action-md); height:auto;
+    padding:var(--step-2) var(--step-4); border-radius:var(--radius-control);
+    font:600 var(--label-md)/1.4 var(--font-ui);
+    text-align:center; align-items:center; justify-content:center;
+    gap:var(--step-2); max-width:100%; overflow-wrap:anywhere;
+    transition:background-color .15s,color .15s,border-color .15s;
+  }
+  :is(body,.helio-workspace) :is(a,button,label,summary):is(.button-primary,.button-secondary,.action-standard,.action-compact,.action-large):not(.hidden) {display:inline-flex}
+  :is(body,.helio-workspace) :is(a,button,label,summary):is(.action-compact,.inbox-control) {
+    min-height:var(--action-sm); padding:var(--step-1) var(--step-3);
+    font-size:var(--label-sm); font-weight:500;
+  }
+  :is(body,.helio-workspace) :is(a,button,label,summary).action-large {
+    min-height:var(--action-lg); font-size:var(--label-lg); padding-inline:var(--step-6);
+  }
+  :is(.button-primary,.button-secondary,.action-standard,.action-compact,.action-large) > svg:not(.animate-spin) {
+    width:1rem; height:1rem; flex-shrink:0;
+  }
+  :is(.button-primary,.button-secondary,.action-standard,.action-compact,.action-large,.inbox-control):is(:disabled,[aria-disabled=true]) {
+    opacity:.55; cursor:not-allowed;
+  }
+  :is(.button-primary,.button-secondary,.action-standard,.action-compact,.action-large,.inbox-control)[aria-busy=true] {cursor:progress}
+  :is(.button-primary,.button-secondary,.action-standard,.action-compact,.action-large,.inbox-control,.ui-tabs button):focus-visible {
+    outline:2px solid var(--focus); outline-offset:2px;
+  }
+  .helio-workspace :is(.workspace-link,button.text-action-link:not(.button-secondary,.button-primary,.text-caption,.type-caption)) {
+    font:500 var(--label-md)/1.45 var(--font-ui);
+  }
+  .helio-workspace .ui-tabs {display:flex;flex-wrap:wrap;gap:0 var(--step-2);align-items:end}
+  .helio-workspace .ui-tabs > button {
+    min-height:var(--action-md); padding:var(--step-2);
+    border:0; border-bottom:2px solid transparent; border-radius:0;
+    font:500 var(--label-md)/1.35 var(--font-ui); color:var(--text-secondary);
+    background:transparent;
+  }
+  .helio-workspace .ui-tabs > button:hover {background:var(--state-selected)}
+  .helio-workspace .ui-tabs > button:is([aria-current=page],[aria-pressed=true],[aria-selected=true]) {
+    color:var(--accent);border-bottom-color:currentColor;font-weight:600;
+  }
+  .shell-tools :is(a,button,label,summary).action-compact {flex-shrink:0}
+}
+@media screen and (min-width:768px) {
+  .helio-workspace {--workspace-gutter:var(--step-6)}
+  .helio-workspace :is(.surface-card,.surface-panel):is(.p-5,.p-6) {padding:var(--step-6)}
+}
+@media screen and (min-width:1280px) {.helio-workspace {--workspace-gutter:var(--step-8)}}
+@media screen and (max-width:1023px) {
+  .shell-tools a.action-compact[aria-label="Schedule appointment"] {padding:0}
+}
+@media screen and (max-width:480px) {
+  .helio-workspace .ui-tabs {column-gap:0}
+  .helio-workspace .ui-tabs > button {padding-inline:var(--step-1)}
+}
+@media screen {
+  .landing-shell :is(.hero-actions,.plans,.bar,.tour-layout,.landing-container) :is(.button.action-large,.try.action-large) {
+    font:600 var(--label-lg)/1.4 var(--font-ui); min-height:var(--action-lg);
+    padding:var(--step-2) var(--step-6); border-radius:var(--radius-control);
+  }
+  .landing-shell .account-nav .header-cta.action-standard {
+    display:inline-flex; min-height:var(--action-md); padding:var(--step-2) var(--step-4);
+    font:600 var(--label-md)/1.4 var(--font-ui); border-radius:var(--radius-control);
+  }
+  .helio-workspace .button-secondary.action-compact,
+  .helio-workspace .button-primary.action-compact {font:500 var(--label-sm)/1.4 var(--font-ui)}
+  .helio-workspace button.action-standard.text-state-danger:hover {background:var(--state-danger-surface)}
+  .helio-workspace .button-primary:disabled {background:var(--accent); color:var(--text-on-action)}
+  .helio-workspace button.action-standard.text-action-link {font:600 var(--label-md)/1.4 var(--font-ui)}
+  .helio-workspace .ui-tabs > button.text-ink {font-size:var(--label-md)}
+  .helio-workspace .ui-tabs > button:disabled {opacity:.55}
+}

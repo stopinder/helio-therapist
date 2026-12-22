@@ -1,5 +1,5 @@
 <template>
-  <header class="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-muted bg-surface px-inline-lg py-2 sm:flex-nowrap md:px-6">
+  <header class="shell-tools flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-muted bg-surface px-inline-lg py-2 sm:flex-nowrap md:px-6">
     <div class="flex min-w-0 items-center gap-inline-md">
       <button
         class="-ml-2 rounded-control p-2 text-ink-secondary hover:bg-surface-subtle md:hidden"
@@ -47,7 +47,7 @@
 
       <button
         type="button"
-        class="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control border border-border-muted bg-surface px-3 type-ui font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
+        class="action-compact inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-control border border-border-muted bg-surface px-3 type-ui font-semibold text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink"
         :class="{ 'bg-surface-subtle text-ink': isPanelOpen }"
         aria-label="Ask Helios"
         aria-controls="ask-helios-panel"
@@ -62,7 +62,7 @@
 
       <button
         type="button"
-        class="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border border-action-primary bg-action-primary text-on-action transition-colors hover:bg-action-primary-hover"
+        class="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-action-primary bg-action-primary text-on-action transition-colors hover:bg-action-primary-hover"
         :aria-label="outstandingReminderCount ? `Quick capture, pending reminders: ${outstandingReminderCount}` : 'Quick capture'"
         title="Quick capture"
         :aria-expanded="quickCaptureOpen"
@@ -82,7 +82,7 @@
       <router-link
         v-if="routePath !== '/schedule'"
         to="/schedule"
-        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-border-muted bg-surface text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink lg:w-auto lg:gap-1.5 lg:px-3"
+        class="action-compact inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-border-muted bg-surface text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink lg:w-auto lg:gap-1.5 lg:px-3"
         aria-label="Schedule appointment"
         title="Schedule appointment"
       >
@@ -92,7 +92,7 @@
 
       <button
         type="button"
-        class="inline-flex h-9 min-w-[3.5rem] shrink-0 items-center justify-center whitespace-nowrap rounded-control border px-2.5 type-ui font-semibold transition-colors"
+        class="action-compact inline-flex h-9 min-w-[3.5rem] shrink-0 items-center justify-center whitespace-nowrap rounded-control border px-2.5 type-ui font-semibold transition-colors"
         :class="canJoinNextAppointment
           ? 'border-action-primary bg-action-primary text-on-action hover:bg-action-primary-hover'
           : 'border-border-muted bg-surface-subtle text-ink-subtle cursor-default'"

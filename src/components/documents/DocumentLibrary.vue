@@ -1,6 +1,6 @@
 <template>
   <section class="space-y-6" data-testid="document-library">
-    <div class="flex flex-wrap gap-1 border-b border-border" aria-label="Library view">
+    <div class="ui-tabs border-b border-border" aria-label="Library view">
       <button v-for="tab in ['Documents','Templates','Resources']" :key="tab"
         :aria-pressed="view===tab.toLowerCase()" class="px-3 py-2 text-body-sm border-b-2"
         :class="view===tab.toLowerCase()?'border-action-link text-action-link font-semibold':'border-transparent text-ink-muted'"
@@ -16,7 +16,7 @@
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8c6b48]">Practice resources</p>
           <div class="mt-3 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-end">
             <div>
-              <h2 class="max-w-3xl font-serif text-[32px] leading-[1.08] text-[#284548] sm:text-[39px]">Useful material for the work you do with clients.</h2>
+              <h2 class="max-w-3xl type-section-title text-ink">Useful material for the work you do with clients.</h2>
               <p class="mt-3 max-w-2xl text-body-sm leading-6 text-[#69736d]">Keep worksheets, measures and psychoeducation close at hand. Build a small library that feels like your practice, not a file store.</p>
             </div>
             <label class="relative block">
@@ -183,7 +183,7 @@
             <header class="flex items-start justify-between gap-4 border-b border-[#e2e7e1] px-6 py-5">
               <div>
                 <p class="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9a7358]">Resource preview</p>
-                <h2 class="mt-1 font-serif text-[32px] leading-tight text-[#284548]">{{ previewTemplate.title }}</h2>
+                <h2 class="mt-1 type-section-title text-ink">{{ previewTemplate.title }}</h2>
                 <p class="mt-2 max-w-2xl text-[13px] leading-5 text-[#6d7871]">{{ previewTemplate.description }}</p>
               </div>
               <button type="button" class="text-2xl text-[#7a857f]" aria-label="Close preview" @click="closeTemplatePreview">×</button>
@@ -356,4 +356,3 @@ function completionLabel(value) {
 }
 
 </script>
-

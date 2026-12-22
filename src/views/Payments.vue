@@ -221,7 +221,7 @@ function download() {
 </script>
 <template>
   <main class="workspace-page text-ink space-y-6">
-    <header class="flex justify-between items-center">
+    <header class="flex flex-wrap gap-3 justify-between items-center">
       <h1 class="type-page-title">Payments</h1>
       <RouterLink class="text-action-link" to="/settings"
         >Connection settings</RouterLink
@@ -237,13 +237,13 @@ function download() {
         <p>Use a restricted key with read access only. Helios sends it to the preview server to retrieve your Stripe account’s payments, invoices, fees and payouts. Helios does not save the key or link these results to clients.</p>
         <form autocomplete="off" class="flex flex-wrap gap-3 items-end" @submit.prevent="retrieve">
           <label>Restricted live key<input ref="input" type="password" autocomplete="off" data-1p-ignore data-lpignore="true" class="ph-no-capture" placeholder="rk_live_…" required pattern="rk_live_[a-zA-Z0-9_]{16,256}" :disabled="busy" /></label>
-          <button :disabled="busy">View payments</button>
+          <button class="button-primary" :disabled="busy">View payments</button>
         </form>
       </template>
-      <button v-else @click="report=null; search=''">Clear payments</button>
+      <button class="button-secondary" v-else @click="report=null; search=''">Clear payments</button>
     </section>
     <p v-if="error" role="alert">
-      {{ error }} <button v-if="!available" @click="load">Retry</button>
+      {{ error }} <button class="button-secondary" v-if="!available" @click="load">Retry</button>
     </p>
     <p v-if="busy && !report">Loading payments…</p>
     <template v-if="report">
@@ -258,7 +258,7 @@ function download() {
         >
         <label>From<input type="date" v-model="from" :max="to" /></label
         ><label>To<input type="date" v-model="to" :min="from" /></label>
-        <button
+        <button class="button-secondary"
           @click="
             from = '';
             to = ''
@@ -272,8 +272,8 @@ function download() {
             type="search"
             placeholder="Name or status"
         /></label>
-        <button :disabled="!rows.length" @click="download">Export CSV</button>
-        <button v-if="!sample && !direct" :disabled="busy" @click="load">Refresh</button>
+        <button class="button-secondary" :disabled="!rows.length" @click="download">Export CSV</button>
+        <button class="button-secondary" v-if="!sample && !direct" :disabled="busy" @click="load">Refresh</button>
       </div>
       <p v-if="client && last">
         Last payment · {{ day(last) }} · {{ money(last.amount, last.currency) }}
@@ -324,8 +324,8 @@ function download() {
             min="0"
             v-model.number="fee"
         /></label>
-        <button :disabled="busy">Confirm link</button>
-        <button
+        <button class="button-primary" :disabled="busy">Confirm link</button>
+        <button class="button-secondary"
           type="button"
           v-if="link(editing)"
           :disabled="busy"
@@ -333,7 +333,7 @@ function download() {
         >
           Unlink
         </button>
-        <button type="button" @click="editing = null">Cancel</button>
+        <button class="button-secondary" type="button" @click="editing = null">Cancel</button>
       </form>
       <div
         class="overflow-x-auto rounded-panel bg-surface-elevated"
@@ -376,7 +376,7 @@ function download() {
               </td>
               <td>{{ money(r.amount, r.currency) }}</td>
               <td>
-                <button v-if="r.customer && !sample && !direct" @click="edit(r)">
+                <button class="button-secondary" v-if="r.customer && !sample && !direct" @click="edit(r)">
                   {{ link(r) ? 'Edit link' : 'Link client' }}
                 </button>
               </td>
@@ -398,27 +398,16 @@ label {
   font-size: 14px;
 }
 input,
-select,
-button {
+select {
   padding: 9px 12px;
   background: white;
   border: 1px solid #d6e2df;
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   max-width: 100%;
-}
-button {
-  color: #10665d;
-  font-weight: 500;
-}
-button:hover {
-  background: #effaf8;
-}
-button:disabled {
-  opacity: 0.5;
 }
 td,
 th {
-  padding: 14px;
+  padding: 12px;
   white-space: nowrap;
 }
 th {

@@ -33,7 +33,7 @@
         </label>
         <small v-if="active">Save or clear your writing before changing client.</small>
       </div>
-      <nav class="tabs" aria-label="Reflective practice">
+      <nav class="ui-tabs border-b border-border" aria-label="Reflective practice">
         <button v-for="(title,key) in views" :key="key" type="button" :aria-pressed="view===key" @click="show(key)">{{title}}</button>
       </nav>
       <button v-if="client && view==='journal' && sampleCount" type="button" class="text-action-link" @click="openHistory">
@@ -365,10 +365,6 @@ async function select(row) {
 }
 </script>
 <style scoped>
-.tabs {display:flex;gap:1.4rem;border-bottom:1px solid #cad7d6;flex-wrap:wrap;row-gap:0}
-.tabs button {padding:.75rem 0;border-bottom:3px solid transparent;font-weight:600}
-.tabs button[aria-pressed=true] {border-color:#15655f;color:#155f59}
-@media(max-width:520px){.tabs{gap:.85rem;font-size:.875rem}}
 
 .journal-page {
   padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
@@ -378,4 +374,3 @@ async function select(row) {
   color: white;
 }
 </style>
-

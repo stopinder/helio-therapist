@@ -5,7 +5,7 @@
       <ApprovedClinicalRecordView :fields="summaryFields" :data="recordContent" />
       <div v-if="legacyNotes" class="mt-5">
         <h4 class="text-caption font-bold text-ink-muted uppercase tracking-wider mb-4">Session notes</h4>
-        <div class="text-body-sm text-ink whitespace-pre-wrap leading-relaxed">{{ legacyNotes }}</div>
+        <div class="clinical-reading text-ink whitespace-pre-wrap leading-relaxed">{{ legacyNotes }}</div>
       </div>
 
       <section v-for="amendment in amendments" :key="amendment.id" class="mt-8 pt-8 border-t-2 border-dashed border-border-muted">
@@ -48,7 +48,7 @@
       <div v-if="saveError" class="mt-4 p-3 rounded-control bg-state-danger-surface text-state-danger text-body-sm" role="alert">{{ saveError }}</div>
       <div class="mt-8 pt-6 border-t border-border flex justify-end gap-3">
         <button type="button" class="px-inline-lg py-stack-sm bg-surface border border-border text-body-sm font-medium text-ink rounded-control disabled:opacity-50" :disabled="saving || dictation.busy.value" @click="cancelAmendment">Cancel</button>
-        <button type="button" class="px-inline-lg py-stack-sm bg-action-primary text-on-action text-body-sm font-bold rounded-control disabled:opacity-50" :disabled="saving || !canApprove || dictation.busy.value" @click="approveAmendment">{{ saving ? 'Approving…' : 'Approve Amendment' }}</button>
+        <button type="button" class="button-primary" :disabled="saving || !canApprove || dictation.busy.value" @click="approveAmendment">{{ saving ? 'Approving…' : 'Approve Amendment' }}</button>
       </div>
     </div>
 

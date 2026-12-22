@@ -11,7 +11,7 @@
           <input id="recovery-password" v-model="newPassword" :type="showNewPassword ? 'text' : 'password'" name="new-password" required minlength="8" autocomplete="new-password" autocapitalize="none" spellcheck="false" aria-label="New password" class="min-h-12 w-full rounded-panel border border-border px-3 pr-16 text-ink caret-action-link outline-none focus:border-action-link focus:ring-2 focus:ring-state-selected" />
           <button type="button" class="absolute inset-y-0 right-0 min-w-14 px-3 text-body font-medium text-action-link" @click="showNewPassword = !showNewPassword">{{ showNewPassword ? 'Hide' : 'Show' }}</button>
         </div>
-        <button type="submit" :disabled="submitting" class="min-h-12 w-full rounded-panel bg-action-link px-4 font-medium text-on-action disabled:opacity-50">{{ submitting ? 'Saving…' : 'Save new password' }}</button>
+        <button type="submit" :disabled="submitting" class="button-primary action-large w-full disabled:opacity-50">{{ submitting ? 'Saving…' : 'Save new password' }}</button>
       </form>
       <p v-if="errorMessage" class="mt-4 rounded-panel bg-state-danger-surface p-3 text-body text-state-danger">{{ errorMessage }}</p>
     </section>
@@ -68,11 +68,11 @@
       <p v-else class="mt-6 text-body text-ink-muted">{{ mode === 'signup' ? 'Start Free: up to five active clients. No payment card required.' : 'Sign in to your therapist workspace.' }}</p>
 
       <div class="mt-6 grid grid-cols-2 rounded-panel bg-surface-muted p-1" role="tablist" aria-label="Account access">
-        <router-link :to="trialSignIn" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signin' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Sign in</router-link>
-        <router-link :to="trialEntry ? '/get-started?redirect=%2Fsettings%23subscription' : '/get-started'" class="min-h-11 rounded-control px-3 text-body font-medium flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signup' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Create account</router-link>
+        <router-link :to="trialSignIn" class="min-h-11 rounded-control px-3 text-[14px] font-semibold flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signin' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Sign in</router-link>
+        <router-link :to="trialEntry ? '/get-started?redirect=%2Fsettings%23subscription' : '/get-started'" class="min-h-11 rounded-control px-3 text-[14px] font-semibold flex items-center justify-center transition-colors duration-standard ease-out" :class="mode === 'signup' ? 'bg-surface-elevated text-ink' : 'text-ink-muted'">Create account</router-link>
       </div>
 
-      <button v-if="googleEnabled" type="button" class="button-secondary mt-6 w-full justify-center" :disabled="submitting" @click="continueGoogle">Continue with Google</button>
+      <button v-if="googleEnabled" type="button" class="button-secondary action-large mt-6 w-full justify-center" :disabled="submitting" @click="continueGoogle">Continue with Google</button>
       <p v-if="googleEnabled" class="mt-4 text-center text-caption text-ink-muted">or use email</p>
       <form class="mt-6 space-y-4" @submit.prevent="submit">
         <label v-if="mode === 'signup'" class="block">
@@ -125,7 +125,7 @@
           <router-link to="/privacy" class="font-medium text-action-link underline underline-offset-2">Privacy Notice</router-link>.
         </p>
 
-        <button type="submit" :disabled="submitting" class="min-h-12 w-full rounded-panel bg-action-link px-4 font-medium text-on-action hover:bg-action-link-hover disabled:opacity-50">{{ submitting ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in' }}</button>
+        <button type="submit" :disabled="submitting" class="button-primary action-large w-full hover:bg-action-link-hover disabled:opacity-50">{{ submitting ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in' }}</button>
       </form>
 
       <button v-if="mode === 'signin'" type="button" :disabled="submitting || !email" class="mt-4 min-h-11 w-full text-body font-medium text-action-link disabled:text-ink-subtle" @click="resetPassword">Forgot your password?</button>
@@ -434,4 +434,3 @@ const resetPassword = async () => {
   }
 }
 </script>
-

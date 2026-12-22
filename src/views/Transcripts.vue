@@ -11,7 +11,7 @@
       <div class="w-16 h-16 bg-state-danger-surface text-state-danger rounded-pill flex items-center justify-center text-h2 mb-stack-md">⚠️</div>
       <h2 class="text-h2 font-semibold text-ink mb-stack-xs">Unable to load Transcripts</h2>
       <p class="text-body text-ink-muted mb-stack-lg max-w-md">{{ error }}</p>
-      <button @click="load" class="px-inline-md py-stack-sm bg-action-primary text-on-action rounded-control font-medium hover:bg-action-primary-hover transition-colors shadow-sm">Retry</button>
+      <button @click="load" class="button-primary ">Retry</button>
     </div>
 
     <main v-else class="flex-1 overflow-y-auto p-page">

@@ -371,7 +371,7 @@
 
         <button
             @click="loadData"
-            class="px-inline-md py-stack-sm bg-action-primary text-on-action rounded-control font-medium"
+            class="button-primary "
         >
           Retry
         </button>
@@ -755,7 +755,7 @@
               @click="startSession(selectedEvent)"
               :disabled="startingEventId === selectedEvent.id"
               :aria-busy="startingEventId === selectedEvent.id"
-              class="w-full text-center py-2 text-body-sm font-medium text-on-action bg-action-primary rounded-control hover:bg-action-primary-hover disabled:opacity-60 transition-colors shadow-sm"
+              class="button-primary w-full "
           >
             {{
               startingEventId === selectedEvent.id

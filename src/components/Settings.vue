@@ -2,18 +2,18 @@
   <div class="workspace-page workspace-settings overflow-x-hidden">
     <header class="mb-6"><h1 class="type-page-title text-ink">Settings</h1></header>
 
-    <section class="mb-12" data-testid="settings-connections">
-      <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Connected services</h2>
+    <section class="mb-8" data-testid="settings-connections">
+      <h2 class="type-section-title text-ink mb-4">Connected services</h2>
       <div class="bg-surface-elevated rounded-panel overflow-hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 border-b border-border-muted gap-4">
           <div class="flex items-start sm:items-center gap-4"><span class="icon-surface icon-surface-accent !w-10 !h-10"><CalendarDays class="workspace-icon-lg" /></span><div><div class="text-body font-medium text-ink">Google Calendar</div><div class="text-body-sm" :class="googleStatus === 'Connected' ? 'text-state-success' : 'text-ink-subtle'"><span v-if="isLoadingStatus">Checking status...</span><template v-else><span>{{ googleStatus }}</span><span v-if="googleEmail" class="block text-ink">{{ googleEmail }}</span><span v-if="googleStatus === 'Connected'" class="block text-ink-subtle text-overline">{{ lastSyncedGoogle }}</span></template></div></div></div>
-          <button v-if="googleStatus !== 'Connected'" @click="connectGoogle" :disabled="isConnectingGoogle" class="min-h-touch px-4 py-2 text-body-sm font-medium text-action-link">{{ isConnectingGoogle ? 'Connecting...' : googleStatus === 'Reconnect Required' ? 'Reconnect' : 'Connect' }}</button>
-          <button v-else @click="disconnectGoogle" class="min-h-touch px-3 py-2 text-body-sm text-state-danger">Disconnect</button>
+          <button v-if="googleStatus !== 'Connected'" @click="connectGoogle" :disabled="isConnectingGoogle" class="action-standard font-medium text-action-link">{{ isConnectingGoogle ? 'Connecting...' : googleStatus === 'Reconnect Required' ? 'Reconnect' : 'Connect' }}</button>
+          <button v-else @click="disconnectGoogle" class="action-standard text-state-danger">Disconnect</button>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4">
           <div class="flex items-start sm:items-center gap-4"><span class="icon-surface icon-surface-reflection !w-10 !h-10"><Video class="workspace-icon-lg" /></span><div><div class="text-body font-medium text-ink">Zoom</div><div class="text-body-sm" :class="zoomStatus === 'Connected' ? 'text-state-success' : 'text-ink-subtle'"><span v-if="isLoadingZoomStatus">Checking status...</span><span v-else>{{ zoomStatus }}</span></div></div></div>
-          <button v-if="zoomStatus !== 'Connected'" @click="connectZoom" :disabled="isConnectingZoom" class="min-h-touch px-4 py-2 text-body-sm font-medium text-action-link">{{ isConnectingZoom ? 'Connecting...' : 'Connect' }}</button>
-          <button v-else @click="disconnectZoom" class="min-h-touch px-3 py-2 text-body-sm text-state-danger">Disconnect</button>
+          <button v-if="zoomStatus !== 'Connected'" @click="connectZoom" :disabled="isConnectingZoom" class="action-standard font-medium text-action-link">{{ isConnectingZoom ? 'Connecting...' : 'Connect' }}</button>
+          <button v-else @click="disconnectZoom" class="action-standard text-state-danger">Disconnect</button>
         </div>
         <PracticeStripe />
       </div>
@@ -22,8 +22,8 @@
 </details>
     </section>
 
-    <section class="mb-12" data-testid="settings-practice-profile">
-      <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Practice & professional details</h2>
+    <section class="mb-8" data-testid="settings-practice-profile">
+      <h2 class="type-section-title text-ink mb-4">Practice & professional details</h2>
       <form class="bg-surface-elevated rounded-panel p-4 sm:p-5 space-y-6" @submit.prevent="saveProfile">
         <div>
           <p class="text-body-sm font-medium text-ink-secondary">Practice logo</p>
@@ -51,12 +51,12 @@
           <label class="block sm:col-span-2"><span class="text-body-sm font-medium text-ink-secondary">Practice address</span><textarea v-model.trim="profile.practice_address" rows="3" autocomplete="street-address" class="mt-2 w-full rounded-control border border-border bg-surface px-3 py-2.5"></textarea></label>
           <FooterSettings v-model="profile.document_footer" :profile="profile" />
         </div>
-        <div class="flex flex-wrap items-center gap-3"><button type="submit" :disabled="isSavingProfile || isLoadingProfile" class="min-h-touch px-4 py-2 rounded-control bg-action-link text-on-action text-body-sm font-medium disabled:opacity-50">{{ isSavingProfile ? 'Saving…' : 'Save details' }}</button><span v-if="profileSuccess" role="status" class="text-body-sm text-state-success">{{ profileSuccess }}</span><span v-if="profileError" role="alert" class="text-body-sm text-state-danger">{{ profileError }}</span></div>
+        <div class="flex flex-wrap items-center gap-3"><button type="submit" :aria-busy="isSavingProfile" :disabled="isSavingProfile || isLoadingProfile" class="button-primary disabled:opacity-50">{{ isSavingProfile ? 'Saving…' : 'Save details' }}</button><span v-if="profileSuccess" role="status" class="text-body-sm text-state-success">{{ profileSuccess }}</span><span v-if="profileError" role="alert" class="text-body-sm text-state-danger">{{ profileError }}</span></div>
       </form>
     </section>
 
-    <section class="mb-12" ref="subscriptionPanel" id="subscription" style="scroll-margin-top:100px" data-testid="settings-subscription">
-      <h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Subscription</h2>
+    <section class="mb-8" ref="subscriptionPanel" id="subscription" style="scroll-margin-top:100px" data-testid="settings-subscription">
+      <h2 class="type-section-title text-ink mb-4">Subscription</h2>
       <p v-if="!isLoadingSubscription && !billingError && !pass && !subscription && !legacyAccess" class="mb-3">The 14-day Professional trial is unavailable in this workspace. Your Free plan is unchanged.</p>
       <div v-if="pass?.available" class="mb-4 rounded-panel bg-brand-sage-soft p-5">
         <h3 class="font-semibold">Try Professional for 14 days</h3>
@@ -75,18 +75,18 @@
             <p v-if="!pass?.active && !legacyAccess && (!subscription || ['canceled','incomplete','incomplete_expired'].includes(subscription.status))" class="mt-2 text-caption text-ink-subtle">Free includes unlimited standard single-session summaries subject to fair use, plus 20 advanced AI actions and up to 60 minutes of dictation per calendar month (UTC). Across-session reviews and AI refinements use advanced actions. Sample practice is included.</p>
           </div>
           <div class="flex flex-wrap gap-2 sm:justify-end">
-            <button v-if="subscription?.status === 'trialing' && !subscription.cancel_at_period_end" type="button" :disabled="isBillingBusy" @click="cancelTrial" class="min-h-touch px-4 py-2 rounded-control border border-border-muted text-body-sm font-medium text-state-danger disabled:opacity-50">{{ isBillingBusy ? 'Cancelling trial...' : 'Cancel trial' }}</button>
+            <button v-if="subscription?.status === 'trialing' && !subscription.cancel_at_period_end" type="button" :disabled="isBillingBusy" @click="cancelTrial" class="action-standard rounded-control border border-border-muted text-state-danger disabled:opacity-50">{{ isBillingBusy ? 'Cancelling trial...' : 'Cancel trial' }}</button>
             <template v-else-if="subscription && ['active','trialing','past_due','unpaid','paused'].includes(subscription.status)">
-              <button v-if="canSwitchToAnnual" type="button" :disabled="isBillingBusy" @click="switchToAnnual" class="min-h-touch px-4 py-2 rounded-control bg-action-link text-on-action text-body-sm font-medium disabled:opacity-50">{{ isBillingBusy ? 'Switching…' : 'Switch to annual — £290/year' }}</button>
-              <button type="button" :disabled="isBillingBusy" @click="manageSubscription" class="min-h-touch px-4 py-2 rounded-control border border-border-muted text-body-sm font-medium text-action-link disabled:opacity-50">Manage subscription</button>
+              <button v-if="canSwitchToAnnual" type="button" :disabled="isBillingBusy" @click="switchToAnnual" class="button-primary disabled:opacity-50">{{ isBillingBusy ? 'Switching…' : 'Switch to annual — £290/year' }}</button>
+              <button type="button" :disabled="isBillingBusy" @click="manageSubscription" class="action-standard rounded-control border border-border-muted text-action-link disabled:opacity-50">Manage subscription</button>
             </template>
             <template v-else-if="!subscription && legacyAccess">
-              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startSubscription" class="min-h-touch px-4 py-2 rounded-control bg-action-link text-on-action text-body-sm font-medium disabled:opacity-50">{{ isBillingBusy ? 'Opening checkout...' : 'Subscribe monthly — £29/month' }}</button>
-              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startAnnualSubscription" class="min-h-touch px-4 py-2 rounded-control border border-border-muted text-body-sm font-medium text-action-link disabled:opacity-50">Pay annually — £290/year</button>
+              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startSubscription" class="button-primary disabled:opacity-50">{{ isBillingBusy ? 'Opening checkout...' : 'Subscribe monthly — £29/month' }}</button>
+              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startAnnualSubscription" class="action-standard rounded-control border border-border-muted text-action-link disabled:opacity-50">Pay annually — £290/year</button>
             </template>
             <template v-else>
-              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startSubscription" class="min-h-touch px-4 py-2 rounded-control bg-action-link text-on-action text-body-sm font-medium disabled:opacity-50">{{ isBillingBusy ? 'Opening checkout...' : 'Upgrade — £29/month' }}</button>
-              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startAnnualSubscription" class="min-h-touch px-4 py-2 rounded-control border border-border-muted text-body-sm font-medium text-action-link disabled:opacity-50">Pay annually — £290/year</button>
+              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startSubscription" class="button-primary disabled:opacity-50">{{ isBillingBusy ? 'Opening checkout...' : 'Upgrade — £29/month' }}</button>
+              <button type="button" :disabled="isBillingBusy || isLoadingSubscription" @click="startAnnualSubscription" class="action-standard rounded-control border border-border-muted text-action-link disabled:opacity-50">Pay annually — £290/year</button>
             </template>
           </div>
         </div>
@@ -102,7 +102,7 @@
       </label>
       <p class="mt-2 text-caption text-ink-muted" role="status">{{ consentStatus || 'You can change this preference here at any time.' }}</p>
     </section>
-    <section class="mb-12"><h2 class="text-caption sm:text-body-sm font-semibold uppercase tracking-wider text-ink-muted mb-4 px-1">Account</h2><div class="bg-surface-elevated rounded-panel p-4 flex items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Secure Supabase session</div></div><button @click="signOut" class="px-4 py-2 text-body-sm font-medium text-state-danger">Sign out</button></div></section>
+    <section class="mb-8"><h2 class="type-section-title text-ink mb-4">Account</h2><div class="bg-surface-elevated rounded-panel p-4 flex items-center justify-between gap-4"><div><div class="text-body font-medium text-ink">Therapist account</div><div class="text-body-sm text-ink-subtle">Secure Supabase session</div></div><button @click="signOut" class="action-standard text-state-danger">Sign out</button></div></section>
   </div>
 </template>
 

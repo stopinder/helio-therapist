@@ -78,7 +78,7 @@
             </template>
           </section>
 
-          <nav aria-label="Client workspace sections" class="flex flex-wrap gap-x-inline-md gap-y-stack-xs border-b border-border-muted">
+          <nav aria-label="Client workspace sections" class="ui-tabs flex flex-wrap border-b border-border-muted">
             <button v-for="section in workspaceSections" :key="section.id" type="button"
               class="border-b-2 min-h-touch px-inline-sm py-stack-xs text-body-sm font-medium"
               :class="activeWorkspaceSection === section.id ? 'border-action-link text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
@@ -164,7 +164,7 @@
                       <p class="mt-1 text-body-sm text-ink-secondary">{{ humanReadableState(session) }}</p>
                     </div>
                     <div class="flex shrink-0 items-center gap-inline-sm">
-                      <button type="button" class="button-secondary !min-h-0 py-1.5" @click="openSessionWorkspace(session)">{{ pendingSessionReview(session, documents) ? 'Open review' : 'Open session' }}</button>
+                      <button type="button" class="button-secondary action-compact" @click="openSessionWorkspace(session)">{{ pendingSessionReview(session, documents) ? 'Open review' : 'Open session' }}</button>
                       <button v-if="session.hasTranscript" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="viewTranscript(session)">Transcript</button>
                     </div>
                   </article>
