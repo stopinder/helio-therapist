@@ -64,7 +64,7 @@ const generate = (patterns) => async (req) => {
   assert.equal(req.maxRetries, 0)
   assert.deepEqual(
     JSON.parse(req.messages[1].content),
-    writing.map((text, i) => ({ entry: i + 1, passages: text.split(/(?<=[.!?])\s+/) })),
+    writing.map((text, i) => ({ entry: i + 1, passages: text.split(/(?<=[.!?])\s+/).map((v,i)=>(i+1)+'. '+v) })),
   )
   return {
     completion: {
@@ -127,4 +127,10 @@ test('full allowance still fits with two to five entries', async () => {
     const texts=Array.from({length:n},(_,i)=>i+'x'.repeat(Math.floor(7000/n)-1))
     await analyseWriting(texts, async () => ({completion:{choices:[{message:{content:'{"patterns":[]}'}}]}}))
   }
+})
+
+test('sample headers cannot be cited, when numbered excerpts are used', async () => {
+  const texts = writing.map(t=>'Fictional sample · Demo\n'+t)
+  const result = await analyseWriting(texts,generate([indexed]))
+  assert.deepEqual(result.patterns[0].evidence,pattern.evidence)
 })
