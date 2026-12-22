@@ -357,7 +357,7 @@
     </div>
 
     <!-- Approval Confirmation Dialog -->
-    <ApprovalConfirmationDialog :key="session.id" 
+    <ApprovalConfirmationDialog session-record :key="session.id" 
       :isOpen="isApprovalDialogOpen"
       title="Approve clinical record"
       confirmation-label="I have reviewed this clinical record and confirm it accurately represents the session."

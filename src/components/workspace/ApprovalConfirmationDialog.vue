@@ -13,7 +13,8 @@
           <li>The approved version becomes read-only.</li>
           <li>Future corrections must be made through amendments.</li>
           <li>The therapist remains responsible for the final content.</li>
-          <li>Approval identity and timestamps are mock values in this phase.</li>
+          <li v-if="!sessionRecord">Approval identity and timestamps are mock values in this phase.</li>
+          <li v-else>Helios shows the completion time saved with this session.</li>
         </ul>
 
         <div class="pt-4 border-t border-border">
@@ -53,6 +54,7 @@
 import { ref, watch, nextTick } from 'vue';
 
 const props = defineProps({
+  sessionRecord: { type: Boolean, default: false },
   isOpen: Boolean,
   title: { type: String, default: 'Confirm Approval' },
   message: { type: String, required: true },
@@ -96,3 +98,4 @@ const handleEsc = (e) => {
   if (e.key === 'Escape') close();
 };
 </script>
+
