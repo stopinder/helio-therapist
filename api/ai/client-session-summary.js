@@ -22,6 +22,7 @@ export default async function handler(req, raw) {
   try {
     const { supabase, user } = await requireAuthenticatedUser(req);
     const { clientId, lens: requestedLens='integrative', window='last_three', sessionCount:requestedSessionCount, therapistGuidance='', refinementRequest='', previousDraft='', anchorSessionId=null, preview=false } = req.body || {};
+    const clientCopy=req.body?.clientCopy===true;
     const lens = normalizeSummaryLens(requestedLens);
     const validWindow=['current','last_three','last_five','last_n','history'].includes(window);
     const validSessionCount=window!=='last_n'||(Number.isInteger(requestedSessionCount)&&requestedSessionCount>=2&&requestedSessionCount<=200);
@@ -68,7 +69,11 @@ export default async function handler(req, raw) {
         .order('updated_at', { ascending:false })
         .range(from, from + pageSize - 1);
       if (documentError) throw documentError;
-      summaryDocuments.push(...(page || []));
+      summaryDocuments.push(...(page || []).filter(doc=>{
+        if(doc.content?.clientCopy)return false;
+        const gen=doc.content?.summaryGeneration;
+        return !clientCopy || doc.status==='completed' || !!gen?.reviewedAt;
+      }));
       if (!page || page.length < pageSize) break;
     }
 
@@ -102,10 +107,11 @@ export default async function handler(req, raw) {
     }
 
     const requestedAnchor=anchorSessionId||sessions[0]?.id;
-    const candidates = buildClinicalIntelligenceSessionCandidates({ captures, summaryDocuments, sessions, transcriptRows, includeClinicalRecords: window !== 'current' });
+    const candidates = buildClinicalIntelligenceSessionCandidates({ captures, summaryDocuments, sessions, transcriptRows, includeClinicalRecords: !clientCopy && window !== 'current' });
     const notice=summaryDocuments.find(doc=>isUnusableSummary(doc.content)&&doc.source_manifest?.some(source=>source.sessionId===requestedAnchor));
     if(notice&&!candidates.some(item=>item.session_id===requestedAnchor)&&!preview)return res.status(200).json({success:true,data:{outcome:'needs_review',review:{message:'The saved item is a source-review notice, not clinical evidence. Review the original and regenerate its session summary.',sources:transcriptRows.filter(row=>String(row.session_ref)===String(requestedAnchor)).map(presentReview)}}});
-    const selectedRows=selectClinicalIntelligenceSources(candidates,{anchorSessionId,limit:captureLimit});
+    const eligible=clientCopy?candidates.filter(row=>!row.source_types?.includes("zoom_transcript")):candidates;
+    const selectedRows=selectClinicalIntelligenceSources(eligible,{anchorSessionId,limit:captureLimit});
     if(anchorSessionId&&!selectedRows.some(row=>String(row.session_id)===String(anchorSessionId)))return res.status(409).json({success:false,error:{code:'ANCHOR_SESSION_NOT_AVAILABLE',message:'Choose an available session source for this client.'}});
     const selectedCaptures = selectedRows.map(row => ({
       sessionId:row.session_id,
@@ -118,9 +124,9 @@ export default async function handler(req, raw) {
       transcript_id:row.transcript_id || null,
       transcript_version:row.transcript_version || null,
       transcript_review_state:row.transcript_review_state || null,
-      content:row.content || {}
+      content:clientCopy && row.content?.existingSessionSummary ? {existingSessionSummary:row.content.existingSessionSummary} : row.content || {}
     }));
-    if(preview){const availableSessions=selectClinicalIntelligenceSources(candidates,{limit:null}).map(row=>({sessionId:row.session_id,occurredAt:row.sessions?.occurred_at,reviewedAt:row.reviewed_at,sourceTypes:row.source_types||[row.evidence_source||'session_capture']}));return res.status(200).json({success:true,data:{availableSessions}});}
+    if(preview){const availableSessions=selectClinicalIntelligenceSources(eligible,{limit:null}).map(row=>({lens:summaryDocuments.find(d=>d.id===(row.document_id||row.sourceDocumentId))?.content?.summaryGeneration?.lens,sessionId:row.session_id,occurredAt:row.sessions?.occurred_at,reviewedAt:row.reviewed_at,sourceTypes:row.source_types||[row.evidence_source||'session_capture']}));return res.status(200).json({success:true,data:{availableSessions}});}
     if (!selectedCaptures.length) return res.status(409).json({ success:false, error:{ code:'NO_CLIENT_SUMMARY_EVIDENCE', message:window==='current'?'No reviewed Session Capture or transcript-backed session summary is available for this session yet.':'No completed Clinical Record, reviewed Session Capture or transcript-backed session summary is available yet.' } });
 
     const transcriptDerivedSessionIds=new Set(selectedCaptures.filter(capture=>capture.source_types.some(type=>type==='session_capture'||type==='session_summary'||type==='zoom_transcript')).map(capture=>String(capture.sessionId)));
@@ -164,10 +170,10 @@ export default async function handler(req, raw) {
     const approvedGuidance = refinementRequest.trim()
       ? [exerciseGuidance,therapistGuidance, 'Therapist-approved editorial request (not a session event or an agreed intervention): ' + refinementRequest.trim()].filter(Boolean).join('\n\n')
       : [exerciseGuidance,therapistGuidance].filter(Boolean).join("\n\n");
-    const evidenceMap=buildClinicalIntelligenceEvidenceMap({captures:selectedCaptures,careItems:careItems||[],therapistGuidance:approvedGuidance});
+    const evidenceMap=buildClinicalIntelligenceEvidenceMap({captures:selectedCaptures,careItems:clientCopy?[]:careItems||[],therapistGuidance:approvedGuidance});
     const validSourceIds=new Set([...evidenceMap.reviewedSessions.map(item=>item.id),...evidenceMap.currentAcceptedCareContext.map(item=>item.id),...(evidenceMap.therapistAuthoredContext.content?[evidenceMap.therapistAuthoredContext.id]:[])]);
-    const clientMessages = await readMessageSources(supabase,user.id,clientId,req.body?.messageIds);
-    const completedResources = await readCompletedResourceEvidence(supabase,user.id,clientId,req.body?.resourceAssignmentIds);
+    const clientMessages = clientCopy ? [] : await readMessageSources(supabase,user.id,clientId,req.body?.messageIds);
+    const completedResources = clientCopy ? [] : await readCompletedResourceEvidence(supabase,user.id,clientId,req.body?.resourceAssignmentIds);
     for (const source of [...clientMessages, ...completedResources]) validSourceIds.add(source.id);
     const generationId=randomUUID(),generatedAt=new Date().toISOString();
     const { data: verifiedSampleClient, error: sampleClientError } = await supabase.rpc('is_sample_client', {
@@ -176,7 +182,7 @@ export default async function handler(req, raw) {
     });
     if (sampleClientError) throw sampleClientError;
     const sampleSummary = buildSampleClientSummary({
-      reference: ownedClient.reference,
+      clientCopy, reference: ownedClient.reference,
       lens,
       selectedCaptures,
       sampleVerified: verifiedSampleClient === true
@@ -186,8 +192,9 @@ export default async function handler(req, raw) {
       if (refinementRequest.trim()) {
         return res.status(409).json({success:false,error:{code:'SAMPLE_REFINEMENT_UNAVAILABLE',message:'Sample Practice summaries are fixed demonstrations. Refine a draft from your own reviewed clinical evidence instead.'}});
       }
-      const body = renderClientSessionSummary(sampleSummary.sections, lens, window === 'current' ? 'session_summary' : 'across_session_review');
+      const body = renderClientSessionSummary(sampleSummary.sections, lens, clientCopy || window === 'current' ? 'session_summary' : 'across_session_review');
       const sources=[
+        ...selectedTranscriptRows.map(row=>({id:`transcript:${row.id}`,kind:"zoom_transcript",transcriptId:row.id,sessionId:String(row.session_ref),sourceVersion:row.source_version})),
         ...evidenceMap.reviewedSessions.flatMap(item=>(item.sourceTypes||[]).filter(sourceType=>sourceType!=='zoom_transcript').map(sourceType=>({id:`${item.id}:${sourceType}`,kind:sourceType==='session_summary'?'session_summary':sourceType==='clinical_record'?'session_clinical_record':'session_capture',sessionId:item.sessionId,occurredAt:item.occurredAt,reviewedAt:item.reviewedAt,documentId:item.sourceDocumentId||undefined,status:item.sourceStatus||undefined}))),
         ...evidenceMap.currentAcceptedCareContext.map(item=>({id:item.id,kind:'accepted_care',careKind:item.kind})),
         ...(evidenceMap.therapistAuthoredContext.content?[{id:'therapist:guidance',kind:'therapist_guidance'}]:[])
@@ -215,7 +222,7 @@ export default async function handler(req, raw) {
     const request = {
       standardSummary: window === 'current' && !refinementRequest.trim(),
       feature: AI_FEATURES.CLIENT_SESSION_SUMMARY, userId:user.id, promptVersion:CLIENT_SESSION_SUMMARY_PROMPT_VERSION,
-      messages:[{role:'system',content:(window === 'current' ? clientSessionSummarySystemPrompt(lens,summaryOptions) : clientAcrossSessionReviewSystemPrompt(lens,summaryOptions)).replace('Return JSON only with exactly two fields:','For a ready result, supply these clinical fields:')+'\n'+SUMMARY_OUTCOME_RULES+(completedResources.length?'\n'+resourceEvidenceInstruction:'')},{role:'user',content:buildClientSessionSummaryInput({lens,window,therapistName,captures:selectedCaptures,careItems:careItems||[],therapistGuidance:approvedGuidance,refinementRequest,previousDraft,summaryOptions,originalGuidance:therapistGuidance,clientMessages,completedResources})}],
+      messages:[{role:'system',content:(clientCopy || window === 'current' ? clientSessionSummarySystemPrompt(lens,summaryOptions) : clientAcrossSessionReviewSystemPrompt(lens,summaryOptions)).replace('Return JSON only with exactly two fields:','For a ready result, supply these clinical fields:')+(clientCopy?'\nWrite directly to the client in plain, warm language. Adapt the reviewed wording across the selected sessions. Include only shared observations and agreed actions. Omit diagnoses, private interpretations, speculation, supervision, therapist reflections, third-party details and clinical jargon. Never invent agreements.':'')+'\n'+SUMMARY_OUTCOME_RULES+(completedResources.length?'\n'+resourceEvidenceInstruction:'')},{role:'user',content:buildClientSessionSummaryInput({lens,window:clientCopy?'current':window,therapistName,captures:selectedCaptures,careItems:clientCopy?[]:careItems||[],therapistGuidance:approvedGuidance,refinementRequest,previousDraft,summaryOptions,originalGuidance:therapistGuidance,clientMessages,completedResources})}],
       responseFormat:summaryOutcomeResponseFormat(validSourceIds), temperature:0.2, maxTokens:8000, timeout:60000
     };
     let { completion, model } = await runTextAI(delta ? {...request, onText: strings(fields.summary, delta)} : request);
@@ -256,7 +263,7 @@ export default async function handler(req, raw) {
       return res.status(200).json({success:true,data:{outcome:'needs_review',review:{...structured.review,sources:reviews}}});
     }
     if(structured.outcome==='generation_failed')return res.status(502).json({success:false,error:{code:'INVALID_AI_RESPONSE',message:'No usable summary was produced. Your previous draft is unchanged.'}});
-    const body = renderClientSessionSummary(structured.sections, lens, window === 'current' ? 'session_summary' : 'across_session_review') + resourceAppendix(summaryOptions.resource,resourceVerification);
+    const body = renderClientSessionSummary(structured.sections, lens, clientCopy || window === 'current' ? 'session_summary' : 'across_session_review') + resourceAppendix(summaryOptions.resource,resourceVerification);
     const sources=[...messageManifest(clientMessages),...resourceEvidenceManifest(completedResources),...selectedTranscriptRows.map(row=>({id:`transcript:${row.id}`,kind:'zoom_transcript',transcriptId:row.id,sessionId:String(row.session_ref),sourceVersion:row.source_version})),...evidenceMap.reviewedSessions.flatMap(item=>(item.sourceTypes||[]).filter(sourceType=>sourceType!=='zoom_transcript').map(sourceType=>({id:`${item.id}:${sourceType}`,kind:sourceType==='session_summary'?'session_summary':sourceType==='clinical_record'?'session_clinical_record':sourceType==='zoom_transcript'?'zoom_transcript':'session_capture',sessionId:item.sessionId,occurredAt:item.occurredAt,reviewedAt:item.reviewedAt,documentId:item.sourceDocumentId||undefined,status:item.sourceStatus||undefined}))),...evidenceMap.currentAcceptedCareContext.map(item=>({id:item.id,kind:'accepted_care',careKind:item.kind})),...(evidenceMap.therapistAuthoredContext.content?[{id:'therapist:guidance',kind:'therapist_guidance'}]:[])];
     return res.status(200).json({ success:true, data:{ outcome:'ready',generationId,generatedAt,draft:{body,sections:structured.sections},claims:structured.claims,sources,lens,window,sessionCount:selectedCaptures.length,promptVersion:CLIENT_SESSION_SUMMARY_PROMPT_VERSION,summaryOptions,resourceSelection:summaryOptions.resource?{...summaryOptions.resource,verification:resourceVerification}:null,qualityReview,model,usage:{inputTokens:Number(completion.usage?.prompt_tokens||0),outputTokens:Number(completion.usage?.completion_tokens||0),totalTokens:Number(completion.usage?.total_tokens||0)} } });
   } catch (error) {

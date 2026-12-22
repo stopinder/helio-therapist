@@ -10,6 +10,7 @@
     <div v-else-if="error" class="flex-1 flex items-center justify-center p-inline-lg"><div class="max-w-md w-full bg-surface p-inline-lg py-stack-lg rounded-card shadow-sm border border-state-danger/20 text-center"><h2 class="text-h2 font-semibold text-state-danger mb-2">Error</h2><p class="text-ink-secondary mb-6">{{ error }}</p><button @click="loadSession" class="button-primary">Try Again</button></div></div>
     <template v-else-if="session">
       <SessionWorkspaceHeader :session="workspaceSession" />
+      <ClientDocumentComposer v-if="preparingClient" :key="session.id" :client="client" :client-email="client.email || ''" :anchor-id="session.id" :preferred-lens="summaryLens" initial-document-type="session_summary" @close="preparingClient=false" @show-documents="preparingClient=false; router.push({name:'ClientWorkspace',params:{clientId:client.id},hash:'#section-documents'})" />
       <NewDocument v-if="choosingDocument && client && !client.archived" :key="session.id" :client="client" :anchor-id="session.id" @close="choosingDocument=false" />
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-inline-lg py-2">
         <nav class="flex gap-1" aria-label="Session">
@@ -72,6 +73,7 @@
                 <p class="mt-2 text-body-sm text-ink-secondary">Add an amendment to make a correction.</p>
                 <div class="mt-4 flex flex-wrap gap-3">
                   <RouterLink class="button-primary" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Therapy Focus'}}">Update Therapy Focus</RouterLink>
+                  <button v-if="!client?.archived" class="button-secondary" @click="preparingClient=true">Prepare for client</button>
                   <button v-if="!client?.archived" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
                   <RouterLink :to="`/clients/${session.clientId}`" class="button-secondary">Return to client</RouterLink>
                   <RouterLink :to="`/schedule?clientId=${session.clientId}`" class="button-primary">Schedule next appointment</RouterLink>
@@ -308,6 +310,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
+              <button v-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !isEditingSummary && !summarySaveError" class="button-secondary" @click="preparingClient=true">Prepare for client</button>
               <button v-if="session.status==='completed'" class="button-secondary" @click="visit('Reflection')">Reflect privately</button>
               <button v-else-if="singleNote" class="button-primary" :disabled="transferBlocked" @click="useReviewedNote">{{ reviewSaveBusy ? 'Checking…' : needsTherapistReview ? 'Mark reviewed and use in record' : 'Use in clinical record' }}</button>
               <button v-else-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body" class="button-secondary" @click="activeView='clinical'">Write record separately</button>
@@ -337,6 +340,8 @@ function showDraft(text) { liveText.value = text }
 
 import PracticeReflection from '../components/workspace/PracticeReflection.vue'
 import NewDocument from '../components/documents/NewDocument.vue'
+import ClientDocumentComposer from '../components/workspace/ClientDocumentComposer.vue'
+const preparingClient=ref(false)
 const choosingDocument=ref(false)
 import {listSummaryMessagePeriod} from '../lib/clientDocuments.js'
 import CompletedResourceEvidencePicker from '../components/resources/CompletedResourceEvidencePicker.vue'

@@ -20,7 +20,7 @@ const correspondence = [
 export function documentChoices(documents = []) {
   return [
     ...correspondence,
-    {key:'session_summary',id:'session_summary',label:'Session summary',clientOnly:true},
+    {key:'session_summary',id:'session_summary',label:'Prepare for client',clientOnly:true},
     {key:'across_session_review',id:'across_session_review',label:'Longitudinal clinical record',clientOnly:true},
     ...DOCUMENT_TEMPLATES.map(t => ({...t,key:t.id,body:templateBody(t)})),
     ...documents.filter(isCustomTemplate).map(d => ({

@@ -100,10 +100,19 @@ function danielSections(lens, count) {
   };
 }
 
-export function buildSampleClientSummary({ reference, lens = 'general', selectedCaptures = [], sampleVerified = false } = {}) {
+export function buildSampleClientSummary({ clientCopy=false, reference, lens = 'general', selectedCaptures = [], sampleVerified = false } = {}) {
   if (!sampleVerified || !isSampleClientReference(reference) || !selectedCaptures.length) return null;
   const count = selectedCaptures.length;
-  const sections = reference === 'SAMPLE-001'
+  const sections = clientCopy && reference==='SAMPLE-003' ? {
+    opening:'We talked about what happens when you start to feel self-conscious in company.',
+    whatWeWorkedOn:'You noticed how quickly “they might reject me” can start to feel like a certainty. Leaving early brings relief, but it can also leave you wondering what would have happened if you had stayed.',
+    patternsOverTime:count>1?'Across our conversations, you’ve noticed the urge to leave can begin even before you meet someone.':'',
+    changesAndExceptions:'You’re starting to notice the difference between what you expect and what actually happens.',
+    strengthsAndResources:'',
+    perspectiveReflection:'',
+    betweenSession:'If you try the short coffee you planned, you could jot down what you expected beforehand and what you noticed while you were there.',
+    closing:'We can come back to whatever stood out for you, including anything that felt difficult.'
+  } : reference === 'SAMPLE-001'
     ? alexSections(lens, count)
     : reference === 'SAMPLE-002'
       ? priyaSections(lens, count)

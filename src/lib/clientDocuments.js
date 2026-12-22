@@ -11,7 +11,7 @@ async function apiError(response,fallback){let message=fallback;try{const payloa
 // session IDs from older generations (which would silently widen its scope).
 function mergeSourceManifest(document,changes){return changes.sourceManifest===undefined?document.sourceManifest:Array.isArray(changes.sourceManifest)?[...changes.sourceManifest]:[];}
 export function summaryDocumentKind(document){
-  if(!document || !['session_summary','across_session_review'].includes(document.documentType))return null;
+  if(document?.content?.clientCopy || !document || !['session_summary','across_session_review'].includes(document.documentType))return null;
   if(document.documentType==='across_session_review')return 'across';
   const generation=document.content?.summaryGeneration||document.content?.clinicalIntelligence?.generation||{};
   return (generation.window&&generation.window!=='current')||Number(generation.sessionCount)>1?'across':'session';
@@ -47,6 +47,7 @@ export function assertSummaryIdentity(documentType,content){
   if(!['session_summary','across_session_review'].includes(documentType))return;
   const generation=content?.summaryGeneration||content?.clinicalIntelligence?.generation||{};
   if(!generation.window)return;
+  if(content?.clientCopy===true && documentType==='session_summary')return;
   const multi=generation.window!=='current'||Number(generation.sessionCount)>1;
   if((documentType==='across_session_review')!==multi)throw new Error('Document scope differs from its saved generation. Create the other document separately.');
 }
@@ -71,8 +72,8 @@ export async function saveClientDocumentDraft(document,changes){
   const client=requireSupabase();await requireUser(client);const payload={title:changes.title?.trim()||document.title,document_type:changes.documentType||document.documentType,purpose:changes.purpose??document.purpose,recipient:changes.recipient??document.recipient,period_start:changes.periodStart??document.periodStart,period_end:changes.periodEnd??document.periodEnd,content:changes.content??document.content,source_manifest:mergeSourceManifest(document,changes),version:document.version+1,updated_at:new Date().toISOString()};const {data,error}=await client.from('documents').update(payload).eq('id',document.id).eq('client_id',document.clientId).eq('status','draft').eq('version',document.version).select(DOCUMENT_FIELDS).maybeSingle();if(error)throw error;if(!data){const conflict=new Error('This document changed in another tab. Reopen it before saving again.');conflict.code='DOCUMENT_CONFLICT';throw conflict;}return presentClientDocument(data);}
 export async function deleteClientDocument(document){if(!document?.id||!document?.clientId)throw new Error('Open a valid client document before deleting it');if(document.status==='completed')throw new Error('Finalised documents cannot be deleted');const client=requireSupabase();await requireUser(client);const {data,error}=await client.from('documents').delete().eq('id',document.id).eq('client_id',document.clientId).in('status',['draft','review']).select('id').maybeSingle();if(error)throw error;if(!data)throw new Error('This document could not be deleted. It may already be finalised or removed.');return true;}
 export async function listDocumentSourceSessions(clientId){const client=requireSupabase();await requireUser(client);const {data,error}=await client.from('sessions').select('id,client_id,occurred_at,status,notes,notes_status,version,completed_at').eq('client_id',clientId).eq('status','completed').order('occurred_at',{ascending:false});if(error)throw error;return(data||[]).map(row=>({id:row.id,occurredAt:row.occurred_at,notes:formatClinicalRecordForDocument(row.notes),notesStatus:row.notes_status,version:row.version,completedAt:row.completed_at}));}
-export async function listClientSummaryEvidence(clientId){const headers=await authHeaders();const response=await fetch('/api/ai/client-session-summary',{method:'POST',headers,body:JSON.stringify({clientId,preview:true})});if(!response.ok)return apiError(response,'Could not load available session evidence');const payload=await response.json();return payload.data?.availableSessions||[];}
-export async function generateClientSessionSummary({onText,clientId,lens='integrative',window='last_three',sessionCount,therapistGuidance='',refinementRequest='',previousDraft='',summaryOptions={},anchorSessionId=null,messageIds=[],resourceAssignmentIds=[]}){const headers=await authHeaders();const response=await liveRequest(fetch, '/api/ai/client-session-summary',{method:'POST',headers,body:JSON.stringify({clientId,lens,window,sessionCount,therapistGuidance,refinementRequest,previousDraft,summaryOptions,anchorSessionId,messageIds,resourceAssignmentIds})},onText);if(!response.ok)return apiError(response,'Could not generate the client summary');const payload=await response.json();return assertUsableSummaryResult(payload.data);}
+export async function listClientSummaryEvidence(clientId,clientCopy=false){const headers=await authHeaders();const response=await fetch('/api/ai/client-session-summary',{method:'POST',headers,body:JSON.stringify({clientId,preview:true,clientCopy})});if(!response.ok)return apiError(response,'Could not load available session evidence');const payload=await response.json();return payload.data?.availableSessions||[];}
+export async function generateClientSessionSummary({onText,clientCopy=false,clientId,lens='integrative',window='last_three',sessionCount,therapistGuidance='',refinementRequest='',previousDraft='',summaryOptions={},anchorSessionId=null,messageIds=[],resourceAssignmentIds=[]}){const headers=await authHeaders();const response=await liveRequest(fetch, '/api/ai/client-session-summary',{method:'POST',headers,body:JSON.stringify({clientId,clientCopy,lens,window,sessionCount,therapistGuidance,refinementRequest,previousDraft,summaryOptions,anchorSessionId,messageIds,resourceAssignmentIds})},onText);if(!response.ok)return apiError(response,'Could not generate the client summary');const payload=await response.json();return assertUsableSummaryResult(payload.data);}
 export async function listSummaryMessagePeriod(scope) {
   const headers=await authHeaders();
   const response=await fetch('/api/ai/session-summary',{method:'POST',headers,body:JSON.stringify({...scope,window:'recent',messagePeriodOnly:true})});
@@ -85,3 +86,9 @@ export async function downloadClientDocument(document){if(!document?.storagePath
 
 export async function checkSummarySourceSafety(documentId){const headers=await authHeaders();const response=await fetch(`/api/documents?reviewStatus=${encodeURIComponent(documentId)}`,{headers});if(!response.ok)return apiError(response,'Unable to verify source safety. Review before sharing.');return response.json();}
 
+
+export async function deliverClientCopy(doc,email){
+  const response=await fetch('/api/documents?sendClientCopy=1',{method:'POST',headers:await authHeaders(),body:JSON.stringify({id:doc.id,version:doc.version,email,confirmed:true})})
+  if(!response.ok)return apiError(response,'Could not send this PDF.')
+  return response.json()
+}
