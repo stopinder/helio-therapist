@@ -141,16 +141,20 @@ export default async function handler(req, raw) {
           choices:req.body.speakerChoices,challenge:req.body.challenge,generate:options=>runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS})})
         return res.status(200).json({success:true,data})
       } catch(error) {
+        const diagnostic=['FEEDBACK_MISSING','FEEDBACK_SIZE','FEEDBACK_LABELS','FEEDBACK_ROLES','FEEDBACK_UNCERTAIN','FEEDBACK_EXCHANGES','PRACTICE_EVIDENCE','PRACTICE_SOURCE'].includes(error.code)?error.code:'SERVICE_ERROR'
+        console.info('practice_feedback_status',{reason:diagnostic})
         if(error.code==='FEEDBACK_ROLES') return res.status(409).json({success:false,speakerRequest:error.request})
         const reasons={
+          FEEDBACK_SIZE:'The selected exchanges are too long to review together. Choose fewer sessions.',
           FEEDBACK_LABELS:'Transcript attached. Check the speaker labels in Transcript. Feedback needs distinct speakers.',
-          FEEDBACK_EXCHANGES:'Transcript attached. Helios couldn’t identify a reliable exchange. Check the speaker roles in Transcript.',
+          FEEDBACK_EXCHANGES:'There isn’t a complete exchange available for this review. Your private writing is still available.',
+          FEEDBACK_UNCERTAIN:'The speaker roles are unclear in these exchanges. Review the speakers in Transcript.',
           FEEDBACK_MISSING:'No available transcript is linked to one of the selected sessions.'
         }
         if(Object.hasOwn(reasons,error.code)) return res.status(409).json({success:false,error:{code:error.code,message:reasons[error.code]}})
         if(error.status===409 || error.code==='PRACTICE_EVIDENCE') return res.status(error.status).json({success:false,error:{message:error.status===409?
           'Check for an outstanding source review or multiple transcripts on the selected sessions, then refresh.':
-          'Helios couldn’t verify the speakers or the reading of their exchange. Check the speaker roles in Transcript. No new feedback was shown.'}})
+          'Helios couldn’t verify this reading. Your private reflection is unchanged.'}})
         throw error
       }
     }

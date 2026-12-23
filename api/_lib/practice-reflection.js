@@ -683,8 +683,18 @@ export function personalQuestion(sources, observations, angle) {
 export async function reviewResponses({db,userId,clientId,sessionIds,generate,challenge,choices}) {
   const read=()=>collectPracticeSources(db,userId,clientId,sessionIds,true,choices)
   const {sources,rows}=await read()
-  const answer=await feedback(sources,generate,userId,challenge)
-  await assertSourcesUnchanged(db,userId,rows)
-  if(JSON.stringify((await read()).sources)!==JSON.stringify(sources)) unavailable()
+  const unchanged=async()=>{
+    await assertSourcesUnchanged(db,userId,rows)
+    if(JSON.stringify((await read()).sources)!==JSON.stringify(sources)) unavailable()
+  }
+  const answer=await feedback(sources,async options=>{
+    const initial=await generate(options)
+    if(!initial.repairFeedback)return initial
+    return {...initial,repairFeedback:async request=>{
+      await unchanged()
+      return initial.repairFeedback(request)
+    }}
+  },userId,challenge)
+  await unchanged()
   return answer
 }

@@ -28,7 +28,7 @@ export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
 
 // The three reflective practice workflows share a model. Entitlements and
 // output limits remain independent of model selection.
-const practiceVersions = new Set(['practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
+const practiceVersions = new Set(['practice-feedback-v7', 'practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
 export function getTextModel(feature, promptVersion = null, isFree = false) {
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS && practiceVersions.has(promptVersion)) return 'gpt-4.1';
   if (isFree) return FREE_AI_TEXT_MODEL;
@@ -95,29 +95,43 @@ export async function runTextAI({ onText,
   const isFree = usedFreeCredits !== null;
   const model = getTextModel(feature, promptVersion, isFree);
   const outputLimit = isFree ? freeOutputLimit : maxTokens;
-  const startedAt = Date.now();
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout, ...(isFree ? { maxRetries: 0 } : maxRetries === undefined ? {} : { maxRetries }) });
 
-  try {
-    const completion = await completeChat(openai, {
-      model, messages,
-      ...buildTemperatureParams(model, temperature),
-      ...buildTokenLimitParams(model, outputLimit),
-      ...(responseFormat === undefined ? {} : { response_format: responseFormat })
-    }, onText);
-    const latencyMs = Date.now() - startedAt;
-    await persistUsage(buildUsageRecord({
-      feature, userId, model, promptVersion, usage: completion.usage,
-      status: 'succeeded', latencyMs
-    }));
-    return { completion, model };
-  } catch (error) {
-    const latencyMs = Date.now() - startedAt;
-    await persistUsage(buildUsageRecord({
-      feature, userId, model, promptVersion, status: 'failed', latencyMs,
-      errorCode: String(error.code || error.status || error.name || 'AI_PROVIDER_ERROR').slice(0, 100)
-    }));
-    throw error;
+  async function complete(messages,responseFormat,promptVersion,limit) {
+    const startedAt = Date.now();
+    try {
+      const completion = await completeChat(openai, {
+        model, messages,
+        ...buildTemperatureParams(model, temperature),
+        ...buildTokenLimitParams(model, limit),
+        ...(responseFormat === undefined ? {} : { response_format: responseFormat })
+      }, onText);
+      const latencyMs = Date.now() - startedAt;
+      await persistUsage(buildUsageRecord({
+        feature, userId, model, promptVersion, usage: completion.usage,
+        status: 'succeeded', latencyMs
+      }));
+      return { completion, model };
+    } catch (error) {
+      const latencyMs = Date.now() - startedAt;
+      await persistUsage(buildUsageRecord({
+        feature, userId, model, promptVersion, status: 'failed', latencyMs,
+        errorCode: String(error.code || error.status || error.name || 'AI_PROVIDER_ERROR').slice(0, 100)
+      }));
+      throw error;
+    }
   }
+  const initial=await complete(messages,responseFormat,promptVersion,outputLimit);
+  if(feature!==AI_FEATURES.REFLECTION_ANALYSIS || promptVersion!=='practice-feedback-v7') return initial;
+  // Server-only, single-use continuation of this already reserved action.
+  // Never send this capability in an API response. Meter both provider calls.
+  let retried=false;
+  initial.repairFeedback=async ({messages:repairMessages,responseFormat:repairFormat})=>{
+    if(retried || repairFormat?.json_schema?.name!=='repair_practice' ||
+       JSON.stringify({messages:repairMessages,responseFormat:repairFormat}).length>12000)
+      throw new Error('Invalid feedback repair');
+    retried=true;
+    return complete(repairMessages,repairFormat,'practice-feedback-v7-repair',Math.min(outputLimit,1100));
+  };
+  return initial;
 }
-
