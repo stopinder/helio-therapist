@@ -207,7 +207,7 @@ test('synthesis needs two supported moments and optional material stays with the
   const sources=[{exchanges:exchanges(text)}]
   const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({
     session1:{line:2,rolesClear:true,observation:'I offered the station as a starting point.'},
-    further:[{line:4,rolesClear:true,reflection:'I redirected attention to the return journey.'}],
+    further:[{line:4,rolesClear:true,reflection:'I redirected attention to the return journey, as I had suggested.'}],
     overviewLines:[2,4],pattern:'You asked about the station and the return journey. The client distinguished the crowded platform from the empty carriage.',
     competingReading:'The client may have felt misunderstood about the platform.',
     tryInstead:'What does the carriage mean to you?',...patch
