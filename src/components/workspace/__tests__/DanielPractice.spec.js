@@ -204,7 +204,9 @@ it('protects the draft and prevents repeat generation on a stale tab',async()=>{
   const entry=document.createElement('script')
   entry.type='module'
   entry.src='/assets/index-old.js'
-  document.head.append(entry)
+  const query=document.querySelector.bind(document)
+  const spy=vi.spyOn(document,'querySelector').mockImplementation(selector=>
+    selector==='script[type="module"][src]'?entry:query(selector))
   vi.stubEnv('PROD',true)
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,headers:{get:()=> 'text/html'},text:async()=>'<script type="module" src="/assets/index-new.js"></script>'}))
   const w=mount(Practice,{props:{clientId:'daniel',single:true,embedded:true,sessions:sessions.slice(0,1)}})
@@ -214,5 +216,5 @@ it('protects the draft and prevents repeat generation on a stale tab',async()=>{
     expect(w.get('textarea').element.value).toBe('Keep my draft')
     expect(w.text()).toContain('refresh this page')
     expect(w.findAll('button').find(b=>b.text()==='Explore this session').element.disabled).toBe(true)
-  } finally {w.unmount();entry.remove();vi.unstubAllEnvs();vi.unstubAllGlobals()}
+  } finally {w.unmount();spy.mockRestore();vi.unstubAllEnvs();vi.unstubAllGlobals()}
 })
