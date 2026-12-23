@@ -192,7 +192,8 @@
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
                 <h4 v-if="review.overview" class="font-semibold">Your part in the conversation</h4>
-                <p v-if="review.pattern" class="leading-relaxed">{{review.pattern}}</p>
+                <p v-if="review.overviewUnavailable" class="text-caption">Helios could verify individual moments only.</p>
+                <p v-if="review.pattern" class="leading-relaxed whitespace-pre-line">{{review.pattern}}</p>
                 <p v-if="review.fallback" class="text-caption">Helios couldn’t verify an interpretation. You can still revisit the conversation below.</p>
                 <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
                   <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
@@ -206,7 +207,7 @@
                 <details v-if="review.alternative"><summary class="cursor-pointer text-action-link">Another reading</summary><p>{{review.alternative}}</p></details>
                 <details v-if="review.tryInstead">
                   <summary class="cursor-pointer text-action-link">Another way to respond</summary>
-                  <p v-if="review.opening">{{review.opening}}</p><p>“{{review.tryInstead}}”</p>
+                  <p>“{{review.tryInstead}}”</p>
                 </details>
                 <p v-if="review.question && !review.fallback"><strong>For supervision</strong> · {{review.question}}</p>
                 <details v-if="!review.fallback">
@@ -495,7 +496,7 @@ const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s
 watch(feedbackKey,clearReview)
 function addFeedback(questionOnly){
   const r=review.value
-  const lines=questionOnly?[r.question]:[r.pattern,...(r.overview||chosen.value.length>1||r.fallback?r.evidence.map(e=>e.observation):[]),...(r.moments||[]).map(m=>m.reflection||m.observation),r.alternative,r.opening,r.tryInstead,r.question].filter(Boolean)
+  const lines=questionOnly?[r.question]:[r.pattern,...(r.overview||chosen.value.length>1||r.fallback?r.evidence.map(e=>e.observation):[]),...(r.moments||[]).map(m=>m.reflection||m.observation),r.alternative,r.tryInstead,r.question].filter(Boolean)
   const unique=[...new Set(lines.map(line=>line.trim()).filter(Boolean))]
   addToReflection((r.fallback?'Questions for reflection\n':'AI feedback for reflection\n')+unique.join('\n\n'))
 
