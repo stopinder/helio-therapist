@@ -262,3 +262,33 @@ test('unavailable synthesis leaves both observations intact',async()=>{
   assert.equal(out.moments.length,1)
   assert.equal(out.pattern,reply.session1.observation)
 })
+
+test('retain reciprocal insight independently, with chronological links and enquiry from either moment',async()=>{
+  const text='Client: A quiet day.\nTherapist: What about the station?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  let sequence
+  const answer=await feedback([{exchanges:exchanges(text)}],async()=>({
+    ...wrap({session1:{line:4,rolesClear:true,observation:'You asked about the route and You followed the reply.'},
+      further:[{line:2,rolesClear:true,reflection:'You named the station and the client spoke of school.'}]}),
+    synthesiseFeedback:async({messages})=>{
+      sequence=JSON.parse(messages[1].content)
+      return wrap({overviewLines:[2,4],pattern:'I felt anxious about school and the river.',
+        reciprocal:'Your question about the station might invite a different story. The mention of school might draw you towards the route.',
+        question:'What drew me towards asking about the station?'})
+    }
+  }))
+  assert.deepEqual(sequence.map(t=>t.line),[2,4])
+  assert.equal(sequence[0].nextLine,4)
+  assert.equal(answer.overview,true)
+  assert.match(answer.pattern,/draw you towards/)
+  assert.doesNotMatch(answer.pattern,/anxious/)
+  assert.match(answer.question,/station/)
+  assert.match(answer.evidence[0].observation,/and you followed/)
+})
+test('brief assent cannot support a claim of acceptance',async()=>{
+  const source=exchanges('Client: I like reading.\nTherapist: Could it be a ritual?\nClient: Yeah, I guess. I read on holiday.')
+  const result=await feedback([{exchanges:source}],async()=>({completion:{choices:[{message:{content:JSON.stringify({
+    session1:{line:2,rolesClear:true,observation:'The client accepted the idea of a ritual.'}
+  })}}]}}))
+  assert.equal(result.fallback,true)
+})
