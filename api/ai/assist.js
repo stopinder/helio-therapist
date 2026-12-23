@@ -148,7 +148,7 @@ export default async function handler(req, raw) {
           FEEDBACK_SIZE:'The selected exchanges are too long to review together. Choose fewer sessions.',
           FEEDBACK_LABELS:'Transcript attached. Check the speaker labels in Transcript. Feedback needs distinct speakers.',
           FEEDBACK_EXCHANGES:'There isn’t a complete exchange available for this review. Your private writing is still available.',
-          FEEDBACK_UNCERTAIN:'The speaker roles are unclear in these exchanges. Review the speakers in Transcript.',
+          FEEDBACK_UNCERTAIN:'There isn’t enough reliable dialogue for feedback on your responses.',
           FEEDBACK_MISSING:'No available transcript is linked to one of the selected sessions.'
         }
         if(Object.hasOwn(reasons,error.code)) return res.status(409).json({success:false,error:{code:error.code,message:reasons[error.code]}})
@@ -162,6 +162,7 @@ export default async function handler(req, raw) {
       // No conversation history, client chart writes or automatic reflection saves.
       try {
         const data = await reflectOnPractice({
+          notesOnly:req.body.notesOnly===true,
           db, userId: user.id, clientId: req.body.clientId, sessionIds: req.body.sessionIds,
           generate: options => runTextAI({ ...options, onText: delta && strings(fields.reflection, delta), feature: AI_FEATURES.REFLECTION_ANALYSIS })
         });
