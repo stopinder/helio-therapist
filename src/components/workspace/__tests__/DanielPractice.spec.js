@@ -67,7 +67,7 @@ it('compares Daniel’s own selected themes, excludes unrelated clients and keep
       .get('textarea')
       .setValue('Private observation on ' + daniel[i].title)
     if (i === 1)
-      await w.findAll('textarea')[4].setValue('What happened around the list?')
+      await w.findAll('textarea')[5].setValue('What happened around the list?')
     await click(w, 'Save privately')
     expect(w.text()).toContain('Saved to your private reflections')
     w.unmount()
