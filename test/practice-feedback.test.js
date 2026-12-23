@@ -144,3 +144,21 @@ test('malformed output falls back to original exchanges and disputed roles are n
   assert.equal(fallback.evidence[0].reply,'Afterwards')
   await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({session1:{line:2,rolesClear:false}})}}]}})),{code:'FEEDBACK_UNCERTAIN'})
 })
+
+test('fills missing moments in a single repair and hides a duplicate optional paragraph',async()=>{
+  const turns=exchanges(raw+'\nTherapist: And now?\nClient: I am unsure.\nTherapist: What else?\nClient: That is all.')
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  const pattern='The question leaves space.'
+  let calls=0
+  const result=await feedback([{exchanges:turns}],async()=>({
+    ...wrap({session1:{...proof,line:2,observation:pattern},pattern,competingReading:pattern,further:[]}),
+    repairFeedback:async options=>{
+      calls++
+      const rows=JSON.parse(options.messages[1].content).exchanges
+      return wrap({repairs:rows.map((r,index)=>({index,move:r.therapistYou,reply:r.clientAfter,rolesClear:true,reflection:index?'A closing statement followed.':'The question drew a qualification.'}))})
+    }
+  }))
+  assert.equal(calls,1)
+  assert.equal(result.moments.length,2)
+  assert.equal(result.alternative,null)
+})
