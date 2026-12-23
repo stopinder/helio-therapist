@@ -1,3 +1,4 @@
+import {labelSources} from '../_lib/transcript-roles.js'
 import { readCompletedResourceEvidence, resourceEvidenceInstruction, resourceEvidenceManifest } from '../_lib/completed-resource-evidence.js';
 import { readMessageSources, messageManifest } from '../_lib/client-messages.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
@@ -160,6 +161,7 @@ export default async function handler(req, raw) {
       if (!transcriptsBySession.has(ref)) transcriptsBySession.set(ref, row);
     }
 
+    await labelSources(supabase,user.id,[...transcriptsBySession.values()])
     const sources = [];
     for (const sourceSession of sourceSessions) {
       const ref = String(sourceSession.id);

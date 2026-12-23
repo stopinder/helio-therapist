@@ -16,7 +16,7 @@ function roleFor(key,identities){
   return /^(therapist|clinician|counsellor|counselor|psychotherapist)$/i.test(label)?'T':
     /^(client|patient|Daniel Reed — Sample)$/i.test(label)?'C':null
 }
-export function feedbackRoles(row,saved,choices){
+export function feedbackRoles(row,saved,choices,state){
   const speakers=new Map()
   for(const entry of parse(row.original_transcript)){
     if(!entry)continue
@@ -29,16 +29,23 @@ export function feedbackRoles(row,saved,choices){
     }
     speakers.set(key,item)
   }
+  if(state){
+    for(const s of state.speakers){
+      const item=speakers.get(s.label)||{label:s.label,sample:'',time:''}
+      speakers.set(s.label,{...item,...s,role:s.verified||s.suggestion||''})
+    }
+    for(const key of speakers.keys())if(!state.speakers.some(s=>s.label===key))speakers.delete(key)
+  }
   const labels=[...speakers.keys()]
   const known=labels.map(k=>roleFor(k,saved))
-  if(known.includes('C')&&known.includes('T'))return saved
+  if(known.includes('C')&&known.includes('T')&&labels.every((k,i)=>known[i]||saved[k]==='Exclude'||saved[k]==='Other participant'))return saved
   if(labels.length<2||labels.length>30) throw Object.assign(new Error(),{status:409,code:'FEEDBACK_LABELS'})
   const selected=Array.isArray(choices)&&choices.find(x=>x?.id===row.id&&x.version===row.source_version)
   const roles=selected?.roles
-  if(Array.isArray(roles)&&roles.length===labels.length&&roles.includes('Therapist')&&roles.includes('Client')&&
+  if(!state&&Array.isArray(roles)&&roles.length===labels.length&&roles.includes('Therapist')&&roles.includes('Client')&&
     roles.every(r=>['Therapist','Client','Exclude'].includes(r)))return Object.fromEntries(labels.map((label,i)=>[label,roles[i]]))
   throw Object.assign(new Error(),{status:409,code:'FEEDBACK_ROLES',request:{
-    id:row.id,version:row.source_version,sessionId:row.session_ref,speakers:[...speakers.values()]
+    id:row.id,revision:state?.revision,version:row.source_version,sessionId:row.session_ref,speakers:[...speakers.values()]
   }})
 }
 export function exchanges(raw, identities={}, name='') {

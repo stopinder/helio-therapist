@@ -1,3 +1,4 @@
+import {labelSources} from '../_lib/transcript-roles.js'
 import { readCompletedResourceEvidence, resourceEvidenceInstruction, resourceEvidenceManifest } from '../_lib/completed-resource-evidence.js';
 import { readMessageSources, messageManifest } from '../_lib/client-messages.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
@@ -142,6 +143,7 @@ export default async function handler(req, raw) {
         .eq('id',row.id).eq('therapist_user_id',user.id).eq('client_id',clientId).is('deleted_at',null).maybeSingle();
       if(readError)throw readError;
       if(!current||current.source_version!==capture.transcript_version||current.source_review?.state!=='confirmed')throw Object.assign(new Error('The transcript changed while preparing the record.'),{status:409,code:'SOURCE_CHANGED'});
+      await labelSources(supabase,user.id,[current])
       capture.content={...(capture.content||{}),existingTranscript:String(current.original_transcript||'').trim(),existingZoomNote:String(current.zoom_generated_summary||'').trim(),sourceClarification:String(current.source_review?.context||'').trim()};
     }
     for(const capture of selectedCaptures.filter(item=>item.document_id)){

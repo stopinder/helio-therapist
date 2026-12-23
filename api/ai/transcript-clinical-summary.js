@@ -1,3 +1,4 @@
+import {speakerStates,verifiedRoles,roleTextForAI} from '../_lib/transcript-roles.js'
 import { requireAuthenticatedUser } from '../_lib/supabase.js';
 import { AI_FEATURES, runTextAI } from '../_lib/ai-execution.js';
 import { sampleCaptureDraftForTranscript } from '../_lib/sample-practice.js';
@@ -43,7 +44,7 @@ export default async function handler(req, raw) {
 
     const { data: transcript, error: transcriptError } = await supabase
       .from('zoom_transcripts')
-      .select('id, original_transcript, requested_lens, client_id, session_ref, review_choices_saved_at, source, zoom_note_id')
+      .select('id, source_version, original_transcript, requested_lens, client_id, session_ref, review_choices_saved_at, source, zoom_note_id')
       .eq('id', transcriptId)
       .eq('therapist_user_id', user.id)
       .maybeSingle();
@@ -89,7 +90,8 @@ export default async function handler(req, raw) {
       });
     }
 
-    const promptTranscript = applySpeakerIdentities(transcript.original_transcript, speakerIdentities);
+    const state=(await speakerStates(supabase,user.id,[transcript]))[transcript.id]
+    const promptTranscript = roleTextForAI(transcript.original_transcript,{...speakerIdentities,...verifiedRoles(state)});
     const chunks = splitClinicalSummaryTranscript(promptTranscript);
     const onText = delta && strings(fields.capture.filter(key => !dismissedFields.includes(key)), delta);
     const partialDrafts = [];

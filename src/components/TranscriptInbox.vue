@@ -252,7 +252,7 @@
           <div>
             <p class="type-eyebrow text-accent">Original source</p>
             <h2>Transcript</h2>
-            <p>Readable view of the original Zoom transcript. Speaker names are shown only when Zoom supplied them; Helio has not analysed or re-attributed the conversation.</p>
+            <p>Readable view of the original Zoom transcript. The original labels stay visible here.</p>
           </div>
           <div class="source-actions">
             <button class="secondary" :aria-expanded="showRaw" @click="showRaw = !showRaw">{{ showRaw ? 'Hide raw source' : 'Raw source' }}</button>
@@ -260,6 +260,7 @@
             <button v-if="isEligibleForDeletion" class="secondary text-state-danger" :disabled="saving" @click="deleteTranscript">{{ saving ? 'Deleting…' : 'Delete transcript' }}</button>
           </div>
         </header>
+        <SpeakerReview v-if="selected.clientId && selected.sessionRef && selected.text" :key="selected.id+'-'+selected.sessionRef" :transcript="selected" />
         <div class="transcript-reader">
           <div class="transcript-reader-toolbar">
             <label class="transcript-search">
@@ -313,6 +314,7 @@
   </section>
 </template>
 <script setup>
+import SpeakerReview from './SpeakerReview.vue'
 import { isUnassignedTranscript } from '../lib/unassignedTranscript.js'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

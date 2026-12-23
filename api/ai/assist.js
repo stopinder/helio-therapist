@@ -1,3 +1,4 @@
+import { suggestRoles } from '../_lib/transcript-roles.js'
 import { reviewJournal } from '../_lib/journal-patterns.js';
 import { reflectOnPractice, reviewResponses } from '../_lib/practice-reflection.js';
 import { normalizeSummaryLens } from '../../src/lib/summaryLenses.js';
@@ -116,6 +117,10 @@ export default async function handler(req, raw) {
     const { supabase: service, user } = await requireAuthenticatedUser(req);
     const db = getSupabaseUserClient(req);
     const mode = req.body?.mode;
+    if(mode==='speaker_suggestions'){
+      const data=await suggestRoles(db,user.id,req.body,options=>runTextAI({...options,feature:AI_FEATURES.REFLECTION_ANALYSIS}))
+      return res.status(200).json({success:true,data})
+    }
     if (mode === 'journal_patterns') {
       try {
         const data = await reviewJournal({db,userId:user.id,body:req.body,

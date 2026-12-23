@@ -1,3 +1,4 @@
+import {labelSources} from '../_lib/transcript-roles.js'
 import { requireAuthenticatedUser } from '../_lib/supabase.js';
 import { resolveLensConfig } from '../_lib/clinical-lenses.js';
 import { AI_FEATURES, runTextAI } from '../_lib/ai-execution.js';
@@ -33,6 +34,7 @@ export default async function handler(req, res) {
     const { data: currentCare, error: careError } = await supabase.from('client_care_items').select('id, kind, body, status').eq('client_id', transcript.client_id).eq('therapist_id', user.id).neq('status', 'historical').order('updated_at', { ascending:false }).limit(30);
     if (careError) throw careError;
 
+    await labelSources(supabase,user.id,[transcript])
     const prompt = buildTranscriptCbtCarePrompt({ transcript:transcript.original_transcript, currentCare:currentCare || [], lensConfig });
     const { completion } = await runTextAI({ feature:AI_FEATURES.TRANSCRIPT_CBT_CARE_SUGGESTIONS, userId:user.id, promptVersion:TRANSCRIPT_CBT_CARE_PROMPT_VERSION, messages:[{role:'system',content:'Be concise, tentative, evidence-bound, clinically respectful, and preserve clinician agency. These are review suggestions, never a clinical record.'},{role:'user',content:prompt}], responseFormat:{type:'json_object'}, temperature:0.25, maxTokens:1400 });
     const validCareIds = new Set((currentCare || []).map(item => item.id));

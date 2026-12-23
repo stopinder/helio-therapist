@@ -1,3 +1,4 @@
+import {speakerStates,verifiedRoles} from './transcript-roles.js'
 import { exchanges, feedback, feedbackRoles } from './practice-feedback.js'
 import {
   assertSourceAvailable,
@@ -258,6 +259,7 @@ export async function collectPracticeSources(db, userId, clientId, ids, feedback
         .in('session_id', ids)
     : { data: [] }
   if (mappings.error) unavailable()
+  const states=await speakerStates(db,userId,rows.data)
   const sources = sessions.data.map((item, index) => {
     if (
       !ids.includes(item.id) ||
@@ -270,15 +272,17 @@ export async function collectPracticeSources(db, userId, clientId, ids, feedback
     const mapped = mappings.data.find(
       (c) => c.session_id === item.id && c.transcript_id === matches[0]?.id,
     )
+    const state=states[matches[0]?.id]
+    const identities=state ? verifiedRoles(state) : mapped?.speaker_identities||{}
     if(feedbackOnly) {
       if(!matches.length) throw Object.assign(new Error(),{status:409,code:'FEEDBACK_MISSING'})
-      const roles=feedbackRoles(matches[0],mapped?.speaker_identities || {},choices)
+      const roles=feedbackRoles(matches[0],identities,choices,state)
       return {id:item.id,date:item.occurred_at,version:item.version,
         exchanges:exchanges(matches[0].original_transcript,roles,clean(client.data.display_name))}
     }
     const transcript = roleText(
       matches[0]?.original_transcript,
-      mapped?.speaker_identities || {},
+      identities,
     )
     const raw =
       transcript || (item.status === 'completed' ? recordText(item.notes) : '')
