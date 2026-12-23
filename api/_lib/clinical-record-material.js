@@ -1,3 +1,4 @@
+import {labelSources} from './transcript-roles.js'
 import { assertDocumentSourcesUsable, assertSourceAvailable } from './source-review.js';
 import { buildClinicalRecordSources, validUuid } from './clinical-record-evidence.js';
 
@@ -17,6 +18,7 @@ export async function loadClinicalRecordMaterial(db,userId,clientId,session) {
   const links=await rows(db.from('zoom_transcripts').select('id,client_id,session_ref,source_version,source_review,original_transcript,updated_at')
     .eq('therapist_user_id',userId).eq('client_id',clientId).in('session_ref',ids).is('deleted_at',null).limit(401));
   if(links.length>400)throw Object.assign(new Error('Too many transcript sources to check safely. Review a narrower encounter history before preparing this record.'),{status:409,code:'SOURCE_REVIEW_REQUIRED'});
+  await labelSources(db,userId,links)
   const excluded=new Set(links.filter(row=>!row.source_version||['needs_review','separated'].includes(row.source_review?.state)).map(row=>row.session_ref));
   const safeSessions=sessions.filter(row=>!excluded.has(row.id));
   const safeIds=new Set(safeSessions.map(row=>row.id));

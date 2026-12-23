@@ -41,7 +41,10 @@
                     <p>No transcript is linked to this session.</p>
                     <RouterLink class="text-action-link" :to="{name:'Transcripts'}">Find a transcript in the inbox</RouterLink>
                   </div>
-                  <TranscriptConversation v-else :transcript="transcript" />
+                  <template v-else>
+            <SpeakerReview v-if="transcript.text && !client?.archived" :key="transcript.id" :transcript="transcript" />
+            <TranscriptConversation :transcript="transcript" />
+          </template>
                 </div>
               <details v-if="transcript?.zoomGeneratedSummary" data-testid="summary-zoom-preview" class="rounded-panel border border-border bg-surface p-3">
                 <summary class="cursor-pointer text-body-sm font-semibold text-action-link">View original Zoom note</summary>
@@ -351,6 +354,7 @@
 </template>
 
 <script setup>
+import SpeakerReview from '../components/SpeakerReview.vue'
 import LiveDraft from '../components/ui/LiveDraft.vue'
 const liveText = ref('')
 function showDraft(text) { liveText.value = text }

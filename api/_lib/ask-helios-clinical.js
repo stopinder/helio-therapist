@@ -1,3 +1,4 @@
+import {labelSources} from './transcript-roles.js'
 import { SUMMARY_LENS_IDS } from '../../src/lib/summaryLenses.js';
 import { clientSessionSummaryLensRule } from './ai-client-session-summary.js';
 
@@ -76,7 +77,7 @@ export async function loadAskHeliosClinicalContext({ supabase, userId, clientId,
       .eq('client_id', clientId).eq('user_id', userId).eq('status', 'reviewed')
       .in('session_id', sessionIds) : Promise.resolve({ data: [], error: null }),
     sessionIds.length ? supabase.from('zoom_transcripts')
-      .select('id,session_ref,source_occurred_at,zoom_generated_summary,original_transcript')
+      .select('id,session_ref,source_version,source_occurred_at,zoom_generated_summary,original_transcript')
       .eq('client_id', clientId).eq('therapist_user_id', userId).is('deleted_at', null)
       .in('session_ref', sessionIds) : Promise.resolve({ data: [], error: null }),
     supabase.from('documents')
@@ -90,6 +91,7 @@ export async function loadAskHeliosClinicalContext({ supabase, userId, clientId,
   ]);
   for (const result of [captures, transcripts, documents, careItems]) if (result.error) throw result.error;
 
+  await labelSources(supabase,userId,transcripts.data||[])
   const captureBySession = new Map((captures.data || []).map(row => [String(row.session_id), row]));
   const transcriptBySession = new Map();
   const transcriptSessionById = new Map();

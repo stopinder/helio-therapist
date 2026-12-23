@@ -1,0 +1,85 @@
+<template>
+  <section class="rounded-control border border-border p-3 text-body-sm space-y-2" aria-label="Speaker identification">
+    <p v-if="error" role="alert" class="text-state-danger">{{error}}</p>
+    <p v-if="!state && !error" role="status">Checking speakers…</p>
+    <template v-if="state">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <strong>{{ pending.length ? pending.length+' speaker '+(pending.length===1?'label needs':'labels need')+' confirmation' : state.speakers.length ? 'Speakers identified' : 'No speaker labels found' }}</strong>
+        <button v-if="known.length && !editing" type="button" class="text-action-link" @click="editing=true">Review or change</button>
+      </div>
+      <p v-if="known.length && !editing" class="text-caption text-ink-secondary break-words">{{ known.map(s=>s.label+' · '+s.role).join(' / ') }}</p>
+      <template v-if="pending.length || editing">
+        <p>Match only the people you recognise. Several labels may belong to one person. Exclude uncertain labels from feedback.</p>
+        <div v-if="pending.some(s=>!s.role)" class="text-caption">
+          <button type="button" class="text-action-link underline" :disabled="busy" @click="suggest">Suggest roles from excerpts with AI</button>
+          <p>Optional · Sends short excerpts for suggestions and uses one advanced AI action. Check each suggestion before saving.</p>
+        </div>
+        <label v-for="s in editing ? state.speakers : pending" :key="s.label" class="flex flex-wrap items-center gap-2 border-t border-border-muted py-2">
+          <span class="flex-1 min-w-0 break-words">
+            <strong>{{s.label}}</strong> · {{s.count}} entries
+            <span v-if="s.ai || s.suggestion && !s.verified" class="block text-caption text-action-link">{{s.ai?'AI suggestion':'Name match'}} · Check before saving</span>
+            <span v-if="s.sample" class="block text-caption text-ink-secondary">{{s.time}} {{s.sample}}</span>
+          </span>
+          <select v-model="s.role" class="rounded-control border border-border bg-surface p-2" :disabled="busy">
+            <option disabled value="">Select role</option>
+            <option value="Therapist">Me (therapist)</option>
+            <option value="Client">Client</option>
+            <option value="Exclude">Exclude</option>
+          </select>
+        </label>
+        <p class="text-caption">Confirmed roles are saved for this transcript. Verified Zoom account IDs can identify returning speakers with this client. The original stays unchanged.</p>
+        <p v-if="request && !both" class="text-caption">Feedback requires at least one therapist and one client.</p>
+        <button type="button" class="button-secondary" :disabled="busy || !state.speakers.every(s=>s.role) || (!!request && !both)" @click="save">{{busy?'Working…':'Confirm and save speakers'}}</button>
+        <button v-if="editing" type="button" class="text-action-link ml-3" :disabled="busy" @click="cancel">Cancel</button>
+      </template>
+    </template>
+  </section>
+</template>
+<script setup>
+import {computed,ref,onMounted} from 'vue'
+import {getRoles,confirmRoles,suggestRoles} from '../lib/transcriptRoles.js'
+const props=defineProps({transcript:Object,request:Object})
+const emit=defineEmits(['confirmed','ready'])
+const state=ref(null),busy=ref(false),editing=ref(false),error=ref('')
+const known=computed(()=>state.value?.speakers.filter(s=>s.verified)||[])
+const pending=computed(()=>state.value?.speakers.filter(s=>!s.verified)||[])
+const both=computed(()=>['Therapist','Client'].every(role=>state.value.speakers.some(s=>s.role===role)))
+function cancel(){
+  for(const s of known.value)s.role=s.verified
+  editing.value=false
+}
+onMounted(async()=>{
+  try{
+    if(props.request){
+      state.value={...props.request,speakers:props.request.speakers.map(s=>({...s}))}
+      editing.value=!pending.value.length
+    }else{
+      const data=await getRoles(props.transcript.id)
+      if(String(data.sessionId)!==String(props.transcript.sessionRef))throw new Error('Refresh the assigned session.')
+      const samples=new Map()
+      for(const line of String(props.transcript.text||'').split(/\r?\n/)){
+        const m=line.match(/^\s*(?:\[([\d:.]+)\]\s*)?([^:\n]{1,80}):\s*(.+)$/)
+        if(m && !samples.has(m[2].trim()))samples.set(m[2].trim(),{time:m[1],sample:m[3].slice(0,120)})
+      }
+      for(const s of data.speakers)Object.assign(s,samples.get(s.label)||{})
+      state.value=data
+      if(!pending.value.length)emit('ready',data)
+    }
+  }catch(e){error.value=e.message}
+})
+async function suggest(){
+  busy.value=true
+  error.value=''
+  try{await suggestRoles(state.value)}catch(e){error.value=e.message}finally{busy.value=false}
+}
+async function save(){
+  busy.value=true
+  error.value=''
+  try{
+    await confirmRoles(state.value)
+    editing.value=false
+    emit('ready',state.value)
+    emit('confirmed',state.value)
+  }catch(e){error.value=e.message}finally{busy.value=false}
+}
+</script>
