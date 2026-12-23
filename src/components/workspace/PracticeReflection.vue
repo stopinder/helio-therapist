@@ -189,25 +189,26 @@
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
                 <p class="leading-relaxed">{{review.pattern}}</p>
+                <p v-if="review.fallback" class="text-caption">These questions use the transcript alone. No AI interpretation is shown.</p>
                 <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
                   <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
                   <blockquote class="border-l-2 border-border pl-3 text-body-sm">
                     <p><strong>You</strong> · “{{moment.move}}”</p>
                     <p><strong>Client</strong> · “{{moment.reply}}”</p>
                   </blockquote>
-                  <p v-if="moment.reflection || chosen.length>1">{{moment.reflection || moment.observation}}</p>
+                  <p v-if="review.fallback || moment.reflection || chosen.length>1">{{moment.reflection || moment.observation}}</p>
                   <details>
                     <summary class="cursor-pointer text-action-link">Full exchange{{moment.time?' · '+moment.time:''}}</summary>
                     <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>{{moment.differentLabels?'Next speaker':'Client'}} · {{moment.after}}</p>
                   </details>
                 </article>
-                <p>{{review.alternative}}</p>
-                <details>
+                <p v-if="review.alternative">{{review.alternative}}</p>
+                <details v-if="review.tryInstead">
                   <summary class="cursor-pointer text-action-link">Another way to respond</summary>
-                  <p>{{review.opening}}</p><p>“{{review.tryInstead}}”</p>
+                  <p v-if="review.opening">{{review.opening}}</p><p>“{{review.tryInstead}}”</p>
                 </details>
                 <p><strong>For supervision</strong> · {{review.question}}</p>
-                <details>
+                <details v-if="!review.fallback">
                   <summary class="cursor-pointer text-action-link">Challenge this interpretation</summary>
                   <label class="block my-2">What would you read differently?
                     <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
@@ -472,8 +473,8 @@ const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s
 watch(feedbackKey,clearReview)
 function addFeedback(questionOnly){
   const r=review.value
-  const lines=questionOnly?[r.question]:[r.pattern,...(r.evidence.length>1?r.evidence.map(e=>e.observation):[]),...(r.moments||[]).map(m=>m.reflection),r.alternative,r.opening,r.tryInstead,r.question]
-  addToReflection('AI feedback for reflection\n'+lines.join('\n\n'))
+  const lines=questionOnly?[r.question]:[r.pattern,...(chosen.value.length>1||r.fallback?r.evidence.map(e=>e.observation):[]),...(r.moments||[]).map(m=>m.reflection||m.observation),r.alternative,r.opening,r.tryInstead,r.question].filter(Boolean)
+  addToReflection((r.fallback?'Questions for reflection\n':'AI feedback for reflection\n')+lines.join('\n\n'))
 
 }
 function continueFeedback(req){
@@ -505,7 +506,7 @@ async function reviewPractice(){
       speakerRequests.value=[...speakerRequests.value.filter(r=>r.sessionId!==req.sessionId),req]
       return
     }
-    if(!response.ok || !result.success || !result.data?.pattern || result.data.evidence?.length!==chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
+    if(!response.ok || !result.success || !result.data?.pattern || !result.data.evidence?.length || result.data.evidence.length>chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
       feedbackError.value=result.error?.message || 'Unable to review responses.'
     else {
       review.value=result.data
