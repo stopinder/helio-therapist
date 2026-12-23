@@ -150,3 +150,24 @@ it('opens response feedback without consent or generation and preserves private 
   expect(authenticatedFetch.mock.calls.length).toBe(before)
   w.unmount()
 })
+
+it('adds both questions to a private draft, focuses the editor and avoids duplicates', async () => {
+  const w = mount(Practice, {attachTo:document.body,props:{clientId:'daniel',single:true,embedded:true,sessions:sessions.slice(0,1)}})
+  const writing=w.get('textarea')
+  await writing.setValue('My own words')
+  const count=createQuickReflection.mock.calls.length
+  authenticatedFetch.mockResolvedValueOnce({ok:true,json:async()=>({success:true,data:{
+    evidence:[{source:1,fragment:'Perhaps',speaker:'Client'}],reflection:'A moment',
+    noticed:'What did I hear?',supervision:'What was I hoping for?'
+  }})})
+  await click(w,'Explore this session')
+  await click(w,'Add to reflection')
+  expect(document.activeElement).toBe(writing.element)
+  expect(w.text()).toContain('Added to your draft.')
+  await click(w,'Show in reflection')
+  await click(w,'Add to reflection')
+  expect(writing.element.value).toBe('My own words\n\nWhat did I hear?\n\nWhat was I hoping for?')
+  expect(writing.element.selectionStart).toBe(writing.element.value.length)
+  expect(createQuickReflection.mock.calls.length).toBe(count)
+  w.unmount()
+})
