@@ -23,11 +23,14 @@ test('binds every returned exchange to a real source and rejects invented lines'
       result.pattern='Their replies differ.'
       assert.ok((await feedback(sources,generate)).pattern.startsWith('Sessions 1 and '+n))
       result.laterSession=1
-      await assert.rejects(feedback(sources,generate),{status:502})
+      assert.equal((await feedback(sources,generate)).pattern,'Individual exchanges')
       result.laterSession=n
     }
     result.session1.line=9
-    await assert.rejects(feedback(sources,generate),{status:502})
+    const safe=await feedback(sources,generate)
+    assert.ok(safe.evidence.every(e=>e.line!==9))
+    if(n===1)assert.equal(safe.fallback,true)
+    else assert.equal(safe.evidence.length,n-1)
   }
 })
 
@@ -35,7 +38,9 @@ test('rejects invented delivery, overclaims and formulaic questions',async()=>{
   const sources=[{exchanges:exchanges(raw)}]
   const result={session1:{...proof,line:2,observation:'x'},pattern:'A single exchange',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
   for(const sample of [{pattern:'.'},{session1:{...proof,line:2,observation:'I said hello.'}},{pattern:'You often ask'},{pattern:'You paused'},{session1:{...proof,line:2,observation:'Pausing to reflect'}},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
-    await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...result,...sample})}}]}})),{status:502})
+    const answer=await feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...result,...sample})}}]}}))
+    const invalid=sample.session1?.observation??Object.values(sample)[0]
+    assert.ok(!JSON.stringify(answer).includes(JSON.stringify(invalid)))
   }
 })
 
@@ -65,13 +70,14 @@ test('keeps proposals tentative, preserves choice and requires a tentative share
   const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
   assert.ok((await run({})).pattern.includes(valid.shared))
   await run({pattern:'Their use of maybe leaves the duration and even the plan itself open.'})
-  await assert.rejects(run({pattern:'The plan remains open. They made a firm plan.'}),{status:502})
+  assert.doesNotMatch((await run({pattern:'The plan remains open. They made a firm plan.'})).pattern,/made a firm plan/)
   const proposed=await run({tryInstead:'I can pause here.',session1:{...proof,line:2,observation:'They suggested twenty minutes.'}})
   await run({opening:'It was a possibility, not a firm plan.'})
-  await assert.rejects(run({opening:'Not a firm plan. They agreed to go.'}),{status:502})
+  assert.equal((await run({opening:'Not a firm plan. They agreed to go.'})).opening,null)
   assert.ok(proposed.helpful.includes('maybe'))
   for(const patch of [{pattern:'A concrete self-generated plan.'},{session1:{...proof,line:2,observation:'They agreed to try it.'}},{tryInstead:'Would you like to talk through some options?'},{shared:'You both need to succeed.'}]){
-    await assert.rejects(run(patch),{status:502})
+    const answer=await run(patch)
+    assert.ok(!JSON.stringify(answer).includes(patch.session1?.observation??Object.values(patch)[0]))
   }
 })
 
@@ -94,14 +100,47 @@ test('rejects reversed, invented, uncertain and mismatched evidence before displ
   const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
   assert.equal((await run({})).evidence[0].move,proof.move)
   for(const field of [{rolesClear:false},{move:'Afterwards'},{reply:'What matters?'},{reply:'I am unsure.'},{move:'Invented words'}])
-    await assert.rejects(run({session1:{...valid.session1,...field}}),{status:502})
+    assert.equal((await run({session1:{...valid.session1,...field}})).fallback,true)
   for(const field of ['pattern','opening','shared','competingReading','question'])
-    await assert.rejects(run({[field]:'How does that connect to your past?'}),{status:502})
+    assert.doesNotMatch(JSON.stringify(await run({[field]:'How does that connect to your past?'})),/your past/)
   const other={rolesClear:true,line:4,move:'And now?',reply:'I am unsure.',reflection:'The short question meets uncertainty.'}
   assert.equal((await run({further:[other]})).moments.length,1)
-  await assert.rejects(run({further:[{...other,reflection:'You expressed a desire for authenticity.'}]}),{status:502})
-  await assert.rejects(run({further:[{...other,reply:'Afterwards'}]}),{status:502})
+  assert.equal((await run({further:[{...other,reflection:'You expressed a desire for authenticity.'}]})).moments.length,0)
+  assert.equal((await run({further:[{...other,reply:'Afterwards'}]})).moments.length,0)
 })
 test('does not present first-person client history as a therapist intervention',()=>{
   assert.throws(()=>exchanges(raw.replace('What matters?', 'My partner and I drink together.')),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('retains the first exchange and repairs just the failed observation once',async()=>{
+  const sources=[{exchanges:exchanges(raw+'\nTherapist: And now?\nClient: I am unsure.')}]
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  const first={session1:{...proof,line:2,observation:'Your question invited a reply.'},
+    further:[{...proof,line:4,reflection:'Wrong anchors.'}]}
+  let calls=0,repairs=0,request
+  const answer=await feedback(sources,async()=>{
+    calls++
+    return {...wrap(first),repairFeedback:async options=>{
+      request=JSON.parse(options.messages[1].content)
+      repairs++
+      return wrap({repairs:[{index:0,rolesClear:true,move:'And now?',reply:'I am unsure.',reflection:'You asked about the present. The client remained unsure.'}]})
+    }}
+  })
+  assert.equal(calls,1)
+  assert.equal(repairs,1)
+  assert.deepEqual(request.exchanges.map(x=>x.therapistYou),['And now?'])
+  assert.equal(answer.evidence[0].line,2)
+  assert.equal(answer.moments[0].line,4)
+  assert.match(answer.pattern,/Your question/)
+  const partial=await feedback(sources,async()=>({...wrap(first),repairFeedback:async()=>{throw Error('offline')}}))
+  assert.equal(partial.evidence[0].line,2)
+  assert.equal(partial.moments.length,0)
+})
+test('malformed output falls back to original exchanges and disputed roles are never displayed',async()=>{
+  const sources=[{exchanges:exchanges(raw)}]
+  const fallback=await feedback(sources,async()=>({completion:{choices:[]}}))
+  assert.equal(fallback.fallback,true)
+  assert.equal(fallback.evidence[0].move,'What matters?')
+  assert.equal(fallback.evidence[0].reply,'Afterwards')
+  await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({session1:{line:2,rolesClear:false}})}}]}})),{code:'FEEDBACK_UNCERTAIN'})
 })
