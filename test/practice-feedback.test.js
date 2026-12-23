@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exchanges,feedback,feedbackRoles} from '../api/_lib/practice-feedback.js'
+import {wholeSession,exchanges,feedback,feedbackRoles} from '../api/_lib/practice-feedback.js'
 
 const proof={rolesClear:true,move:'What matters?',reply:'Afterwards'}
 const raw='Client: Before\nTherapist: What matters?\nClient: Afterwards'
@@ -327,4 +327,38 @@ test('unreviewed or misattributed text never reaches the therapist',async()=>{
     assert.equal(result.fallback,true)
     assert.doesNotMatch(JSON.stringify(result),/Unchecked draft|Your mother|invented quote/)
   }
+})
+
+test('whole-session review reads the last section before selection and repairs reversed chronology',async()=>{
+  const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
+  const source={exchanges:exchanges(text),dialogue:[[1,'C','start '.repeat(1900)],[2,'T','What about school?'],null,[4,'T','Which route?'],[5,'C','last sentence']]}
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  const events=[]
+  const read=req=>{
+    events.push(JSON.parse(req.messages[1].content).at(-1)?.[2]?.slice(-13))
+    return wrap({participation:'invites details',contrast:'different replies',anchors:[2,4,99]})
+  }
+  const result=await wholeSession(source,async req=>({...read(req),readSection:read,
+    mapPractice:async req=>{
+      events.push('map')
+      assert.doesNotMatch(req.messages[1].content,/\b99\b/)
+      return wrap({thread:'description',counterexample:'different replies',lines:[4,2]})
+    },
+    reviewMoments:async req=>{
+      events.push('select')
+      assert.equal(JSON.parse(req.messages[1].content).perspective.counterexample,'different replies')
+      return wrap({session1:{line:4,rolesClear:true,observation:'You asked about the route.'},further:[{line:2,rolesClear:true,reflection:'You asked about school.'}]})
+    },
+    evaluatePractice:async req=>wrap({decisions:JSON.parse(req.messages[1].content).map(t=>({id:t.id,verdict:'supported',final:'Body. '+t.draft}))}),
+    synthesiseFeedback:async()=>wrap({supported:true,indices:[0,1],overview:'Earlier you asked about the route and later you mentioned school.'}),
+    repairOverview:async()=>wrap({supported:true,indices:[0,1],overview:'You asked about school (1) and the route (0).',question:'What drew me towards the route?'})
+  }),'test','',async()=>{})
+  assert.deepEqual(events.slice(-3),['last sentence','map','select'])
+  assert.equal(result.pattern,'You asked about school and the route.')
+  assert.equal(result.evidence[0].line,2)
+  assert.equal(result.moments[0].line,4)
+  assert.doesNotMatch(JSON.stringify(result),/Body\./)
+  source.exchanges[0].time='00:39:40'
+  source.exchanges[1].time='00:22:38'
+  await assert.rejects(wholeSession(source,()=>assert.fail()),{code:'FEEDBACK_EXCHANGES'})
 })
