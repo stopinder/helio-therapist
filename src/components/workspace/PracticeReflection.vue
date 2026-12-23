@@ -188,33 +188,25 @@
               <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
-                <h4 class="font-semibold">{{chosen.length===1?'Reflections on your practice':'Across these sessions'}}</h4>
-                <p>{{review.pattern}}</p>
-                <details v-for="(e,i) in review.evidence" :key="i" class="border-l-2 border-border pl-3">
-                  <summary class="cursor-pointer text-action-link">{{chosen.length===1?'Revisit the conversation':'Session '+(i+1)+' · '+date(e.date)}}</summary>
-                  <blockquote class="my-2 space-y-1">
-                    <p>Client · {{e.before}}</p><p class="font-semibold">You · {{e.response}}</p><p>Client · {{e.after}}</p>
+                <p class="leading-relaxed">{{review.pattern}}</p>
+                <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
+                  <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
+                  <blockquote class="border-l-2 border-border pl-3 text-body-sm">
+                    <p><strong>You</strong> · “{{moment.move}}”</p>
+                    <p><strong>Client</strong> · “{{moment.reply}}”</p>
                   </blockquote>
-                  <p>{{e.observation}}</p>
-                  <details v-if="e.context?.length" class="my-2">
-                    <summary class="cursor-pointer text-action-link">Other exchanges reviewed</summary>
-                    <div v-for="t in e.context" :key="t.line" class="my-2">
-                      <p class="text-caption">{{t.time || 'Line '+t.line}}</p>
-                      <p>Client · {{t.before}}</p><p class="font-semibold">You · {{t.response}}</p><p>Client · {{t.after}}</p>
-                    </div>
-                  </details>
-                  <p class="text-caption">Reviewed {{e.sampled}} of {{e.total}} eligible exchanges. Check the surrounding context.</p>
-                </details>
-                <article v-for="moment in review.moments" :key="moment.line" class="space-y-1 py-2">
-                  <p>{{moment.reflection}}</p>
+                  <p v-if="moment.reflection || chosen.length>1">{{moment.reflection || moment.observation}}</p>
                   <details>
-                    <summary class="cursor-pointer text-action-link">Revisit the conversation</summary>
-                    <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>Client · {{moment.after}}</p>
+                    <summary class="cursor-pointer text-action-link">Full exchange{{moment.time?' · '+moment.time:''}}</summary>
+                    <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>{{moment.differentLabels?'Next speaker':'Client'}} · {{moment.after}}</p>
                   </details>
                 </article>
-                <div v-for="(label,key) in feedbackLabels" :key="key">
-                  <h4 class="font-semibold">{{label}}</h4><p>{{review[key]}}</p>
-                </div>
+                <p>{{review.alternative}}</p>
+                <details>
+                  <summary class="cursor-pointer text-action-link">Another way to respond</summary>
+                  <p>{{review.opening}}</p><p>“{{review.tryInstead}}”</p>
+                </details>
+                <p><strong>For supervision</strong> · {{review.question}}</p>
                 <details>
                   <summary class="cursor-pointer text-action-link">Challenge this interpretation</summary>
                   <label class="block my-2">What would you read differently?
@@ -469,7 +461,6 @@ const locked = computed(
 )
 const started = computed(() => locked.value || selection.value.length)
 const review=ref(null), challenge=ref(''), feedbackError=ref('')
-const feedbackLabels={helpful:'A moment to revisit',opening:'What else might have been happening?',alternative:'Another reading',tryInstead:'An alternative response',question:'For supervision'}
 const speakerRequests=ref([])
 const rolesReady=computed(()=>!speakerRequests.value.length)
 function clearReview(){
@@ -481,7 +472,7 @@ const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s
 watch(feedbackKey,clearReview)
 function addFeedback(questionOnly){
   const r=review.value
-  const lines=questionOnly?[r.question]:[r.pattern,...(r.moments||[]).map(m=>m.reflection),...Object.entries(feedbackLabels).map(([k,label])=>label+' — '+r[k])]
+  const lines=questionOnly?[r.question]:[r.pattern,...(r.evidence.length>1?r.evidence.map(e=>e.observation):[]),...(r.moments||[]).map(m=>m.reflection),r.alternative,r.opening,r.tryInstead,r.question]
   addToReflection('AI feedback for reflection\n'+lines.join('\n\n'))
 
 }
@@ -514,7 +505,7 @@ async function reviewPractice(){
       speakerRequests.value=[...speakerRequests.value.filter(r=>r.sessionId!==req.sessionId),req]
       return
     }
-    if(!response.ok || !result.success || !result.data?.pattern || result.data.evidence?.length!==chosen.value.length)
+    if(!response.ok || !result.success || !result.data?.pattern || result.data.evidence?.length!==chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
       feedbackError.value=result.error?.message || 'Unable to review responses.'
     else {
       review.value=result.data

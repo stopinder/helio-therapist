@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {exchanges,feedback,feedbackRoles} from '../api/_lib/practice-feedback.js'
 
+const proof={rolesClear:true,move:'What matters?',reply:'Afterwards'}
 const raw='Client: Before\nTherapist: What matters?\nClient: Afterwards'
 test('requires unbroken, identified exchanges',()=>{
   for(const input of [raw.replace('Therapist','Unknown'),raw.replace('What matters?', 'What matters?\nOther: interrupted'),'Some notes','Client: a\nTherapist: b'])
@@ -11,8 +12,8 @@ test('requires unbroken, identified exchanges',()=>{
 test('binds every returned exchange to a real source and rejects invented lines',async()=>{
   for(const n of [1,3,5]){
     const sources=Array.from({length:n},(_,i)=>({date:i,exchanges:exchanges(raw)}))
-    const result={earlierSession:1,laterSession:n,pattern:n===1?'A single exchange':'Sessions 1 and 2',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'q?'}
-    sources.forEach((s,i)=>result['session'+(i+1)]={line:2,observation:'x'})
+    const result={earlierSession:1,laterSession:n,pattern:n===1?'A single exchange':'Sessions 1 and 2',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What might I hear in their reply?'}
+    sources.forEach((s,i)=>result['session'+(i+1)]={...proof,line:2,observation:'x'})
     const generate=async()=>({completion:{choices:[{message:{content:JSON.stringify(result)}}]}})
     const answer=await feedback(sources,generate)
     assert.equal(answer.evidence.length,n)
@@ -32,8 +33,8 @@ test('binds every returned exchange to a real source and rejects invented lines'
 
 test('rejects invented delivery, overclaims and formulaic questions',async()=>{
   const sources=[{exchanges:exchanges(raw)}]
-  const result={session1:{line:2,observation:'x'},pattern:'A single exchange',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
-  for(const sample of [{pattern:'.'},{session1:{line:2,observation:'I said hello.'}},{pattern:'You often ask'},{pattern:'You paused'},{session1:{line:2,observation:'Pausing to reflect'}},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
+  const result={session1:{...proof,line:2,observation:'x'},pattern:'A single exchange',shared:'Could this affect both of us?',helpfulSession:1,opening:'o',competingReading:'a',tryInstead:'t',question:'What did you notice?'}
+  for(const sample of [{pattern:'.'},{session1:{...proof,line:2,observation:'I said hello.'}},{pattern:'You often ask'},{pattern:'You paused'},{session1:{...proof,line:2,observation:'Pausing to reflect'}},{opening:'This prompted the client to agree'},{question:'How do you decide what to do?'}]){
     await assert.rejects(feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...result,...sample})}}]}})),{status:502})
   }
 })
@@ -59,16 +60,17 @@ test('keeps complete exchanges within budget even for five long sessions', async
 
 test('keeps proposals tentative, preserves choice and requires a tentative shared reading',async()=>{
   const sources=[{exchanges:exchanges(raw.replace('Afterwards','Twenty minutes, maybe.'))}]
-  const valid={session1:{line:2,observation:'They said maybe.'},pattern:'A suggestion.',shared:'Could my question invite a reply that encourages me to ask again?',helpfulSession:1,opening:'Duration remains open.',competingReading:'A different possibility.',tryInstead:'You said maybe.',question:'What was I hoping for?'}
+  const proof={rolesClear:true,move:'What matters?',reply:'Twenty minutes, maybe.'}
+  const valid={session1:{...proof,line:2,observation:'They said maybe.'},pattern:'A suggestion.',shared:'Could my question invite a reply that encourages me to ask again?',helpfulSession:1,opening:'Duration remains open.',competingReading:'A different possibility.',tryInstead:'You said maybe.',question:'What did I hear in their reply?'}
   const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
   assert.ok((await run({})).pattern.includes(valid.shared))
   await run({pattern:'Their use of maybe leaves the duration and even the plan itself open.'})
   await assert.rejects(run({pattern:'The plan remains open. They made a firm plan.'}),{status:502})
-  const proposed=await run({tryInstead:'I can pause here.',session1:{line:2,observation:'They suggested twenty minutes.'}})
+  const proposed=await run({tryInstead:'I can pause here.',session1:{...proof,line:2,observation:'They suggested twenty minutes.'}})
   await run({opening:'It was a possibility, not a firm plan.'})
   await assert.rejects(run({opening:'Not a firm plan. They agreed to go.'}),{status:502})
   assert.ok(proposed.helpful.includes('maybe'))
-  for(const patch of [{pattern:'A concrete self-generated plan.'},{session1:{line:2,observation:'They agreed to try it.'}},{tryInstead:'Would you like to talk through some options?'},{shared:'You both need to succeed.'}]){
+  for(const patch of [{pattern:'A concrete self-generated plan.'},{session1:{...proof,line:2,observation:'They agreed to try it.'}},{tryInstead:'Would you like to talk through some options?'},{shared:'You both need to succeed.'}]){
     await assert.rejects(run(patch),{status:502})
   }
 })
@@ -84,4 +86,22 @@ test('Zoom double spacing, fragments, explicit roles and version changes',()=>{
   assert.deepEqual(exchanges(text,roles),[{line:5,time:'00:00:03',before:'Before more',response:'Tell me more',after:'After'}])
   assert.throws(()=>feedbackRoles(row,{},[{...choice,version:2}]),{code:'FEEDBACK_ROLES'})
   assert.throws(()=>exchanges(text.replace('Speaker 2: me more','Unknown: other'),roles),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('rejects reversed, invented, uncertain and mismatched evidence before display',async()=>{
+  const sources=[{exchanges:exchanges(raw+'\nTherapist: And now?\nClient: I am unsure.')}]
+  const valid={session1:{...proof,line:2,observation:'The client clarified.'},pattern:'The question leaves space.',shared:'Could the reply invite another question?',helpfulSession:1,opening:'A qualification.',competingReading:'A correction.',tryInstead:'What stands out?',question:'How did I respond to their reply?',further:[]}
+  const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
+  assert.equal((await run({})).evidence[0].move,proof.move)
+  for(const field of [{rolesClear:false},{move:'Afterwards'},{reply:'What matters?'},{reply:'I am unsure.'},{move:'Invented words'}])
+    await assert.rejects(run({session1:{...valid.session1,...field}}),{status:502})
+  for(const field of ['pattern','opening','shared','competingReading','question'])
+    await assert.rejects(run({[field]:'How does that connect to your past?'}),{status:502})
+  const other={rolesClear:true,line:4,move:'And now?',reply:'I am unsure.',reflection:'The short question meets uncertainty.'}
+  assert.equal((await run({further:[other]})).moments.length,1)
+  await assert.rejects(run({further:[{...other,reflection:'You expressed a desire for authenticity.'}]}),{status:502})
+  await assert.rejects(run({further:[{...other,reply:'Afterwards'}]}),{status:502})
+})
+test('does not present first-person client history as a therapist intervention',()=>{
+  assert.throws(()=>exchanges(raw.replace('What matters?', 'My partner and I drink together.')),{code:'FEEDBACK_EXCHANGES'})
 })

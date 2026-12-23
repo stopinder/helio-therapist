@@ -5,7 +5,7 @@ export function sessionSpeakers(state, saved={}) {
   const speakers=state?.speakers || []
   for(const s of speakers) if(s.verified) Object.defineProperty(roles,s.label,{value:s.verified,enumerable:true,configurable:true})
   for(const role of ['Therapist','Client']){
-    const matches=speakers.filter(s=>!s.verified && s.suggestion===role && !fragment.test(s.label))
+    const matches=speakers.filter(s=>!s.verified && s.suggestion===role && s.label.trim().length>1 && !fragment.test(s.label))
     if(matches.length===1 && !Object.values(roles).includes(role)){
       const key=matches[0].label
       if(!Object.hasOwn(roles,key) && key!=='__proto__') roles[key]=role
