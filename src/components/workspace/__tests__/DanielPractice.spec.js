@@ -186,3 +186,33 @@ it('asks one question for a missing role and keeps writing private',async()=>{
   expect(w.text()).toContain('Speaker 2')
   w.unmount()
 })
+
+it('renders a single reading once without empty secondary headings',async()=>{
+  const w=mount(Practice,{props:{clientId:'daniel',single:true,embedded:true,sessions:sessions.slice(0,1)}})
+  const pattern='The question left room for a correction.'
+  authenticatedFetch.mockResolvedValueOnce({ok:true,json:async()=>({success:true,data:{
+    pattern,question:'What did I hear in their reply?',
+    evidence:[{move:'What matters?',reply:'A different thing.',observation:pattern}],moments:[]
+  }})})
+  await click(w,'Explore this session')
+  expect(w.text().split(pattern)).toHaveLength(2)
+  expect(w.text()).not.toContain('Another way to respond')
+  expect(w.text()).not.toContain('A moment to revisit')
+  w.unmount()
+})
+it('protects the draft and prevents repeat generation on a stale tab',async()=>{
+  const entry=document.createElement('script')
+  entry.type='module'
+  entry.src='/assets/index-old.js'
+  document.head.append(entry)
+  vi.stubEnv('PROD',true)
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,headers:{get:()=> 'text/html'},text:async()=>'<script type="module" src="/assets/index-new.js"></script>'}))
+  const w=mount(Practice,{props:{clientId:'daniel',single:true,embedded:true,sessions:sessions.slice(0,1)}})
+  try {
+    await w.get('textarea').setValue('Keep my draft')
+    await flushPromises()
+    expect(w.get('textarea').element.value).toBe('Keep my draft')
+    expect(w.text()).toContain('refresh this page')
+    expect(w.findAll('button').find(b=>b.text()==='Explore this session').element.disabled).toBe(true)
+  } finally {w.unmount();entry.remove();vi.unstubAllEnvs();vi.unstubAllGlobals()}
+})
