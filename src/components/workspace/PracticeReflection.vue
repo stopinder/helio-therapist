@@ -170,6 +170,9 @@
         </div>
         <section ref="feedbackPanel" tabindex="-1" v-if="ready && !answer" class="scroll-mt-4 rounded-control border border-border-muted bg-surface p-3">
           <h3 class="font-semibold">Feedback on my practice</h3>
+          <p v-if="updateAvailable" role="status" class="text-caption">
+            Feedback has been updated. Save any writing you want to keep, then refresh this page.
+          </p>
           <div class="mt-3 space-y-3">
             <p v-if="blocked">Resolve the outstanding source review first.</p>
             <template v-else>
@@ -179,7 +182,7 @@
               </div>
               <template v-if="rolesReady && !review">
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" class="button-primary" :disabled="!!busy || mic.busy.value" @click="reviewPractice">
+                  <button type="button" class="button-primary" :disabled="updateAvailable || !!busy || mic.busy.value" @click="reviewPractice">
                     {{ chosen.length===1 ? 'Explore this session' : 'Compare sessions' }}
                   </button>
                   <span class="text-caption text-ink-secondary">AI uses transcript excerpts or saved notes · 1 action · Private writing excluded</span>
@@ -188,7 +191,7 @@
               <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
-                <p class="leading-relaxed">{{review.pattern}}</p>
+                <p v-if="review.pattern" class="leading-relaxed">{{review.pattern}}</p>
                 <p v-if="review.fallback" class="text-caption">These questions use the transcript alone. No AI interpretation is shown.</p>
                 <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
                   <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
@@ -196,7 +199,7 @@
                     <p><strong>You</strong> · “{{moment.move}}”</p>
                     <p><strong>Client</strong> · “{{moment.reply}}”</p>
                   </blockquote>
-                  <p v-if="review.fallback || moment.reflection || chosen.length>1">{{moment.reflection || moment.observation}}</p>
+                  <p v-if="(review.fallback || moment.reflection || chosen.length>1) && (moment.reflection || moment.observation)!==review.pattern">{{moment.reflection || moment.observation}}</p>
                   <details>
                     <summary class="cursor-pointer text-action-link">Full exchange{{moment.time?' · '+moment.time:''}}</summary>
                     <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>{{moment.differentLabels?'Next speaker':'Client'}} · {{moment.after}}</p>
@@ -213,7 +216,7 @@
                   <label class="block my-2">What would you read differently?
                     <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
                   </label>
-                  <button type="button" class="button-secondary" :disabled="!rolesReady || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider with AI · 1 action</button>
+                  <button type="button" class="button-secondary" :disabled="updateAvailable || !rolesReady || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider with AI · 1 action</button>
                 </details>
                 <div class="flex flex-wrap gap-3">
                   <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(true)">Add supervision question</button>
@@ -332,7 +335,7 @@ import { liveRequest } from '../../lib/liveResponse.js'
 const liveText = ref('')
 function showDraft(text) { liveText.value = text }
 
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { areas, blankGuide, guideBody } from '../../lib/guidedPractice.js'
 import { authenticatedFetch } from '../../lib/api.js'
 import {
@@ -362,6 +365,27 @@ function open(){
   }
 }
 const feedbackPanel=ref(null)
+const updateAvailable=ref(false)
+let lastCheck=0
+async function checkFeedbackBuild(){
+  if(!import.meta.env.PROD || updateAvailable.value || document.hidden || Date.now()-lastCheck<60000)return
+  const selector='script[type="module"][src]'
+  const current=document.querySelector(selector)?.getAttribute('src')
+  if(!current)return
+  lastCheck=Date.now()
+  try{
+    const response=await fetch('/index.html',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
+    if(!response.ok || !response.headers.get('content-type')?.includes('text/html'))return
+    const html=await response.text()
+    const latest=html.match(/<script\b(?=[^>]*\btype=["']module["'])[^>]*\bsrc=["']([^"']+)["']/i)?.[1]
+    if(latest && latest!==current)updateAvailable.value=true
+  }catch{ /* An offline build check must not discard a draft. */ }
+}
+onMounted(()=>{
+  checkFeedbackBuild()
+  window.addEventListener('focus',checkFeedbackBuild)
+})
+onUnmounted(()=>window.removeEventListener('focus',checkFeedbackBuild))
 async function openFeedback(){
   // Retain unsaved writing, consent and the selected sessions when returning.
   if(saved.value && !busy.value) reset()
@@ -474,7 +498,8 @@ watch(feedbackKey,clearReview)
 function addFeedback(questionOnly){
   const r=review.value
   const lines=questionOnly?[r.question]:[r.pattern,...(chosen.value.length>1||r.fallback?r.evidence.map(e=>e.observation):[]),...(r.moments||[]).map(m=>m.reflection||m.observation),r.alternative,r.opening,r.tryInstead,r.question].filter(Boolean)
-  addToReflection((r.fallback?'Questions for reflection\n':'AI feedback for reflection\n')+lines.join('\n\n'))
+  const unique=[...new Set(lines.map(line=>line.trim()).filter(Boolean))]
+  addToReflection((r.fallback?'Questions for reflection\n':'AI feedback for reflection\n')+unique.join('\n\n'))
 
 }
 function continueFeedback(req){
@@ -483,7 +508,8 @@ function continueFeedback(req){
   if(rolesReady.value)reviewPractice()
 }
 async function reviewPractice(){
-  if(!rolesReady.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
+  await checkFeedbackBuild()
+  if(updateAvailable.value || !rolesReady.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
   const key=feedbackKey.value
   busy.value='feedback'
   feedbackError.value=''
