@@ -28,7 +28,7 @@ export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
 
 // The three reflective practice workflows share a model. Entitlements and
 // output limits remain independent of model selection.
-const practiceVersions = new Set(['practice-feedback-v15', 'practice-feedback-v14', 'practice-feedback-v13', 'practice-feedback-v12', 'practice-feedback-v11', 'practice-feedback-v10', 'practice-feedback-v9', 'practice-feedback-v8', 'practice-feedback-v7', 'practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
+const practiceVersions = new Set(['practice-feedback-v16', 'practice-feedback-v15', 'practice-feedback-v14', 'practice-feedback-v13', 'practice-feedback-v12', 'practice-feedback-v11', 'practice-feedback-v10', 'practice-feedback-v9', 'practice-feedback-v8', 'practice-feedback-v7', 'practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
 export function getTextModel(feature, promptVersion = null, isFree = false) {
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS && practiceVersions.has(promptVersion)) return 'gpt-4.1';
   if (isFree) return FREE_AI_TEXT_MODEL;
@@ -122,7 +122,7 @@ export async function runTextAI({ onText,
     }
   }
   const initial=await complete(messages,responseFormat,promptVersion,outputLimit);
-  if(feature!==AI_FEATURES.REFLECTION_ANALYSIS || promptVersion!=='practice-feedback-v15') return initial;
+  if(feature!==AI_FEATURES.REFLECTION_ANALYSIS || promptVersion!=='practice-feedback-v16') return initial;
   // Server-only, single-use continuation of this already reserved action.
   // Never send this capability in an API response. Meter both provider calls.
   function continuation(name,limit){
@@ -146,14 +146,14 @@ export async function runTextAI({ onText,
     initial.reviewMoments=continuation('practice_feedback',1500);
   }
   initial.evaluatePractice=continuation('practice_evaluation',1300);
-  initial.repairOverview=continuation('practice_overview_repair',500);
+  initial.repairOverview=continuation('practice_overview_repair',650);
   let summarised=false;
   initial.synthesiseFeedback=async ({messages:input,responseFormat:format})=>{
     if(summarised || format?.json_schema?.name!=='practice_overview' ||
-       JSON.stringify({messages:input,responseFormat:format}).length>12000)
+       JSON.stringify({messages:input,responseFormat:format}).length>16000)
       throw new Error('Invalid practice overview');
     summarised=true;
-    return complete(input,format,'practice-feedback-v15-overview',Math.min(outputLimit,500));
+    return complete(input,format,'practice-feedback-v16-overview',Math.min(outputLimit,650));
   };
   let retried=false;
   initial.repairFeedback=async ({messages:repairMessages,responseFormat:repairFormat})=>{
@@ -161,7 +161,7 @@ export async function runTextAI({ onText,
        JSON.stringify({messages:repairMessages,responseFormat:repairFormat}).length>12000)
       throw new Error('Invalid feedback repair');
     retried=true;
-    return complete(repairMessages,repairFormat,'practice-feedback-v15-repair',Math.min(outputLimit,1100));
+    return complete(repairMessages,repairFormat,'practice-feedback-v16-repair',Math.min(outputLimit,1100));
   };
   return initial;
 }
