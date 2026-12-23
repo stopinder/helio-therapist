@@ -2,7 +2,16 @@
   <section class="rounded-control border border-border p-3 text-body-sm space-y-2" aria-label="Speaker identification">
     <p v-if="error" role="alert" class="text-state-danger">{{error}}</p>
     <p v-if="!state && !error" role="status">Checking speakers…</p>
-    <template v-if="state && compact && state.speakers.length">
+    <template v-if="state && compact && proposal && !manual">
+      <strong>{{proposal.role==='Client'?'Is this the client speaking?':'Is this you speaking?'}}</strong>
+      <blockquote class="border-l-2 border-border pl-3">“{{proposal.speaker.sample}}”</blockquote>
+      <p class="text-caption">With {{ proposal.other.label }} as {{proposal.role==='Client'?'therapist':'client'}}. Save these roles for this transcript<span v-if="proposal.skipped"> and exclude {{proposal.skipped}} unidentified {{proposal.skipped===1?'voice':'voices'}}</span>?</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="button-primary" :disabled="busy" @click="acceptProposal">Yes, continue</button>
+        <button type="button" class="text-action-link" :disabled="busy" @click="manual=true">No, change speakers</button>
+      </div>
+    </template>
+    <template v-else-if="state && compact && state.speakers.length">
       <strong>Who’s speaking?</strong>
       <p class="text-caption">Choose yourself and the client. Unselected voices will be saved as excluded for this transcript.</p>
       <div v-for="s in state.speakers" :key="s.label" class="flex flex-wrap items-center gap-2">
@@ -19,11 +28,6 @@
             @click="s.role=s.role===role?'':role">{{s.role===role?'✓ ':''}}{{role==='Therapist'?'Me':'Client'}}</button>
         </div>
       </div>
-      <details v-if="pending.some(s=>!s.role)">
-        <summary class="cursor-pointer text-action-link">Help identifying voices</summary>
-        <p class="text-caption">Uses short excerpts and one extra advanced AI action. Check suggestions before saving.</p>
-        <button type="button" class="text-action-link underline" :disabled="busy" @click="suggest">Suggest with AI</button>
-      </details>
       <button type="button" class="button-primary" :disabled="busy || !both" @click="save">{{busy?'Working…':'Save and review my responses'}}</button>
     </template>
     <template v-else-if="state">
@@ -68,6 +72,27 @@ const state=ref(null),busy=ref(false),editing=ref(false),error=ref('')
 const known=computed(()=>state.value?.speakers.filter(s=>s.verified)||[])
 const pending=computed(()=>state.value?.speakers.filter(s=>!s.verified)||[])
 const both=computed(()=>['Therapist','Client'].every(role=>state.value.speakers.some(s=>s.role===role)))
+const manual=ref(false)
+const proposal=computed(()=>{
+  if(!props.compact || !state.value) return null
+  const speakers=state.value.speakers
+  const assigned=speakers.filter(s=>['Therapist','Client'].includes(s.role))
+  if(assigned.length!==1) return null
+  const other=assigned[0]
+  const role=other.role==='Therapist'?'Client':'Therapist'
+  // Rank excerpts for the question only. Frequency never establishes identity.
+  const possible=speakers.filter(s=>!s.role && !s.verified)
+  const speaker=possible.filter(s=>s.sample && !/^unknown$/i.test(s.label))
+    .sort((a,b)=>b.count-a.count)[0] || possible.find(s=>s.sample)
+  return speaker ? {speaker,role,other,skipped:possible.length-1} : null
+})
+async function acceptProposal(){
+  const p=proposal.value
+  if(!p || busy.value) return
+  p.speaker.role=p.role
+  await save()
+  if(error.value) p.speaker.role=''
+}
 function cancel(){
   for(const s of known.value)s.role=s.verified
   editing.value=false
