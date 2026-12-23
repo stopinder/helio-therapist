@@ -26,3 +26,10 @@ export async function suggestRoles(request){
     s.ai=true
   }
 }
+export async function setParticipation(request,kind){
+  const {error}=await supabase.rpc('set_session_participation',{
+    p_id:request.id,p_version:request.version,p_session:request.sessionId,
+    p_kind:kind||null,p_previous:request.sessionType||null
+  })
+  if(error) throw new Error('Refresh this session before changing who attended.')
+}
