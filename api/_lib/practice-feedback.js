@@ -350,10 +350,10 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   if(!slots.some(t=>t.id==='question'))slots.unshift({id:'question',lines:available.map(t=>t.line),text:''})
   await unchanged()
   const editing=request('practice_edit',{
-    conflicts:conflictList,edits:{type:'array',items:obj({id:{type:'string',enum:slots.map(t=>t.id)},decision:{type:'string',enum:['keep','rewrite','omit']},replacement:string})}
-  },guidance+attribution+' Check the reading against each assigned turn. Check each slot independently against its cited lines. Rewrite any client-facing narrative or question in the correct voice. Preserve the client’s ownership of personal experiences. Never use you in the supervision question. Replace quotations with paraphrases. Preserve competing readings of the same exchange. Repair one-sided judgements and leading questions. Each moment needs its own concrete observation using THERAPIST and the client. Keep sound sentences unchanged. Rewrite only a faulty sentence in replacement, correcting chronology, speaker perspective, overclaims, repetition or a generic conclusion with a concrete observation. Omit only if unsalvageable. Read the resulting sentences as one reflection. Always assess question independently, even if all sentences fail. Supply or repair it using a distinctive detail from its own evidence. Make it personal to the therapist, open-ended and free of assumptions. Return one edit per slot. Replace any empty slot from its own evidence or omit it. Keep replacements short.',{items:items.filter(t=>available.some(a=>a.line===t.line)),slots})
+    conflicts:conflictList,edits:obj(Object.fromEntries(slots.map(({id})=>[id,obj({decision:{type:'string',enum:['keep','rewrite','omit']},replacement:string})])))
+  },guidance+attribution+' Check the reading against each assigned turn. Check each slot independently against its cited lines. Rewrite any client-facing narrative or question in the correct voice. Preserve the client’s ownership of personal experiences. Never use you in the supervision question. Replace quotations with paraphrases. Preserve competing readings of the same exchange. Repair one-sided judgements and leading questions. Each moment needs its own concrete observation using THERAPIST and the client. Keep sound sentences unchanged. Rewrite only a faulty sentence in replacement, correcting chronology, speaker perspective, overclaims, repetition or a generic conclusion with a concrete observation. Omit only if unsalvageable. Read the resulting sentences as one reflection. Always assess question independently, even if all sentences fail. Supply or repair it using a distinctive detail from its own evidence. Make it personal to the therapist, open-ended and free of assumptions. Return one edit per slot. For keep or omit use empty replacement. Never drop a reading for style or wording. Rewrite it with THERAPIST or THERAPIST_POS, no possessive suffix, no quotes, no you. Preserve uncertainty and the alternative explanation. Replace any empty slot from its own evidence or omit it. Keep replacements short.',{items:items.filter(t=>available.some(a=>a.line===t.line)),slots})
   // Trim only draft prose if JSON escaping expands the request. Never cut evidence.
-  if(JSON.stringify(editing).length>16000){
+  if(JSON.stringify(editing).length>30000){
     const body=JSON.parse(editing.messages[1].content)
     body.slots=slots.map(t=>({...t,text:t.text.length>150?'':t.text}))
     for(const slot of slots)if(slot.text.length>150)slot.text=''
@@ -361,6 +361,7 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   }
   const edit=unpack(await initial.editPractice(editing))
   const verified=available.filter(t=>!flagged(edit,t))
+  if(edit.edits && !Array.isArray(edit.edits))edit.edits=Object.entries(edit.edits).map(([id,e])=>({...e,id}))
   if(!Array.isArray(edit.edits))reject(502)
   if(!verified.length)uncertain()
   const accepted=new Map()
@@ -372,7 +373,9 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
     const action=changes[0]
     const raw=action.decision==='keep'?slot.text:action.decision==='rewrite'?action.replacement:null
     if(typeof raw!=='string'||raw.length>450)continue
-    const prose=raw.replace(/\s*(?:\(\d+\)|\[\d+\])/g,'').trim()
+    const evidence=citations.flatMap(t=>[t.before,t.response,t.after]).map(v=>String(v).toLowerCase())
+    const prose=raw.replace(/(^|\s)[“"‘']([\p{L}-]+)[”"’'](?=\s|[.,;:?!]|$)/gu,(full,space,word)=>
+      evidence.some(v=>v.split(/[^\p{L}-]+/u).includes(word.toLowerCase()))?space+word:full).replace(/\bTHERAPIST(?:_POS)?['’]s\b/gi,'THERAPIST_POS').replace(/\s*(?:\(\d+\)|\[\d+\])/g,'').trim()
     if(slot.id==='question' && /\b(?:you|your|yourself|THERAPIST|THERAPIST_POS)\b/i.test(prose))continue
     if(slot.id!=='question' && slot.id!=='tryInstead' && /\b(?:you|your|yours|yourself|I|my|myself|me)\b/i.test(prose))continue
     const text=prose.replace(/\bTHERAPIST(_POS)?\b/g,(_,possessive,offset)=>{

@@ -399,14 +399,14 @@ test('supervision survives a rejected overview and valid chronology survives sen
       ...wrap({participation:'invites details',contrast:'different replies',anchors:[2,4]}),
       mapPractice:async()=>wrap({lines:[2,4]}),
       reviewMoments:async()=>wrap({moments:[{line:2,rolesClear:true,observation:'THERAPIST asked about school.'},{line:4,rolesClear:true,observation:'THERAPIST asked about the route.'}],
-        reflection:[{lines:[2,4],text:'Earlier THERAPIST asked about school and later the route.'},{lines:[4],text:'The client said “invented words”.'},{lines:[99],text:'Invalid reference.'}],
+        reflection:[{lines:[2,4],text:'Earlier THERAPIST’s question concerned “school” and later the route.'},{lines:[4],text:'The client said “invented words”.'},{lines:[99],text:'Invalid reference.'}],
         question:{lines:[4],text:'What drew me towards the route?'}}),
-      editPractice:async req=>wrap({verified:[2,4],edits:JSON.parse(req.messages[1].content).slots.map(t=>({id:t.id,decision:omit&&t.id.startsWith('sentence')?'omit':'keep',replacement:''}))})
+      editPractice:async req=>wrap({verified:[2,4],edits:Object.fromEntries(JSON.parse(req.messages[1].content).slots.map(t=>[t.id,{decision:omit&&t.id.startsWith('sentence')?'omit':'keep',replacement:''}]))})
     }),'test','',async()=>{})
     assert.equal(result.question,'What drew me towards the route?')
     assert.equal(result.overview,!omit)
     assert.doesNotMatch(JSON.stringify(result),/invented words|Invalid reference/)
-    if(!omit)assert.match(result.pattern,/Earlier.*later/)
+    if(!omit)assert.match(result.pattern,/Earlier your question concerned school and later/)
   }
 })
 

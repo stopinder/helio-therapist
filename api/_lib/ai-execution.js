@@ -128,7 +128,7 @@ export async function runTextAI({ onText,
   function continuation(name,limit){
     let used=false;
     return async ({messages:input,responseFormat:format})=>{
-      if(used||format?.json_schema?.name!==name||JSON.stringify({messages:input,responseFormat:format}).length>16000)
+      if(used||format?.json_schema?.name!==name||JSON.stringify({messages:input,responseFormat:format}).length>(name==='practice_edit'?30000:16000))
         throw new Error('Invalid practice continuation');
       used=true;
       return complete(input,format,promptVersion+'-'+name,Math.min(outputLimit,limit));
