@@ -180,7 +180,11 @@
                 <p v-if="chosen.length>1">{{date(chosen.find(s=>s.id===req.sessionId)?.startedAt)}}</p>
                 <SpeakerReview compact :request="req" @confirmed="continueFeedback(req)" />
               </div>
-              <template v-if="rolesReady && !review">
+              <div v-if="offerNotes && !review">
+                <p>There isn’t enough clear dialogue to review your responses.</p>
+                <button type="button" class="text-action-link" :disabled="!!busy" @click="generate()">Reflect from saved notes · 1 action</button>
+              </div>
+              <template v-if="!offerNotes && rolesReady && !review">
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="button" class="button-primary" :disabled="updateAvailable || !!busy || mic.busy.value" @click="reviewPractice">
                     {{ chosen.length===1 ? 'Explore this session' : 'Compare sessions' }}
@@ -230,6 +234,7 @@
       </template>
       <section v-if="!saved && ready && answer" class="border-t border-border-muted pt-4 space-y-3">
         <template v-if="answer && !saved">
+          <p v-if="fromNotes" class="text-caption">Reflection from saved session notes</p>
           <div class="space-y-2">
             <h3 class="font-semibold">
               {{ chosen.length === 1 ? 'Reflections on your practice' : 'Patterns and differences' }}
@@ -242,7 +247,7 @@
             </template>
             <p v-else class="whitespace-pre-line leading-relaxed">{{ answer.reflection }}</p>
             <p class="text-caption text-ink-muted">
-              AI suggestions based on excerpts. Check the wording and who was
+              {{fromNotes?'Based on saved notes.':'AI suggestions based on excerpts.'}} Check the wording and who was
               speaking. This does not replace supervision.
             </p>
           </div>
@@ -485,12 +490,14 @@ const locked = computed(
     ),
 )
 const started = computed(() => locked.value || selection.value.length)
+const offerNotes=ref(false),fromNotes=ref(false)
 const review=ref(null), challenge=ref(''), feedbackError=ref('')
 const speakerRequests=ref([])
 const rolesReady=computed(()=>!speakerRequests.value.length)
 function clearReview(){
   speakerRequests.value=[]
   review.value=null
+  offerNotes.value=fromNotes.value=false
   challenge.value=feedbackError.value=''
 }
 const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s=>[s.id,s.version,s.reviewTranscriptId])]))
@@ -522,9 +529,9 @@ async function reviewPractice(){
     })
     const result=await response.json()
     if(key!==feedbackKey.value)return
-    if(!review.value && result.error?.code==='FEEDBACK_MISSING'){
-      busy.value=''
-      return await generate()
+    if(!review.value && ['FEEDBACK_MISSING','FEEDBACK_EXCHANGES','FEEDBACK_UNCERTAIN','FEEDBACK_LABELS'].includes(result.error?.code)){
+      offerNotes.value=true
+      return
     }
     if(result.speakerRequest){
       review.value=null
@@ -532,7 +539,7 @@ async function reviewPractice(){
       speakerRequests.value=[...speakerRequests.value.filter(r=>r.sessionId!==req.sessionId),req]
       return
     }
-    if(!response.ok || !result.success || !result.data?.pattern || !result.data.evidence?.length || result.data.evidence.length>chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
+    if(!response.ok || !result.success || !(result.data?.pattern || result.data?.question || result.data?.moments?.some(m=>m.observation)) || !result.data.evidence?.length || result.data.evidence.length>chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
       feedbackError.value=result.error?.message || 'Unable to review responses.'
     else {
       review.value=result.data
@@ -607,7 +614,7 @@ async function generate() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mode: 'practice_reflection',
+        mode: 'practice_reflection', notesOnly:true,
         clientId: props.clientId,
         sessionIds: chosen.value.map((s) => s.id),
       }),
@@ -620,7 +627,7 @@ async function generate() {
         (chosen.value.length===1 && result.data?.evidence?.length>1 &&
           result.data.evidence.length<=5 && result.data.evidence.every(e=>e.source===1 && e.title && e.reply)))
     )
-      answer.value = result.data
+      {answer.value = result.data;fromNotes.value=true}
     else
       error.value =
         result.error?.message || 'Unable to prepare questions. Try again.'
