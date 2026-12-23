@@ -170,7 +170,25 @@ export function analyseSession(...args){
   const context=phases.map(m=>[...m].filter(([w,n])=>n>1||weight(w)>1||emotion.test(w))
     .sort(([a,x],[b,y])=>(y+Number(emotion.test(b))*3)-(x+Number(emotion.test(a))*3))
     .slice(0,4).map(([w])=>w))
-  const pool=substantialExchanges(triples(turns,args[3])).map(t=>{
+  // A role boundary inside a sentence is unreliable in both directions.
+  // Never silently move a client's words to the therapist or vice versa.
+  const ambiguous=new Set()
+  turns.forEach((t,i)=>{
+    if(!t)return
+    if(t.role==='T' && /\b(?:we are|they are|you are|i am|and|because|which|or|the|to)[.,…–—-]*\s*$/i.test(t.value)){
+      if(/\?\s*(?:we are|they are|you are|i am)[.,…]*\s*$/i.test(t.value))ambiguous.add(turns[i-1]?.line)
+    }
+    if(t.role==='C' && args[3] && args[4]?.[t.key]!=='Client' &&
+      /^(?:(?:well|so|and|but|i mean|um|yeah)[,.… ]+)*(?:how (?:much|often|long) (?:are|do|have|did) you|what (?:do you|would you|are you)|do you feel|where do you notice|would you say)\b/i.test(t.value))ambiguous.add(t.line)
+  })
+  const safe=turns.map(t=>t && !ambiguous.has(t.line)?t:null)
+  const pool=substantialExchanges(triples(safe,args[3]).filter(t=>
+    !/\b(?:see you (?:next|on|later)|goodbye|schedul(?:e|ing)|book (?:in|another|your next)|bye bye|take care now|same time next)\b/i.test(t.response+' '+t.after) &&
+    !/^(?:you with|with the|[^?.!]{1,32}(?:in|of|about) your (?:own |sub)?(?:conscious|unconscious|childhood|past|body))\b/i.test(t.after) &&
+    !/^(?:you with|with the)\b/i.test(t.response) &&
+    !/\b(?:did|does|is|was) (?:she|he|it|that)[.…? ]+(?:yes|no)[. ]+(?:did|does|is|was)\b/i.test(t.response) &&
+    (!/[,–—-]\s*$/.test(t.response) || /[.]\s+(?:(?:no|yes|yeah|um|I mean)[.,… ]+)+$/i.test(t.response))
+  )).map(t=>{
     const words=new Set(detail(t.after))
     const score=Number(contact.test(t.after))*4+Number(shift.test(t.after))*2+
       Number(emotion.test(t.before+' '+t.after))*2+Number([...words].some(w=>weight(w)>1))+
@@ -194,7 +212,12 @@ export function analyseSession(...args){
 }
 
 function enquiry(t){
-  const excerpt=value=>value.trim().split(/\s+/).slice(0,12).join(' ')
+  const excerpt=value=>{
+    const words=value.trim().split(/\s+/)
+    const stop=words.findIndex((w,i)=>i>=4 && /[.!?]$/.test(w))
+    if(stop>=4 && stop<16)return words.slice(0,stop+1).join(' ')
+    return words.slice(0,14).join(' ')+(words.length>14?'…':'')
+  }
   const move=excerpt(t.move||t.response)
   const reply=excerpt(t.reply||t.after)
   if(shift.test(reply))return 'When the client replied “'+reply+'”, what did I hear differently about my own words “'+move+'”?'
