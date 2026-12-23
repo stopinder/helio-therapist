@@ -349,7 +349,7 @@ export async function feedback(sources,generate,userId,challenge=''){
     return detail(value).some(w=>words.has(w))
   }
   function colleague(value){
-    const text=value.replace(/^I (moved|redirected|offered|asked|suggested|invited|reflected|introduced|focused|shifted)\b/i,'You $1')
+    const text=value.replace(/,?\s+as I (?:had )?(?:suggested|asked|proposed|invited)[.]?$/i,'.').replace(/^I (moved|redirected|offered|asked|suggested|invited|reflected|introduced|focused|shifted)\b/i,'You $1')
     if(/\b(?:I|I’m|my|me|myself)\b/i.test(text))invalid('wrong_voice')
     if(/\b(?:felt|feeling|feel)\s+(?:misunderstood|dismissed|unheard|pressured|unsafe|rejected)|\b(?:distanc\w* themselves|resist\w* the|premature|did not feel heard)|\b(?:their|the client.s) reply includes\b/i.test(text))invalid('unsupported_inference')
     return reading(text)
