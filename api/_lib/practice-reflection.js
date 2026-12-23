@@ -1,6 +1,6 @@
 import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
 import {speakerStates,verifiedRoles} from './transcript-roles.js'
-import { analyseSession, feedback, feedbackRoles } from './practice-feedback.js'
+import { wholeSession, analyseSession, feedback, feedbackRoles } from './practice-feedback.js'
 import {
   assertSourceAvailable,
   assertSourcesUnchanged,
@@ -687,7 +687,7 @@ export async function reviewResponses({db,userId,clientId,sessionIds,generate,ch
     await assertSourcesUnchanged(db,userId,rows)
     if(JSON.stringify((await read()).sources)!==JSON.stringify(sources)) unavailable()
   }
-  const answer=await feedback(sources,async options=>{
+  const guardedGenerate=async options=>{
     const initial=await generate(options)
     if(!initial.repairFeedback)return initial
     const guard=call=>call && (async request=>{await unchanged();return call(request)})
@@ -698,7 +698,10 @@ export async function reviewResponses({db,userId,clientId,sessionIds,generate,ch
       await unchanged()
       return initial.repairFeedback(request)
     }}
-  },userId,challenge)
+  }
+  const answer=sources.length===1 && sources[0].dialogue
+    ? await wholeSession(sources[0],guardedGenerate,userId,challenge,unchanged)
+    : await feedback(sources,guardedGenerate,userId,challenge)
   await unchanged()
   return answer
 }

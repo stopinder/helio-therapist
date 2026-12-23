@@ -185,24 +185,26 @@
                   <button type="button" class="button-primary" :disabled="updateAvailable || !!busy || mic.busy.value" @click="reviewPractice">
                     {{ chosen.length===1 ? 'Explore this session' : 'Compare sessions' }}
                   </button>
-                  <span class="text-caption text-ink-secondary">AI uses transcript excerpts or saved notes · 1 action · Private writing excluded</span>
+                  <span class="text-caption text-ink-secondary">AI reviews the session transcript or saved notes · 1 action · Private writing excluded</span>
                 </div>
               </template>
-              <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
+              <p v-if="busy==='feedback'" role="status">Reading the session…</p>
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
                 <h4 v-if="review.overview" class="font-semibold">Your part in the conversation</h4>
                 <p v-if="review.pattern" class="leading-relaxed whitespace-pre-line">{{review.pattern}}</p>
-                <p v-if="review.fallback" class="text-caption">Revisit the conversation</p>
+                <details :open="!review.overview || chosen.length>1">
+                  <summary class="cursor-pointer text-action-link">Moments from the conversation ({{review.evidence.length+(review.moments||[]).length}})</summary>
                 <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
                   <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
 
                   <p v-if="!review.fallback && (review.overview || moment.reflection || chosen.length>1) && (moment.reflection || moment.observation)!==review.pattern">{{moment.reflection || moment.observation}}</p>
                   <details>
-                    <summary class="cursor-pointer text-action-link">Revisit the conversation{{moment.time?' · '+moment.time:''}}</summary>
+                    <summary class="cursor-pointer text-action-link">Revisit the conversation{{moment.time?' · '+moment.time.replace(/\.000$/,''):''}}</summary>
                     <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>{{moment.differentLabels?'Next speaker':'Client'}} · {{moment.after}}</p>
                   </details>
                 </article>
+                </details>
                 <details v-if="review.alternative"><summary class="cursor-pointer text-action-link">Another reading</summary><p>{{review.alternative}}</p></details>
                 <details v-if="review.tryInstead">
                   <summary class="cursor-pointer text-action-link">Another way to respond</summary>
