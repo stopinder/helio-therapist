@@ -410,3 +410,26 @@ test('supervision survives a rejected overview and valid chronology survives sen
   }
 })
 
+
+test('assigned speakers require no positive AI votes and conflicts exclude only the cited line',async()=>{
+  const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
+  const source={exchanges:exchanges(text),dialogue:[[2,'T','What about school?'],[4,'T','Which route?']]}
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  for(const stage of ['none','draft','edit']){
+    const conflict=[{line:2,reason:'mixed_turn'}]
+    const out=await wholeSession(source,async()=>({
+      ...wrap({participation:'invites details',contrast:'different replies',anchors:[2,4]}),
+      mapPractice:async()=>wrap({lines:[2,4]}),
+      reviewMoments:async req=>{
+        assert.doesNotMatch(JSON.stringify(req.responseFormat),/rolesClear/)
+        return wrap({conflicts:stage==='draft'?conflict:[],moments:[{line:2,observation:'Disputed passage.'},{line:4,observation:'You asked about the route.'}],reflection:[{lines:[4],text:'You asked about the route.'},{lines:[2],text:'Disputed passage.'}]})
+      },
+      editPractice:async req=>{
+        assert.doesNotMatch(JSON.stringify(req.responseFormat),/verified/)
+        return wrap({conflicts:stage==='edit'?conflict:[],edits:JSON.parse(req.messages[1].content).slots.map(t=>({id:t.id,decision:'keep',replacement:''}))})
+      }
+    }),'test','',async()=>{})
+    assert.equal(out.evidence.length+out.moments.length,stage==='none'?2:1)
+    if(stage!=='none')assert.doesNotMatch(JSON.stringify(out),/Disputed/)
+  }
+})
