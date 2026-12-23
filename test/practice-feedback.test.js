@@ -347,13 +347,13 @@ test('whole-session review reads the last section before selection and repairs r
     reviewMoments:async req=>{
       events.push('select')
       assert.equal(JSON.parse(req.messages[1].content).perspective.counterexample,'different replies')
-      return wrap({moments:[{line:4,rolesClear:true,observation:'You asked about the route.'},{line:2,rolesClear:true,observation:'You asked about school.'}],
+      return wrap({moments:[{line:4,rolesClear:true,observation:'THERAPIST asked about the route.'},{line:2,rolesClear:true,observation:'THERAPIST asked about school.'}],
         reflection:[{lines:[2,4],text:'Earlier you asked about the route and later you mentioned school.'},{lines:[4],text:'What about the journey was left open?'}],
         question:{lines:[4],text:'What drew me towards the route?'}})
     },
     editPractice:async req=>{
       const {slots}=JSON.parse(req.messages[1].content)
-      return wrap({verified:[2,4],edits:slots.map(t=>({id:t.id,decision:t.id==='sentence0'?'rewrite':'keep',replacement:'You asked about school (1) and the route (0). Perhaps naming the route gave the river a place in the conversation.'}))})
+      return wrap({verified:[2,4],edits:slots.map(t=>({id:t.id,decision:t.id==='sentence0'?'rewrite':'keep',replacement:'THERAPIST asked about school (1) and the route (0). Perhaps naming the route gave the river a place in the conversation.'}))})
     }
   }),'test','',async()=>{})
   assert.deepEqual(events.slice(-3),['last sentence','map','select'])
@@ -398,8 +398,8 @@ test('supervision survives a rejected overview and valid chronology survives sen
     const result=await wholeSession(source,async()=>({
       ...wrap({participation:'invites details',contrast:'different replies',anchors:[2,4]}),
       mapPractice:async()=>wrap({lines:[2,4]}),
-      reviewMoments:async()=>wrap({moments:[{line:2,rolesClear:true,observation:'You asked about school.'},{line:4,rolesClear:true,observation:'You asked about the route.'}],
-        reflection:[{lines:[2,4],text:'Earlier you asked about school and later the route.'},{lines:[4],text:'The client said “invented words”.'},{lines:[99],text:'Invalid reference.'}],
+      reviewMoments:async()=>wrap({moments:[{line:2,rolesClear:true,observation:'THERAPIST asked about school.'},{line:4,rolesClear:true,observation:'THERAPIST asked about the route.'}],
+        reflection:[{lines:[2,4],text:'Earlier THERAPIST asked about school and later the route.'},{lines:[4],text:'The client said “invented words”.'},{lines:[99],text:'Invalid reference.'}],
         question:{lines:[4],text:'What drew me towards the route?'}}),
       editPractice:async req=>wrap({verified:[2,4],edits:JSON.parse(req.messages[1].content).slots.map(t=>({id:t.id,decision:omit&&t.id.startsWith('sentence')?'omit':'keep',replacement:''}))})
     }),'test','',async()=>{})
@@ -422,13 +422,14 @@ test('assigned speakers require no positive AI votes and conflicts exclude only 
       mapPractice:async()=>wrap({lines:[2,4]}),
       reviewMoments:async req=>{
         assert.doesNotMatch(JSON.stringify(req.responseFormat),/rolesClear/)
-        return wrap({conflicts:stage==='draft'?conflict:[],moments:[{line:2,observation:'Disputed passage.'},{line:4,observation:'You asked about the route.'}],reflection:[{lines:[4],text:'You asked about the route.'},{lines:[2],text:'Disputed passage.'}]})
+        return wrap({conflicts:stage==='draft'?conflict:[],moments:[{line:2,observation:'Disputed passage.'},{line:4,observation:'THERAPIST asked about the route.'}],reflection:[{lines:[4],text:'You described your fear of the journey.'},{lines:[4],text:'THERAPIST asked about the route.'},{lines:[2],text:'Disputed passage.'}]})
       },
       editPractice:async req=>{
         assert.doesNotMatch(JSON.stringify(req.responseFormat),/verified/)
         return wrap({conflicts:stage==='edit'?conflict:[],edits:JSON.parse(req.messages[1].content).slots.map(t=>({id:t.id,decision:'keep',replacement:''}))})
       }
     }),'test','',async()=>{})
+    assert.doesNotMatch(JSON.stringify(out),/your fear/)
     assert.equal(out.evidence.length+out.moments.length,stage==='none'?2:1)
     if(stage!=='none')assert.doesNotMatch(JSON.stringify(out),/Disputed/)
   }

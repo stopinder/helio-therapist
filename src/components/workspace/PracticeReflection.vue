@@ -539,7 +539,7 @@ async function reviewPractice(){
       speakerRequests.value=[...speakerRequests.value.filter(r=>r.sessionId!==req.sessionId),req]
       return
     }
-    if(!response.ok || !result.success || !(result.data?.pattern || result.data?.question || result.data?.moments?.some(m=>m.observation)) || !result.data.evidence?.length || result.data.evidence.length>chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
+    if(!response.ok || !result.success || !(result.data?.pattern || result.data?.question || result.data?.moments?.some(m=>m.observation) || result.data?.evidence?.some(m=>m.observation)) || !result.data.evidence?.length || result.data.evidence.length>chosen.value.length || ![...result.data.evidence,...(result.data.moments||[])].every(m=>m.move && m.reply))
       feedbackError.value=result.error?.message || 'Unable to review responses.'
     else {
       review.value=result.data

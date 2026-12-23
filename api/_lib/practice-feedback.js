@@ -277,7 +277,7 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   if(!chunks.length||chunks.length>16)throw Object.assign(new Error('Session size'),{status:409,code:'FEEDBACK_SIZE'})
   const readSection=chunk=>request('practice_section',{participation:string,contrast:string,anchors:{type:'array',items:{type:'integer'}}},
     'Read this entire chronological section as a psychotherapy colleague. Rows are [line,T therapist or C client,words,eligible]. Repeated lines continue one turn. Null is a gap. Where the client expresses two things together, preserve both, especially a need and a judgement about having it. Track which the therapist follows and what the client brings back. Describe the next move only if present. Look for an exception or a simpler reading. Record specific details and line numbers in each note, up to 38 words each. Index up to six eligible therapist lines for later comparison. No personal identifiers, quotes or inferred motives.',chunk)
-  const initial=await generate({...readSection(chunks[0]),userId,promptVersion:'practice-feedback-v18',temperature:0.2,maxTokens:1500,timeout:25000,maxRetries:0})
+  const initial=await generate({...readSection(chunks[0]),userId,promptVersion:'practice-feedback-v19',temperature:0.2,maxTokens:1500,timeout:25000,maxRetries:0})
   const notes=[unpack(initial)]
   for(let i=1;i<chunks.length;i+=3){
     await unchanged()
@@ -308,7 +308,7 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   const line={type:'integer',enum:items.map(t=>t.line)}
   const lines={type:'array',items:line}
   const sentence=obj({text:string,lines})
-  const guidance='Write as a thoughtful British psychotherapy colleague. You means the therapist. Use plain language without labels, quotations, source numbers, stock praise or generic suggestions. Use only visible exchanges for factual claims. Treat the whole-session reading as a hypothesis. The same reply can occur as the next opening. Do not count it twice. Check order from line IDs. Do not assume agreement, motive, emotion, delivery or causation.'
+  const guidance='Write as a thoughtful British psychotherapy colleague. In all narrative use THERAPIST for the practitioner, THERAPIST_POS for their possessive, and the client or their name for the client. THERAPIST will render as you, so use past tense. Never write directly to the client. Reserve I for a single supervision question the therapist asks themselves about the client. Only tryInstead speaks to the client. Use plain language without labels, quotations, source numbers, stock praise or generic suggestions. Use only visible exchanges for factual claims. Treat the whole-session reading as a hypothesis. The same reply can occur as the next opening. Do not count it twice. Check order from line IDs. Do not assume agreement, motive, emotion, delivery or causation.'
   const conflictList={type:'array',items:obj({line,reason:{type:'string',enum:['mixed_turn','contradictory_identity','overlapping_speech']}})}
   const attribution='Speaker roles are already assigned from the transcript. Do not recertify speakers. Return conflicts: [] unless a specific turn contains contradictory identity evidence or merged voices. Flag that line alone. A brief, hesitant or qualified reply is not a conflict. For differentLabels distinguish the two clients and never imply one answered for the other. '
   const draft=unpack(await initial.reviewMoments(request('practice_integrated',{
@@ -350,7 +350,7 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   await unchanged()
   const editing=request('practice_edit',{
     conflicts:conflictList,edits:{type:'array',items:obj({id:{type:'string',enum:slots.map(t=>t.id)},decision:{type:'string',enum:['keep','rewrite','omit']},replacement:string})}
-  },guidance+attribution+' Check the reading against each assigned turn. Check each slot independently against its cited lines. Keep sound sentences unchanged. Rewrite only a faulty sentence in replacement, correcting chronology, speaker perspective, overclaims, repetition or a generic conclusion with a concrete observation. Omit only if unsalvageable. Read the resulting sentences as one reflection. Always assess question independently, even if all sentences fail. Supply or repair it using a distinctive detail from its own evidence. Make it personal to the therapist, open-ended and free of assumptions. Return one edit per slot. Replace any empty slot from its own evidence or omit it. Keep replacements short.',{items:items.filter(t=>available.some(a=>a.line===t.line)),slots})
+  },guidance+attribution+' Check the reading against each assigned turn. Check each slot independently against its cited lines. Rewrite any client-facing narrative or question in the correct voice. Preserve the client’s ownership of personal experiences. Never use you in the supervision question. Replace quotations with paraphrases. Keep sound sentences unchanged. Rewrite only a faulty sentence in replacement, correcting chronology, speaker perspective, overclaims, repetition or a generic conclusion with a concrete observation. Omit only if unsalvageable. Read the resulting sentences as one reflection. Always assess question independently, even if all sentences fail. Supply or repair it using a distinctive detail from its own evidence. Make it personal to the therapist, open-ended and free of assumptions. Return one edit per slot. Replace any empty slot from its own evidence or omit it. Keep replacements short.',{items:items.filter(t=>available.some(a=>a.line===t.line)),slots})
   // Trim only draft prose if JSON escaping expands the request. Never cut evidence.
   if(JSON.stringify(editing).length>16000){
     const body=JSON.parse(editing.messages[1].content)
@@ -371,7 +371,13 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
     const action=changes[0]
     const raw=action.decision==='keep'?slot.text:action.decision==='rewrite'?action.replacement:null
     if(typeof raw!=='string'||raw.length>450)continue
-    const text=raw.replace(/\s*(?:\(\d+\)|\[\d+\])/g,'').trim()
+    const prose=raw.replace(/\s*(?:\(\d+\)|\[\d+\])/g,'').trim()
+    if(slot.id==='question' && /\b(?:you|your|yourself|THERAPIST|THERAPIST_POS)\b/i.test(prose))continue
+    if(slot.id!=='question' && slot.id!=='tryInstead' && /\b(?:you|your|yours|yourself|I|my|myself|me)\b/i.test(prose))continue
+    const text=prose.replace(/\bTHERAPIST(_POS)?\b/g,(_,possessive,offset)=>{
+      const start=!offset||/[.!?]\s+$/.test(prose.slice(0,offset))
+      return (start?'You':'you')+(possessive?'r':'')
+    })
     if(!text||/["“”«»‘]|(?:^|\s)'[^']+'(?:\s|[.,?!]|$)/u.test(text)||personalDisclosure.test(text))continue
     if(/\byour (?:own )?(?:mother|mum|father|dad|childhood|partner|marriage|drinking|trauma)\b/i.test(text))continue
     const source=citations.map(t=>[t.before,t.response,t.after].join(' ')).join(' ')
@@ -384,7 +390,7 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   const rows=verified.map(t=>({...t,date:source.date,move:t.response,reply:t.after,
     observation:accepted.get('moment'+t.line)||'',sampled:turns.length,total:source.exchanges.length}))
   const question=accepted.get('question')||null
-  const pattern=paragraphs.join(' ')||rows[0].observation
+  const pattern=paragraphs.join(' ')||rows.find(t=>t.observation)?.observation||''
   const fallback=!pattern&&!question&&!rows.some(t=>t.observation)
   if(fallback)reject(502)
   console.info('practice_feedback_validation',{stage:'integrated',accepted:rows.length,sentences:paragraphs.length,enquiry:!!question})
@@ -464,7 +470,7 @@ export async function feedback(sources,generate,userId,challenge=''){
     properties[key].properties.line.enum=input[key].map(t=>t.line)
     messages[1].content=payload()
   }
-  const {completion,repairFeedback,synthesiseFeedback,evaluatePractice,repairOverview}=await generate({messages,responseFormat,userId,promptVersion:'practice-feedback-v18',temperature:0.2,maxTokens:keys.length===1?1500:1000,timeout:25000,maxRetries:0})
+  const {completion,repairFeedback,synthesiseFeedback,evaluatePractice,repairOverview}=await generate({messages,responseFormat,userId,promptVersion:'practice-feedback-v19',temperature:0.2,maxTokens:keys.length===1?1500:1000,timeout:25000,maxRetries:0})
   const reasons=new Map()
   function note(code){reasons.set(code,(reasons.get(code)||0)+1)}
   function decode(completion){
