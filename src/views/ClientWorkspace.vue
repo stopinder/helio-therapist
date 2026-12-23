@@ -152,10 +152,7 @@
 
           <div v-show="activeWorkspaceSection === 'history'">
             <PracticeReflection ref="practice" v-if="!client.archived && reflectionSessions.length >= 1" :key="client.id" :client-id="client.id" :sessions="reflectionSessions" />
-            <div v-if="!client.archived && sessions.length" class="flex flex-wrap gap-4 py-3 text-body-sm">
-              <button v-if="reflectionSessions.length > 1" class="text-action-link" @click="openAcross">Explore patterns across sessions</button>
-              <button class="text-action-link" @click="newDocument('across_session_review')">Create a clinical report</button>
-            </div>
+
           </div>
           <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
             <div class="space-y-stack-lg">
@@ -163,6 +160,7 @@
                 <div class="flex items-start justify-between gap-inline-md">
                   <div>
                     <h3 id="session-history-heading" class="text-h3 font-semibold text-ink">Sessions</h3>
+                    <button v-if="!client.archived && reflectionSessions.length > 1" type="button" class="text-body-sm text-action-link" @click="openAcross">Explore patterns across sessions</button>
 
                   </div>
                 </div>
@@ -230,6 +228,7 @@
           <section v-if="activeWorkspaceSection === 'record'" id="section-record" aria-label="Documents and client record">
             <div class="space-y-stack-lg">
               <div id="section-documents">
+              <button v-if="!client.archived && sessions.length" type="button" class="mb-3 text-body-sm text-action-link" @click="newDocument('across_session_review')">Create a clinical report</button>
                 <ClientDocumentsPanel
                   :documents="documents"
                   :loading="documentsLoading"

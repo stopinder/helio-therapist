@@ -15,7 +15,7 @@
       class="mt-4 space-y-4 text-body-sm text-ink"
     >
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-ink-secondary">Private · Outside the clinical record</p>
+        <p class="text-ink-secondary">Private · For your own reflection</p>
         <a
           class="text-action-link underline"
           :href="
@@ -115,10 +115,12 @@
           </div>
         </details>
         <div v-if="ready" class="space-y-3">
-          <label class="block font-semibold" :for="inputId">Free writing</label>
+          <label class="block font-semibold" :for="inputId">My private reflection</label>
           <div class="relative">
             <textarea
+              ref="writingBox"
               :id="inputId"
+              @input="additionMessage=''"
               v-model="note"
               :disabled="!!busy || mic.busy.value"
               maxlength="18000"
@@ -137,7 +139,8 @@
             />
           </div>
           <p class="text-caption text-ink-muted">
-            Save before leaving. Your writing and session dates stay private.
+            <span role="status" class="font-semibold text-action-link">{{ additionMessage }}</span>
+            Save privately to keep your writing.
           </p>
           <details>
             <summary class="cursor-pointer text-action-link">Prompts for reflection</summary>
@@ -268,7 +271,7 @@
           </div>
           <details class="rounded-control bg-surface-subtle p-3">
             <summary class="cursor-pointer text-action-link">
-              Check the evidence ({{ answer.evidence.length }})
+              Revisit the conversation ({{ answer.evidence.length }})
             </summary>
             <article
               v-for="e in answer.evidence"
@@ -292,17 +295,17 @@
           <div
             v-for="(q, k) in questions"
             :key="k"
-            class="mt-3 flex items-start justify-between gap-3"
+            class="mt-3 flex flex-wrap items-start justify-between gap-2"
           >
-            <p>{{ answer?.[k] || q }}</p>
+            <p class="basis-64 grow">{{ answer?.[k] || q }}</p>
             <button
               type="button"
               class="shrink-0 text-action-link underline"
               :disabled="!!busy || mic.busy.value"
-              :aria-label="'Add question: ' + (answer?.[k] || q)"
-              @click="append(answer?.[k] || q)"
+              :aria-label="reflectionAction(answer?.[k] || q) + ' — ' + (answer?.[k] || q)"
+              @click="addToReflection(answer?.[k] || q)"
             >
-              Add to note
+              {{ reflectionAction(answer?.[k] || q) }}
             </button>
           </div>
         </details>
@@ -485,7 +488,7 @@ const locked = computed(
 )
 const started = computed(() => locked.value || selection.value.length)
 const allowFeedback=ref(false), review=ref(null), challenge=ref(''), feedbackError=ref('')
-const feedbackLabels={helpful:'What may have helped',opening:'A possible missed opening',alternative:'Another reading',tryInstead:'An alternative response',question:'For supervision'}
+const feedbackLabels={helpful:'A moment to revisit',opening:'What else might have been happening?',alternative:'Another reading',tryInstead:'An alternative response',question:'For supervision'}
 const speakerRequests=ref([])
 const rolesReady=computed(()=>!speakerRequests.value.length)
 function clearReview(){
@@ -499,8 +502,8 @@ watch(feedbackKey,clearReview)
 function addFeedback(questionOnly){
   const r=review.value
   const lines=questionOnly?[r.question]:[r.pattern,...Object.entries(feedbackLabels).map(([k,label])=>label+' — '+r[k])]
-  append('AI feedback for reflection\n'+lines.join('\n\n'))
-  if(!error.value) document.getElementById(inputId.value)?.focus()
+  addToReflection('AI feedback for reflection\n'+lines.join('\n\n'))
+
 }
 async function reviewPractice(){
   if(!rolesReady.value || !allowFeedback.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
@@ -534,18 +537,41 @@ async function reviewPractice(){
 watch(selection, () => {
   error.value = ''
 })
+const writingBox=ref(null), additionMessage=ref('')
+function reflectionAction(text){
+  return note.value.includes(text) ? 'Show in reflection' : 'Add to reflection'
+}
+async function addToReflection(text){
+  if(!text || busy.value || mic.busy.value || !ready.value)return
+  const already=note.value.includes(text)
+  additionMessage.value=''
+  if(!already){
+    if(!append(text))return
+  }
+  await nextTick()
+  const box=writingBox.value
+  if(!box)return
+  const end=note.value.indexOf(text)+text.length
+  box.focus({preventScroll:true})
+  box.setSelectionRange(end,end)
+  if(end===note.value.length)box.scrollTop=box.scrollHeight
+  box.scrollIntoView?.({block:'center'})
+  additionMessage.value=already?'Already in your draft.':'Added to your draft.'
+}
 function append(text) {
   if (!ready.value) {
     error.value = 'Choose sessions before adding a question.'
     return
   }
   const next = [note.value, text].filter(Boolean).join('\n\n')
-  if (next.length > 18000) {
+  if (next.length > 18000 || body.value.length + next.length - note.value.length > 18000) {
     error.value =
-      'This addition would exceed 18,000 characters. Shorten your note first.'
+      'This addition would exceed 18,000 characters. Shorten your reflection first.'
     return
   }
+  error.value=''
   note.value = next
+  return true
 }
 function reset() {
   if (
@@ -557,7 +583,7 @@ function reset() {
   clearReview()
   guide.value = blankGuide()
   active.value = -1
-  note.value = error.value = ''
+  additionMessage.value = note.value = error.value = ''
   saved.value = answer.value = null
   included.value = false
   selection.value = initialIds()
@@ -590,7 +616,7 @@ async function generate() {
       error.value =
         result.error?.message || 'Unable to prepare questions. Try again.'
   } catch {
-    error.value = 'Unable to prepare questions. Your note is unchanged.'
+    error.value = 'Unable to prepare questions. Your reflection is unchanged.'
   } finally {
     busy.value = ''
   }
