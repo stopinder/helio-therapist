@@ -690,7 +690,10 @@ export async function reviewResponses({db,userId,clientId,sessionIds,generate,ch
   const answer=await feedback(sources,async options=>{
     const initial=await generate(options)
     if(!initial.repairFeedback)return initial
-    return {...initial,repairFeedback:async request=>{
+    return {...initial,synthesiseFeedback:initial.synthesiseFeedback && (async request=>{
+      await unchanged()
+      return initial.synthesiseFeedback(request)
+    }),repairFeedback:async request=>{
       await unchanged()
       return initial.repairFeedback(request)
     }}
