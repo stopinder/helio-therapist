@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
-import {feedbackRoles,exchanges} from '../../api/_lib/practice-feedback.js'
+import {feedbackRoles,exchanges,substantialExchanges} from '../../api/_lib/practice-feedback.js'
 
 const state={sessionType:'individual',speakers:[
   {label:'Alex',suggestion:'Therapist'}, {label:'Unknown'}, {label:'Speaker 1'},
@@ -41,4 +41,30 @@ test('preserve excluded turns as breaks and verified therapist aliases',()=>{
   assert.equal(roles['Speaker 3'],'Therapist')
   assert.equal(roles.Unknown,'Exclude')
   assert.throws(()=>exchanges(row.original_transcript,roles,'',true),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('an anonymous list continuation cannot be used as evidence of client engagement',()=>{
+  const text=['Speaker 1: I am unsure what to make of it.',
+    'Alex: There are three categories. One is firefighters.',
+    'Unknown: And managers.',
+    'Alex: Um, and we have exiles.',
+    'Speaker 1: I do not recognise those terms.'].join('\n')
+  assert.throws(()=>exchanges(text,sessionSpeakers(state).roles,'',true),{code:'FEEDBACK_EXCHANGES'})
+})
+test('keep extended replies but filter brief assent and filler',()=>{
+  const text=['Speaker 1: It was hard for me to speak.',
+    'Alex: How is it saying that here?',
+    'Speaker 1: I expected a different response from you.',
+    'Alex: What kind of response was that?',
+    'Speaker 1: Mm-hmm, yeah, okay, I suppose so.'].join('\n')
+  const rows=substantialExchanges(exchanges(text,sessionSpeakers(state).roles,'',true))
+  assert.equal(rows.length,1)
+  assert.equal(rows[0].after,'I expected a different response from you.')
+})
+test('a short verified correction remains in the source but cannot anchor a formulation alone',()=>{
+  const text='Speaker 1: It is a different experience now.\nAlex: Is that about fear?\nUnknown: No, anger.\nAlex: Anger matters to you.'
+  const verified={Unknown:'Client'}
+  const turns=exchanges(text,sessionSpeakers(state,verified).roles,'',true,verified)
+  assert.equal(turns[0].after,'No, anger.')
+  assert.throws(()=>substantialExchanges(turns),{code:'FEEDBACK_EXCHANGES'})
 })
