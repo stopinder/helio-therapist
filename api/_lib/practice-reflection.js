@@ -276,7 +276,7 @@ function excerpts(text, limit) {
   )
 }
 
-export async function collectPracticeSources(db, userId, clientId, ids, feedbackOnly=false, choices=[]) {
+export async function collectPracticeSources(db, userId, clientId, ids, feedbackOnly=false, choices=[], notesOnly=false) {
   if (
     typeof clientId !== 'string' ||
     !uuid.test(clientId) ||
@@ -345,9 +345,9 @@ export async function collectPracticeSources(db, userId, clientId, ids, feedback
       return {id:item.id,date:item.occurred_at,version:item.version,sessionType:state?.sessionType,
         ...analyseSession(matches[0].original_transcript,roles,clean(client.data.display_name),resolution.individual,identities)}
     }
-    const transcript = roleText(
+    const transcript = notesOnly?'':roleText(
       matches[0]?.original_transcript,
-      identities,
+      sessionSpeakers(state,identities).roles,
     )
     const raw =
       transcript || (item.status === 'completed' ? recordText(item.notes) : '')
@@ -436,16 +436,17 @@ export async function reflectOnPractice({
   clientId,
   sessionIds,
   generate,
+  notesOnly=false,
 }) {
   const { sources, rows } = await collectPracticeSources(
     db,
     userId,
     clientId,
-    sessionIds,
+    sessionIds,false,[],notesOnly,
   )
   const answer = await generatePracticeReflection(sources, generate, userId)
   await assertSourcesUnchanged(db, userId, rows)
-  const current = await collectPracticeSources(db, userId, clientId, sessionIds)
+  const current = await collectPracticeSources(db, userId, clientId, sessionIds,false,[],notesOnly)
   if (JSON.stringify(current.sources) !== JSON.stringify(sources)) unavailable()
   return answer
 }

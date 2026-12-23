@@ -22,10 +22,11 @@
     <template v-else-if="state && compact && proposal && !manual">
       <strong>{{proposal.role==='Client'?'Is this the client speaking?':'Is this you speaking?'}}</strong>
       <blockquote class="border-l-2 border-border pl-3">“{{proposal.speaker.sample}}”</blockquote>
-      <p class="text-caption">With {{ proposal.other.label }} as {{proposal.role==='Client'?'therapist':'client'}}. Save these roles for this transcript<span v-if="proposal.skipped"> and exclude {{proposal.skipped}} unidentified {{proposal.skipped===1?'voice':'voices'}}</span>?</p>
+      <p v-if="!proposal.pair" class="text-caption">With {{ proposal.other.label }} as {{proposal.role==='Client'?'therapist':'client'}}. Save these roles for this transcript<span v-if="proposal.skipped"> and exclude {{proposal.skipped}} unidentified {{proposal.skipped===1?'voice':'voices'}}</span>?</p>
       <div class="flex flex-wrap gap-3">
-        <button type="button" class="button-primary" :disabled="busy" @click="acceptProposal">Yes, continue</button>
-        <button type="button" class="text-action-link" :disabled="busy" @click="manual=true">No, change speakers</button>
+        <button type="button" class="button-primary" :disabled="busy" @click="acceptProposal(false)">{{proposal.pair?"Yes, that’s me":"Yes, continue"}}</button>
+        <button v-if="proposal.pair" type="button" class="button-secondary" :disabled="busy" @click="acceptProposal(true)">No, that’s the client</button>
+        <button type="button" class="text-action-link" :disabled="busy" @click="manual=true">Edit speakers</button>
       </div>
     </template>
     <template v-else-if="state && compact && state.speakers.length">
@@ -49,12 +50,12 @@
     </template>
     <template v-else-if="state && automatic && !editing">
       <p>Individual session · Speaker roles inferred</p>
-      <button type="button" class="text-action-link" @click="editing=true">Review or change</button>
+      <button type="button" class="text-action-link" @click="editing=true">Edit speakers</button>
     </template>
     <template v-else-if="state">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <strong>{{ pending.length ? pending.length+' speaker '+(pending.length===1?'label needs':'labels need')+' confirmation' : state.speakers.length ? 'Speakers identified' : 'No speaker labels found' }}</strong>
-        <button v-if="known.length && !editing" type="button" class="text-action-link" @click="editing=true">Review or change</button>
+        <button v-if="known.length && !editing" type="button" class="text-action-link" @click="editing=true">Edit speakers</button>
       </div>
       <p v-if="known.length && !editing" class="text-caption text-ink-secondary break-words">{{ known.map(s=>s.label+' · '+s.role).join(' / ') }}</p>
       <template v-if="pending.length || editing">
@@ -114,8 +115,12 @@ async function setType(kind){
   finally{busy.value=false}
 }
 const proposal=computed(()=>{
-  if(!props.compact || !state.value || state.value.sessionType) return null
+  if(!props.compact || !state.value || (state.value.sessionType && state.value.sessionType!=='individual')) return null
   const speakers=state.value.speakers
+  if(state.value.sessionType==='individual' && speakers.length===2 && speakers.every(s=>!s.verified&&!s.role&&s.sample)){
+    const [speaker,other]=speakers
+    return {speaker,other,role:'Therapist',pair:true}
+  }
   const assigned=speakers.filter(s=>['Therapist','Client'].includes(s.role))
   if(assigned.length!==1) return null
   const other=assigned[0]
@@ -126,12 +131,13 @@ const proposal=computed(()=>{
     .sort((a,b)=>b.count-a.count)[0] || possible.find(s=>s.sample)
   return speaker ? {speaker,role,other,skipped:possible.length-1} : null
 })
-async function acceptProposal(){
+async function acceptProposal(reverse=false){
   const p=proposal.value
   if(!p || busy.value) return
-  p.speaker.role=p.role
+  if(p.pair)p.other.role=reverse?'Therapist':'Client'
+  p.speaker.role=reverse?'Client':p.role
   await save()
-  if(error.value) p.speaker.role=''
+  if(error.value){p.speaker.role='';if(p.pair)p.other.role=''}
 }
 function cancel(){
   for(const s of known.value)s.role=s.verified
@@ -151,6 +157,8 @@ onMounted(async()=>{
         if(m && !samples.has(m[2].trim()))samples.set(m[2].trim(),{time:m[1],sample:m[3].slice(0,120)})
       }
       for(const s of data.speakers)Object.assign(s,samples.get(s.label)||{})
+      const resolved=sessionSpeakers(data)
+      if(resolved.individual) for(const s of data.speakers)if(!s.verified)s.role=resolved.roles[s.label]||''
       state.value=data
       if(!pending.value.length)emit('ready',data)
     }

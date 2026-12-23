@@ -1,3 +1,4 @@
+import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
 // Only explicit or verified identities may reach downstream generation.
 export function verifiedRoles(state){
   return Object.fromEntries((state?.speakers||[]).filter(s=>s.verified).map(s=>[s.label,s.verified]))
@@ -29,7 +30,7 @@ export function roleTextForAI(raw,roles){
 }
 export async function labelSources(db,userId,rows){
   const states=await speakerStates(db,userId,rows)
-  for(const row of rows)row.original_transcript=roleTextForAI(row.original_transcript,verifiedRoles(states[row.id]))
+  for(const row of rows)row.original_transcript=roleTextForAI(row.original_transcript,sessionSpeakers(states[row.id],verifiedRoles(states[row.id])).roles)
 }
 
 // Optional AI suggestions are advisory, never persisted without explicit confirmation.
