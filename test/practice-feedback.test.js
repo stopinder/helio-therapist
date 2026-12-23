@@ -162,3 +162,41 @@ test('fills missing moments in a single repair and hides a duplicate optional pa
   assert.equal(result.moments.length,2)
   assert.equal(result.alternative,null)
 })
+
+test('use server evidence by ID and keep a later reading when the first is unsafe',async()=>{
+  const text='Client: It was a long walk.\nTherapist: Did you enjoy the walk?\nClient: I am unsure about that.\nTherapist: What was the hardest stretch?\nClient: I was anxious about crossing the bridge.'
+  const sources=[{exchanges:exchanges(text)}]
+  const enquiry='What led me to ask about the hardest stretch as the client spoke about the bridge?'
+  const result=await feedback(sources,async({responseFormat})=>{
+    const props=responseFormat.json_schema.schema.properties.session1.properties
+    assert.deepEqual(props.line.enum,[2,4])
+    assert.equal(props.move,undefined)
+    assert.equal(props.reply,undefined)
+    return {completion:{choices:[{message:{content:JSON.stringify({
+      session1:{line:2,rolesClear:false,observation:'Do not display.'},
+      further:[{line:4,rolesClear:true,reflection:'Your question about the hardest stretch was followed by a concern about the bridge.',enquiry}],
+      question:'What did I notice in myself as the client replied?'
+    })}}]}}
+  })
+  assert.equal(result.evidence.length,1)
+  assert.equal(result.evidence[0].move,'What was the hardest stretch?')
+  assert.equal(result.evidence[0].reply,'I was anxious about crossing the bridge.')
+  assert.equal(result.question,enquiry)
+  assert.doesNotMatch(JSON.stringify(result),/Do not display/)
+})
+test('repair uses a bounded index without copying dialogue and omits generic questions',async()=>{
+  const result=await feedback([{exchanges:exchanges(raw)}],async()=>({
+    completion:{choices:[{message:{content:'{}'}}]},
+    repairFeedback:async({responseFormat})=>{
+      const fields=responseFormat.json_schema.schema.properties.repairs.items.properties
+      assert.equal(fields.reply,undefined)
+      assert.deepEqual(fields.index.enum,[0])
+      return {completion:{choices:[{message:{content:JSON.stringify({repairs:[
+        {index:0,rolesClear:true,reflection:'The client refers to afterwards.',enquiry:'What did I notice in myself as the client replied?'}
+      ]})}}]}}
+    }
+  }))
+  assert.equal(result.evidence[0].reply,'Afterwards')
+  assert.equal(result.question,null)
+  assert.match(result.pattern,/afterwards/)
+})
