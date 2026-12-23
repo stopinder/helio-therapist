@@ -61,19 +61,22 @@
         <details ref="feedbackPanel" v-if="ready" class="scroll-mt-4 rounded-control border border-border-muted bg-surface p-3">
           <summary class="cursor-pointer font-semibold text-action-link">Feedback on my practice</summary>
           <div class="mt-3 space-y-3">
-            <p>Explore your responses and what followed. Use this for reflection alongside supervision.</p>
             <p v-if="blocked">Resolve the outstanding source review first.</p>
             <template v-else>
-              <p class="text-caption">Requires identified speakers. Each review uses one advanced AI action. Your journal is excluded.</p>
               <div v-for="req in speakerRequests" :key="req.id" class="space-y-2">
-                <p class="font-semibold">Transcript attached · {{date(chosen.find(s=>s.id===req.sessionId)?.startedAt)}}</p>
-                <SpeakerReview :request="req" @confirmed="speakerRequests=[]" />
+                <p v-if="chosen.length>1">{{date(chosen.find(s=>s.id===req.sessionId)?.startedAt)}}</p>
+                <SpeakerReview compact :request="req" @confirmed="continueFeedback(req)" />
               </div>
-              <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" v-model="allowFeedback" :disabled="!!busy">
-                I agree to AI review of these transcript excerpts and any challenge I enter.</label>
-              <button v-if="!review" type="button" class="button-secondary" :disabled="!rolesReady || !allowFeedback || !!busy || mic.busy.value" @click="reviewPractice">
-                {{ chosen.length===1 ? 'Review my responses' : 'Review across '+chosen.length+' sessions' }}
-              </button>
+              <template v-if="rolesReady && !review">
+                <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" v-model="allowFeedback" :disabled="!!busy">
+                  I agree to AI review of transcript excerpts and any follow-up I enter.</label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="button-primary" :disabled="!allowFeedback || !!busy || mic.busy.value" @click="reviewPractice">
+                    {{ chosen.length===1 ? 'Review my responses' : 'Review across '+chosen.length+' sessions' }}
+                  </button>
+                  <span class="text-caption text-ink-secondary">1 advanced AI action · Journal excluded</span>
+                </div>
+              </template>
               <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
@@ -504,6 +507,11 @@ function addFeedback(questionOnly){
   const lines=questionOnly?[r.question]:[r.pattern,...Object.entries(feedbackLabels).map(([k,label])=>label+' — '+r[k])]
   addToReflection('AI feedback for reflection\n'+lines.join('\n\n'))
 
+}
+function continueFeedback(req){
+  if(!speakerRequests.value.includes(req))return
+  speakerRequests.value=speakerRequests.value.filter(r=>r!==req)
+  if(rolesReady.value)reviewPractice()
 }
 async function reviewPractice(){
   if(!rolesReady.value || !allowFeedback.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
