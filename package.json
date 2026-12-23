@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "node node_modules/vite/bin/vite.js build",
+    "build": "node node_modules/vitest/vitest.mjs run src/components/workspace/__tests__/DanielPractice.spec.js --environment jsdom && node node_modules/vite/bin/vite.js build",
     "postbuild": "node scripts/qa/daniel-reflection-check.mjs",
     "preview": "vite preview",
     "test": "node --test \"test/**/*.test.js\"",
