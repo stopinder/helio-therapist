@@ -37,6 +37,27 @@ export function feedbackRoles(row,saved,choices,state){
     for(const key of speakers.keys())if(!state.speakers.some(s=>s.label===key))speakers.delete(key)
   }
   const labels=[...speakers.keys()]
+  // A unique exact name match supplied by the owner-scoped resolver is local
+  // to this review. Never persist an inferred match or guess from turn length.
+  if(state){
+    const resolved={...saved}
+    for(const role of ['Therapist','Client']){
+      const matches=state.speakers.filter(s=>!s.verified && s.suggestion===role)
+      if(matches.length===1 && !Object.values(resolved).includes(role)){
+        const key=matches[0].label
+        if(!Object.hasOwn(resolved,key) && !/^(?:unknown|speaker\s*\d+|__proto__)$/i.test(key))
+          resolved[key]=role
+      }
+    }
+    const roles=labels.map(k=>roleFor(k,resolved))
+    if(roles.includes('T') && roles.includes('C')){
+      // Unidentified turns break adjacency. They are never attributed by elimination.
+      try {
+        exchanges(row.original_transcript,resolved)
+        return resolved
+      } catch(error){ if(error.code!=='FEEDBACK_EXCHANGES') throw error }
+    }
+  }
   const known=labels.map(k=>roleFor(k,saved))
   if(known.includes('C')&&known.includes('T')&&labels.every((k,i)=>known[i]||saved[k]==='Exclude'||saved[k]==='Other participant'))return saved
   if(labels.length<2||labels.length>30) throw Object.assign(new Error(),{status:409,code:'FEEDBACK_LABELS'})
