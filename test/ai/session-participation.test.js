@@ -93,3 +93,12 @@ test('consider long turns for context and select across the meeting',()=>{
   assert.ok(src.context[0].includes('ashamed'))
   assert.equal(new Set(src.exchanges.slice(0,3).map(t=>Math.floor((t.line-1)/9))).size,3)
 })
+
+test('do not treat scheduling or an unverified interview question as client reflection',()=>{
+  const text=['Speaker 1: I remember my first day.',
+    'Alex: How has work been since?',
+    'Speaker 1: How long have you been working there?',
+    'Alex: See you next week.',
+    'Speaker 1: Okay perfect thanks see you later.'].join('\n')
+  assert.throws(()=>analyseSession(text,sessionSpeakers(state).roles,'',true),{code:'FEEDBACK_EXCHANGES'})
+})
