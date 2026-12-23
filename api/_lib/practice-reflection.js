@@ -1,3 +1,4 @@
+import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
 import {speakerStates,verifiedRoles} from './transcript-roles.js'
 import { exchanges, feedback, feedbackRoles } from './practice-feedback.js'
 import {
@@ -340,8 +341,9 @@ export async function collectPracticeSources(db, userId, clientId, ids, feedback
     if(feedbackOnly) {
       if(!matches.length) throw Object.assign(new Error(),{status:409,code:'FEEDBACK_MISSING'})
       const roles=feedbackRoles(matches[0],identities,choices,state)
-      return {id:item.id,date:item.occurred_at,version:item.version,
-        exchanges:exchanges(matches[0].original_transcript,roles,clean(client.data.display_name))}
+      const resolution=sessionSpeakers(state,identities)
+      return {id:item.id,date:item.occurred_at,version:item.version,sessionType:state?.sessionType,
+        exchanges:exchanges(matches[0].original_transcript,roles,clean(client.data.display_name),resolution.individual)}
     }
     const transcript = roleText(
       matches[0]?.original_transcript,

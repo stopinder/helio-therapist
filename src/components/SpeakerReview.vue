@@ -2,7 +2,24 @@
   <section class="rounded-control border border-border p-3 text-body-sm space-y-2" aria-label="Speaker identification">
     <p v-if="error" role="alert" class="text-state-danger">{{error}}</p>
     <p v-if="!state && !error" role="status">Checking speakers…</p>
-    <template v-if="state && compact && proposal && !manual">
+    <details v-if="state && !compact" class="text-caption">
+      <summary class="cursor-pointer text-action-link">Session type · {{state.sessionType || 'Automatic'}}</summary>
+      <select aria-label="Session type" class="rounded-control bg-surface border p-2" :disabled="busy" :value="state.sessionType||''" @change="setType($event.target.value)">
+        <option value="">Automatic</option><option value="individual">Individual</option>
+        <option value="couples">Couples</option><option value="group">Group</option>
+      </select>
+    </details>
+    <template v-if="state && compact && state.canChoose && !manual">
+      <strong>Was it just you and one client?</strong>
+      <p class="text-caption">Helios identified {{therapistName}} as the therapist. Other unassigned voices will be treated as the client for this session.</p>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="button-primary" :disabled="busy" @click="setType('individual')">Yes, continue</button>
+        <button type="button" class="text-action-link" :disabled="busy" @click="setType('couples')">Couples</button>
+        <button type="button" class="text-action-link" :disabled="busy" @click="setType('group')">Group</button>
+        <button type="button" class="text-action-link" :disabled="busy" @click="manual=true">Check speakers</button>
+      </div>
+    </template>
+    <template v-else-if="state && compact && proposal && !manual">
       <strong>{{proposal.role==='Client'?'Is this the client speaking?':'Is this you speaking?'}}</strong>
       <blockquote class="border-l-2 border-border pl-3">“{{proposal.speaker.sample}}”</blockquote>
       <p class="text-caption">With {{ proposal.other.label }} as {{proposal.role==='Client'?'therapist':'client'}}. Save these roles for this transcript<span v-if="proposal.skipped"> and exclude {{proposal.skipped}} unidentified {{proposal.skipped===1?'voice':'voices'}}</span>?</p>
@@ -29,6 +46,10 @@
         </div>
       </div>
       <button type="button" class="button-primary" :disabled="busy || !both" @click="save">{{busy?'Working…':'Save and review my responses'}}</button>
+    </template>
+    <template v-else-if="state && automatic && !editing">
+      <p>Individual session · Speaker roles inferred</p>
+      <button type="button" class="text-action-link" @click="editing=true">Review or change</button>
     </template>
     <template v-else-if="state">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -65,7 +86,8 @@
 </template>
 <script setup>
 import {computed,ref,onMounted} from 'vue'
-import {getRoles,confirmRoles,suggestRoles} from '../lib/transcriptRoles.js'
+import {sessionSpeakers} from '../lib/sessionSpeakers.js'
+import {getRoles,confirmRoles,suggestRoles,setParticipation} from '../lib/transcriptRoles.js'
 const props=defineProps({transcript:Object,request:Object,compact:Boolean})
 const emit=defineEmits(['confirmed','ready'])
 const state=ref(null),busy=ref(false),editing=ref(false),error=ref('')
@@ -73,8 +95,26 @@ const known=computed(()=>state.value?.speakers.filter(s=>s.verified)||[])
 const pending=computed(()=>state.value?.speakers.filter(s=>!s.verified)||[])
 const both=computed(()=>['Therapist','Client'].every(role=>state.value.speakers.some(s=>s.role===role)))
 const manual=ref(false)
+const therapistName=computed(()=>state.value?.speakers.find(s=>s.role==='Therapist')?.label)
+const automatic=computed(()=>sessionSpeakers(state.value).individual && pending.value.length>0)
+async function setType(kind){
+  if(busy.value) return
+  error.value=''
+  busy.value=true
+  try{
+    await setParticipation(state.value,kind)
+    state.value.sessionType=kind||null
+    state.value.canChoose=false
+    editing.value=false
+    if(props.compact){
+      if(kind==='individual')emit('confirmed',state.value)
+      else manual.value=true
+    }
+  }catch(e){error.value=e.message}
+  finally{busy.value=false}
+}
 const proposal=computed(()=>{
-  if(!props.compact || !state.value) return null
+  if(!props.compact || !state.value || state.value.sessionType) return null
   const speakers=state.value.speakers
   const assigned=speakers.filter(s=>['Therapist','Client'].includes(s.role))
   if(assigned.length!==1) return null
