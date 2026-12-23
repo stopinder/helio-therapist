@@ -379,7 +379,7 @@ async function checkFeedbackBuild(){
     const html=await response.text()
     const latest=html.match(/<script\b(?=[^>]*\btype=["']module["'])[^>]*\bsrc=["']([^"']+)["']/i)?.[1]
     if(latest && latest!==current)updateAvailable.value=true
-  }catch{ /* The API also checks compatibility before reserving an action. */ }
+  }catch{ /* An offline build check must not discard a draft. */ }
 }
 onMounted(()=>{
   checkFeedbackBuild()
@@ -508,6 +508,7 @@ function continueFeedback(req){
   if(rolesReady.value)reviewPractice()
 }
 async function reviewPractice(){
+  await checkFeedbackBuild()
   if(updateAvailable.value || !rolesReady.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
   const key=feedbackKey.value
   busy.value='feedback'
@@ -515,16 +516,12 @@ async function reviewPractice(){
   try{
     const response=await authenticatedFetch('/api/ai/assist',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({mode:'practice_feedback',feedbackVersion:8,consent:true,clientId:props.clientId,
+      body:JSON.stringify({mode:'practice_feedback',consent:true,clientId:props.clientId,
         sessionIds:chosen.value.map(s=>s.id),
         challenge:review.value?'Earlier reading: '+review.value.pattern.slice(0,260)+'\nChallenge: '+challenge.value:''})
     })
     const result=await response.json()
     if(key!==feedbackKey.value)return
-    if(result.error?.code==='FEEDBACK_UPDATE'){
-      updateAvailable.value=true
-      return
-    }
     if(!review.value && result.error?.code==='FEEDBACK_MISSING'){
       busy.value=''
       return await generate()
