@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
-import {feedbackRoles,exchanges,substantialExchanges} from '../../api/_lib/practice-feedback.js'
+import {analyseSession,feedback,feedbackRoles,exchanges,substantialExchanges} from '../../api/_lib/practice-feedback.js'
 
 const state={sessionType:'individual',speakers:[
   {label:'Alex',suggestion:'Therapist'}, {label:'Unknown'}, {label:'Speaker 1'},
@@ -67,4 +67,38 @@ test('a short verified correction remains in the source but cannot anchor a form
   const turns=exchanges(text,sessionSpeakers(state,verified).roles,'',true,verified)
   assert.equal(turns[0].after,'No, anger.')
   assert.throws(()=>substantialExchanges(turns),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('skip mixed fragments and keep a specific enquiry even when generation fails',async()=>{
+  const text=['Speaker 1: I do not see it that way.',
+    'Alex: Is that the whole story? We are.',
+    'Speaker 1: What I mean, we all do.',
+    'Alex: Can we return to the silence?',
+    'Speaker 1: I was afraid of the silence between us.'].join('\n')
+  const src=analyseSession(text,sessionSpeakers(state).roles,'',true)
+  assert.deepEqual(src.exchanges.map(x=>x.line),[4])
+  assert.ok(src.context.flat().includes('afraid'))
+  const review=await feedback([src],async()=>({completion:{choices:[{message:{content:'{}'}}]}}),'test')
+  assert.equal(review.fallback,true)
+  assert.match(review.question,/return to the silence/)
+  assert.match(review.question,/afraid/)
+})
+test('consider long turns for context and select across the meeting',()=>{
+  const text=Array.from({length:9},(_,i)=>[
+    'Speaker 1: '+(i===0?'I was ashamed. '.repeat(130):'I remember the silence at home.'),
+    'Alex: What comes to mind now '+i+'?',
+    'Speaker 1: I felt very alone that day '+i+'.'
+  ].join('\n')).join('\n')
+  const src=analyseSession(text,sessionSpeakers(state).roles,'',true)
+  assert.ok(src.context[0].includes('ashamed'))
+  assert.equal(new Set(src.exchanges.slice(0,3).map(t=>Math.floor((t.line-1)/9))).size,3)
+})
+
+test('do not treat scheduling or an unverified interview question as client reflection',()=>{
+  const text=['Speaker 1: I remember my first day.',
+    'Alex: How has work been since?',
+    'Speaker 1: How long have you been working there?',
+    'Alex: See you next week.',
+    'Speaker 1: Okay perfect thanks see you later.'].join('\n')
+  assert.throws(()=>analyseSession(text,sessionSpeakers(state).roles,'',true),{code:'FEEDBACK_EXCHANGES'})
 })

@@ -1,6 +1,6 @@
 import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
 import {speakerStates,verifiedRoles} from './transcript-roles.js'
-import { substantialExchanges, exchanges, feedback, feedbackRoles } from './practice-feedback.js'
+import { analyseSession, feedback, feedbackRoles } from './practice-feedback.js'
 import {
   assertSourceAvailable,
   assertSourcesUnchanged,
@@ -343,7 +343,7 @@ export async function collectPracticeSources(db, userId, clientId, ids, feedback
       const roles=feedbackRoles(matches[0],identities,choices,state)
       const resolution=sessionSpeakers(state,identities)
       return {id:item.id,date:item.occurred_at,version:item.version,sessionType:state?.sessionType,
-        exchanges:substantialExchanges(exchanges(matches[0].original_transcript,roles,clean(client.data.display_name),resolution.individual,identities))}
+        ...analyseSession(matches[0].original_transcript,roles,clean(client.data.display_name),resolution.individual,identities)}
     }
     const transcript = roleText(
       matches[0]?.original_transcript,
