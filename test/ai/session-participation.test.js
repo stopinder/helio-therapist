@@ -69,7 +69,7 @@ test('a short verified correction remains in the source but cannot anchor a form
   assert.throws(()=>substantialExchanges(turns),{code:'FEEDBACK_EXCHANGES'})
 })
 
-test('skip mixed fragments and keep a specific enquiry even when generation fails',async()=>{
+test('skip mixed fragments and omit invented enquiries if generation fails',async()=>{
   const text=['Speaker 1: I do not see it that way.',
     'Alex: Is that the whole story? We are.',
     'Speaker 1: What I mean, we all do.',
@@ -80,8 +80,8 @@ test('skip mixed fragments and keep a specific enquiry even when generation fail
   assert.ok(src.context.flat().includes('afraid'))
   const review=await feedback([src],async()=>({completion:{choices:[{message:{content:'{}'}}]}}),'test')
   assert.equal(review.fallback,true)
-  assert.match(review.question,/return to the silence/)
-  assert.match(review.question,/afraid/)
+  assert.equal(review.question,null)
+  assert.equal(review.evidence[0].observation,undefined)
 })
 test('consider long turns for context and select across the meeting',()=>{
   const text=Array.from({length:9},(_,i)=>[
