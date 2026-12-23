@@ -2,7 +2,31 @@
   <section class="rounded-control border border-border p-3 text-body-sm space-y-2" aria-label="Speaker identification">
     <p v-if="error" role="alert" class="text-state-danger">{{error}}</p>
     <p v-if="!state && !error" role="status">Checking speakers…</p>
-    <template v-if="state">
+    <template v-if="state && compact && state.speakers.length">
+      <strong>Who’s speaking?</strong>
+      <p class="text-caption">Choose yourself and the client. Unselected voices will be saved as excluded for this transcript.</p>
+      <div v-for="s in state.speakers" :key="s.label" class="flex flex-wrap items-center gap-2">
+        <details v-if="s.sample" class="flex-1 min-w-0 break-words">
+          <summary class="cursor-pointer">{{s.label}}</summary>
+          <p class="text-caption">{{s.sample}}</p>
+        </details>
+        <span v-else class="flex-1 min-w-0 break-words">{{s.label}}</span>
+        <div role="group" :aria-label="s.label" class="flex gap-1">
+          <button v-for="role in ['Therapist','Client']" :key="role" type="button"
+            class="rounded-control border px-3 py-2"
+            :class="s.role===role ? 'border-current font-semibold text-action-link' : 'border-border bg-surface'"
+            :aria-pressed="s.role===role" :disabled="busy"
+            @click="s.role=s.role===role?'':role">{{s.role===role?'✓ ':''}}{{role==='Therapist'?'Me':'Client'}}</button>
+        </div>
+      </div>
+      <details v-if="pending.some(s=>!s.role)">
+        <summary class="cursor-pointer text-action-link">Help identifying voices</summary>
+        <p class="text-caption">Uses short excerpts and one extra advanced AI action. Check suggestions before saving.</p>
+        <button type="button" class="text-action-link underline" :disabled="busy" @click="suggest">Suggest with AI</button>
+      </details>
+      <button type="button" class="button-primary" :disabled="busy || !both" @click="save">{{busy?'Working…':'Save and review my responses'}}</button>
+    </template>
+    <template v-else-if="state">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <strong>{{ pending.length ? pending.length+' speaker '+(pending.length===1?'label needs':'labels need')+' confirmation' : state.speakers.length ? 'Speakers identified' : 'No speaker labels found' }}</strong>
         <button v-if="known.length && !editing" type="button" class="text-action-link" @click="editing=true">Review or change</button>
@@ -38,7 +62,7 @@
 <script setup>
 import {computed,ref,onMounted} from 'vue'
 import {getRoles,confirmRoles,suggestRoles} from '../lib/transcriptRoles.js'
-const props=defineProps({transcript:Object,request:Object})
+const props=defineProps({transcript:Object,request:Object,compact:Boolean})
 const emit=defineEmits(['confirmed','ready'])
 const state=ref(null),busy=ref(false),editing=ref(false),error=ref('')
 const known=computed(()=>state.value?.speakers.filter(s=>s.verified)||[])
@@ -76,7 +100,11 @@ async function save(){
   busy.value=true
   error.value=''
   try{
-    await confirmRoles(state.value)
+    if(props.compact){
+      const request={...state.value,speakers:state.value.speakers.map(s=>({...s,role:s.role||'Exclude'}))}
+      await confirmRoles(request)
+      state.value=request
+    }else await confirmRoles(state.value)
     editing.value=false
     emit('ready',state.value)
     emit('confirmed',state.value)
