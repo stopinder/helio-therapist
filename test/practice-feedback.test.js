@@ -292,3 +292,39 @@ test('brief assent cannot support a claim of acceptance',async()=>{
   })}}]}}))
   assert.equal(result.fallback,true)
 })
+
+test('contextual judgement allows natural language, repairs the overview and derives supervision from it',async()=>{
+  const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  const calls=[]
+  const result=await feedback([{exchanges:exchanges(text)}],async()=>({
+    ...wrap({session1:{line:2,rolesClear:true,observation:'You lingered over school.'},further:[{line:4,rolesClear:true,reflection:'You circled back to the route.'}]}),
+    evaluatePractice:async({messages})=>{
+      const items=JSON.parse(messages[1].content)
+      calls.push(items.length)
+      return wrap({decisions:items.map(x=>({id:x.id,verdict:'supported',final:x.draft})),overviewDraft:'First reading'})
+    },
+    synthesiseFeedback:async()=>{calls.push('overview');return wrap({supported:false,indices:[0,1],overview:'Unsafe reading'})},
+    repairOverview:async()=>{calls.push('repair');return wrap({supported:true,indices:[0,1],overview:'You lingered over school and circled back to the route. The river gave the conversation a new direction.',question:'What drew me back to the route?'})}
+  }))
+  assert.deepEqual(calls,[2,'overview','repair'])
+  assert.equal(result.overview,true)
+  assert.match(result.pattern,/circled back/)
+  assert.match(result.question,/route/)
+  assert.doesNotMatch(JSON.stringify(result),/Unsafe reading/)
+})
+test('unreviewed or misattributed text never reaches the therapist',async()=>{
+  const sources=[{exchanges:exchanges(raw)}]
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  for(const candidate of [null,'Your mother asked what matters.', 'You said “invented quote”.']){
+    const result=await feedback(sources,async()=>({
+      ...wrap({session1:{line:2,rolesClear:true,observation:'Unchecked draft'}}),
+      evaluatePractice:async({messages})=>{
+        if(!candidate)throw Error('offline')
+        return wrap({decisions:[{id:JSON.parse(messages[1].content)[0].id,verdict:'supported',final:candidate}]})
+      }
+    }))
+    assert.equal(result.fallback,true)
+    assert.doesNotMatch(JSON.stringify(result),/Unchecked draft|Your mother|invented quote/)
+  }
+})

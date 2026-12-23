@@ -192,9 +192,8 @@
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
                 <h4 v-if="review.overview" class="font-semibold">Your part in the conversation</h4>
-                <p v-if="review.overviewUnavailable" class="text-caption">Helios could verify individual moments only.</p>
                 <p v-if="review.pattern" class="leading-relaxed whitespace-pre-line">{{review.pattern}}</p>
-                <p v-if="review.fallback" class="text-caption">Helios couldn’t verify an interpretation. You can still revisit the conversation below.</p>
+                <p v-if="review.fallback" class="text-caption">Revisit the conversation</p>
                 <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
                   <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
 
