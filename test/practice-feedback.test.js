@@ -350,15 +350,39 @@ test('whole-session review reads the last section before selection and repairs r
       return wrap({session1:{line:4,rolesClear:true,observation:'You asked about the route.'},further:[{line:2,rolesClear:true,reflection:'You asked about school.'}]})
     },
     evaluatePractice:async req=>wrap({decisions:JSON.parse(req.messages[1].content).map(t=>({id:t.id,verdict:'supported',final:'Body. '+t.draft}))}),
-    synthesiseFeedback:async()=>wrap({supported:true,indices:[0,1],overview:'Earlier you asked about the route and later you mentioned school.'}),
-    repairOverview:async()=>wrap({supported:true,indices:[0,1],overview:'You asked about school (1) and the route (0).',question:'What drew me towards the route?'})
+    synthesiseFeedback:async()=>wrap({supported:true,indices:[0,1],focus:1,otherReading:'The route drew attention to the river.',challenge:'What else did you hear?',overview:'Earlier you asked about the route and later you mentioned school.'}),
+    repairOverview:async()=>wrap({supported:true,indices:[0,1],focus:1,otherReading:'Perhaps naming the route gave the river a place in the conversation.',challenge:'What about the journey was left open?',overview:'You asked about school (1) and the route (0).',question:'What drew me towards the route?'})
   }),'test','',async()=>{})
   assert.deepEqual(events.slice(-3),['last sentence','map','select'])
-  assert.equal(result.pattern,'You asked about school and the route.')
+  assert.match(result.pattern,/^You asked about school and the route\.\n\nPerhaps/)
+  assert.match(result.pattern,/left open\?$/)
   assert.equal(result.evidence[0].line,2)
   assert.equal(result.moments[0].line,4)
   assert.doesNotMatch(JSON.stringify(result),/Body\./)
   source.exchanges[0].time='00:39:40'
   source.exchanges[1].time='00:22:38'
   await assert.rejects(wholeSession(source,()=>assert.fail()),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('depth pass preserves the preceding strand, repairs an unrelated reading and asks about therapist investment',async()=>{
+  const text='Client: I was exhausted.\nTherapist: What helped?\nClient: I wanted rest but felt guilty for needing it.\nTherapist: How did you find rest?\nClient: I went walking alone.'
+  const source={exchanges:exchanges(text),perspective:{thread:'offering solutions',counterexample:'walking'}}
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  const draft={supported:true,indices:[0,1],focus:1,
+    overview:'You asked what helped and took up rest. The client named walking while the guilt was left open.',
+    otherReading:'The ocean might have felt peaceful.',challenge:'What remained unspoken between you?',
+    question:'What might I hope to offer by asking about rest?'}
+  let items,repairs=0
+  const result=await feedback([source],async()=>({
+    ...wrap({session1:{line:2,rolesClear:true,observation:'You asked what helped.'},further:[{line:4,rolesClear:true,reflection:'You asked about rest.'}]}),
+    evaluatePractice:async req=>wrap({decisions:JSON.parse(req.messages[1].content).map(t=>({id:t.id,verdict:'supported',final:t.draft}))}),
+    synthesiseFeedback:async req=>{items=JSON.parse(req.messages[1].content).items;return wrap(draft)},
+    repairOverview:async()=>{repairs++;return wrap({...draft,otherReading:'Perhaps asking about rest let the client describe walking alone without having to defend it.'})}
+  }))
+  assert.match(items[1].before,/felt guilty/)
+  assert.equal(items[0].replyRepeatedAt,1)
+  assert.equal(repairs,1)
+  assert.match(result.pattern,/without having to defend it/)
+  assert.doesNotMatch(result.pattern,/ocean/)
+  assert.equal(result.question,draft.question)
 })
