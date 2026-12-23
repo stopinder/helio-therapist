@@ -66,7 +66,7 @@ test('keeps complete exchanges within budget even for five long sessions', async
 test('keeps proposals tentative, preserves choice and requires a tentative shared reading',async()=>{
   const sources=[{exchanges:exchanges(raw.replace('Afterwards','Twenty minutes, maybe.'))}]
   const proof={rolesClear:true,move:'What matters?',reply:'Twenty minutes, maybe.'}
-  const valid={session1:{...proof,line:2,observation:'They said maybe.'},pattern:'A suggestion.',shared:'Could my question invite a reply that encourages me to ask again?',helpfulSession:1,opening:'Duration remains open.',competingReading:'A different possibility.',tryInstead:'You said maybe.',question:'What did I hear in their reply?'}
+  const valid={session1:{...proof,line:2,observation:'They said maybe.'},pattern:'A suggestion.',shared:'Could the question invite a reply that encourages another question?',helpfulSession:1,opening:'Duration remains open.',competingReading:'A different possibility.',tryInstead:'You said maybe.',question:'What did I hear in their reply?'}
   const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({...valid,...patch})}}]}}))
   assert.ok((await run({})).pattern.includes(valid.shared))
   await run({pattern:'Their use of maybe leaves the duration and even the plan itself open.'})
@@ -74,7 +74,8 @@ test('keeps proposals tentative, preserves choice and requires a tentative share
   const proposed=await run({tryInstead:'I can pause here.',session1:{...proof,line:2,observation:'They suggested twenty minutes.'}})
   await run({opening:'It was a possibility, not a firm plan.'})
   assert.equal((await run({opening:'Not a firm plan. They agreed to go.'})).opening,null)
-  assert.ok(proposed.helpful.includes('maybe'))
+  assert.doesNotMatch(proposed.helpful,/reply includes/)
+  assert.match(proposed.evidence[0].after,/maybe/)
   for(const patch of [{pattern:'A concrete self-generated plan.'},{session1:{...proof,line:2,observation:'They agreed to try it.'}},{tryInstead:'Would you like to talk through some options?'},{shared:'You both need to succeed.'}]){
     const answer=await run(patch)
     assert.ok(!JSON.stringify(answer).includes(patch.session1?.observation??Object.values(patch)[0]))
@@ -199,4 +200,28 @@ test('repair uses a bounded index without copying dialogue and omits generic que
   assert.equal(result.evidence[0].reply,'Afterwards')
   assert.equal(result.question,null)
   assert.match(result.pattern,/afterwards/)
+})
+
+test('synthesis needs two supported moments and optional material stays with the main reply',async()=>{
+  const text='Client: We travelled together.\nTherapist: You mentioned the station.\nClient: I guess the platform was crowded.\nTherapist: What about the return journey?\nClient: The carriage was almost empty.'
+  const sources=[{exchanges:exchanges(text)}]
+  const run=patch=>feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify({
+    session1:{line:2,rolesClear:true,observation:'I offered the station as a starting point.'},
+    further:[{line:4,rolesClear:true,reflection:'I redirected attention to the return journey.'}],
+    overviewLines:[2,4],pattern:'You asked about the station and the return journey. The client distinguished the crowded platform from the empty carriage.',
+    competingReading:'The client may have felt misunderstood about the platform.',
+    tryInstead:'What does the carriage mean to you?',...patch
+  })}}]}}))
+  const review=await run({})
+  assert.equal(review.overview,true)
+  assert.match(review.evidence[0].observation,/^You offered/)
+  assert.match(review.moments[0].reflection,/^You redirected/)
+  assert.doesNotMatch(JSON.stringify(review),/reply includes/)
+  assert.equal(review.alternative,null)
+  assert.equal(review.tryInstead,null)
+  const partial=await run({overviewLines:[2,99],tryInstead:'What stands out about that crowded platform?'})
+  assert.ok(!partial.overview)
+  assert.equal(partial.moments.length,1)
+  assert.match(partial.tryInstead,/crowded platform/)
+  assert.equal(partial.pattern,partial.evidence[0].observation)
 })
