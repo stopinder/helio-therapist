@@ -67,7 +67,7 @@ it('compares Daniel’s own selected themes, excludes unrelated clients and keep
       .get('textarea')
       .setValue('Private observation on ' + daniel[i].title)
     if (i === 1)
-      await w.findAll('textarea')[4].setValue('What happened around the list?')
+      await w.findAll('textarea')[5].setValue('What happened around the list?')
     await click(w, 'Save privately')
     expect(w.text()).toContain('Saved to your private reflections')
     w.unmount()
@@ -108,7 +108,7 @@ it('keeps all five guided areas private while comparing five Daniel sessions', a
   const w = await open(false, sessions)
   for (const [i, field] of w.findAll('textarea').entries())
     await field.setValue('private ' + i)
-  authenticatedFetch.mockResolvedValue({
+  authenticatedFetch.mockResolvedValueOnce({ok:false,json:async()=>({error:{code:'FEEDBACK_MISSING'}})}).mockResolvedValueOnce({
     ok: true,
     json: async () => ({
       success: true,
@@ -119,7 +119,7 @@ it('keeps all five guided areas private while comparing five Daniel sessions', a
     }),
   })
   await click(w, 'Compare sessions')
-  expect(JSON.parse(authenticatedFetch.mock.calls[0][1].body)).toEqual({
+  expect(JSON.parse(authenticatedFetch.mock.lastCall[1].body)).toEqual({
     mode: 'practice_reflection',
     clientId: 'daniel',
     sessionIds: [1, 2, 3, 4, 5],
@@ -137,15 +137,13 @@ it('opens response feedback without consent or generation and preserves private 
   const before = authenticatedFetch.mock.calls.length
   await w.vm.openFeedback()
   await flushPromises()
-  const summary = w.findAll('summary').find(s => s.text() === 'Feedback on my practice')
   expect(w.element.open).toBe(true)
-  expect(summary.element.parentElement.open).toBe(true)
-  expect(summary.element.parentElement.querySelector('input').checked).toBe(false)
+  expect(w.text()).toContain('Feedback on my practice')
+  expect(w.text()).not.toContain('A second perspective')
+  expect(w.findAll('button').filter(b=>b.text()==='Explore this session')).toHaveLength(1)
   const writing = w.get('textarea')
   await writing.setValue('Private draft')
-  summary.element.parentElement.open = false
   await w.vm.openFeedback()
-  expect(summary.element.parentElement.open).toBe(true)
   expect(writing.element.value).toBe('Private draft')
   expect(authenticatedFetch.mock.calls.length).toBe(before)
   w.unmount()
@@ -156,7 +154,7 @@ it('adds both questions to a private draft, focuses the editor and avoids duplic
   const writing=w.get('textarea')
   await writing.setValue('My own words')
   const count=createQuickReflection.mock.calls.length
-  authenticatedFetch.mockResolvedValueOnce({ok:true,json:async()=>({success:true,data:{
+  authenticatedFetch.mockResolvedValueOnce({ok:false,json:async()=>({error:{code:"FEEDBACK_MISSING"}})}).mockResolvedValueOnce({ok:true,json:async()=>({success:true,data:{
     evidence:[{source:1,fragment:'Perhaps',speaker:'Client'}],reflection:'A moment',
     noticed:'What did I hear?',supervision:'What was I hoping for?'
   }})})
@@ -169,5 +167,22 @@ it('adds both questions to a private draft, focuses the editor and avoids duplic
   expect(writing.element.value).toBe('My own words\n\nWhat did I hear?\n\nWhat was I hoping for?')
   expect(writing.element.selectionStart).toBe(writing.element.value.length)
   expect(createQuickReflection.mock.calls.length).toBe(count)
+  w.unmount()
+})
+
+it('asks one question for a missing role and keeps writing private',async()=>{
+  const w=mount(Practice,{props:{clientId:'daniel',single:true,embedded:true,sessions:sessions.slice(0,1)}})
+  await w.get('textarea').setValue('private journal')
+  authenticatedFetch.mockResolvedValueOnce({ok:false,json:async()=>({speakerRequest:{
+    id:'track',speakers:[{label:'Named therapist',role:'Therapist',suggestion:'Therapist'},
+      ...[1,2,3,4,5].map(count=>({label:'Speaker '+count,count,sample:'Example '+count,role:''}))]
+  }})})
+  await click(w,'Explore this session')
+  expect(w.text()).toContain('Is this the client speaking?')
+  expect(w.text()).toContain('Example 5')
+  expect(w.text()).not.toContain('Speaker 2')
+  expect(authenticatedFetch.mock.lastCall[1].body).not.toContain('private journal')
+  await click(w,'No, change speakers')
+  expect(w.text()).toContain('Speaker 2')
   w.unmount()
 })
