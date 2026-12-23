@@ -225,3 +225,40 @@ test('synthesis needs two supported moments and optional material stays with the
   assert.match(partial.tryInstead,/crowded platform/)
   assert.equal(partial.pattern,partial.evidence[0].observation)
 })
+
+test('overview follows correction and only receives accepted readings even after losing the primary',async()=>{
+  const text='Client: A quiet day.\nTherapist: What changed?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.\nTherapist: And after that?\nClient: The station was busy.'
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  const events=[]
+  const answer=await feedback([{exchanges:exchanges(text)}],async({responseFormat})=>{
+    assert.equal(responseFormat.json_schema.schema.properties.pattern,undefined)
+    return {...wrap({
+      session1:{line:2,rolesClear:false,observation:'Disputed speaker'},
+      further:[
+        {line:4,rolesClear:true,reflection:'I asked about the route. The client named the river.'},
+        {line:6,rolesClear:true,reflection:'You described your childhood at the station.'}
+      ]}),
+      repairFeedback:async({messages})=>{
+        const entries=JSON.parse(messages[1].content).exchanges
+        events.push(entries[0].rewrite)
+        return wrap({repairs:[{index:0,rolesClear:true,reflection:'Your curiosity about what followed brought the busy station into the conversation.'}]})
+      },
+      synthesiseFeedback:async({messages})=>{
+        events.push(JSON.parse(messages[1].content).map(t=>t.line))
+        return wrap({overviewLines:[4,6],pattern:'You might notice how your curiosity about the route and the station invited different details.',question:''})
+      }}
+  })
+  assert.deepEqual(events,['You described your childhood at the station.',[4,6]])
+  assert.match(answer.evidence[0].observation,/You asked/)
+  assert.equal(answer.overview,true)
+  assert.doesNotMatch(JSON.stringify(answer),/childhood|Disputed/)
+})
+test('unavailable synthesis leaves both observations intact',async()=>{
+  const sources=[{exchanges:exchanges(raw+'\nTherapist: And now?\nClient: I am unsure.')}]
+  const reply={session1:{line:2,rolesClear:true,observation:'Your framing left space for the reply.'},
+    further:[{line:4,rolesClear:true,reflection:'You might notice what happened between you.'}]}
+  const out=await feedback(sources,async()=>({completion:{choices:[{message:{content:JSON.stringify(reply)}}]},
+    synthesiseFeedback:async()=>{throw Error('timeout')}}))
+  assert.equal(out.moments.length,1)
+  assert.equal(out.pattern,reply.session1.observation)
+})
