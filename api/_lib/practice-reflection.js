@@ -159,6 +159,69 @@ export function roleText(raw, identities = {}) {
   }
   return turns.some((t) => t.startsWith('Therapist: ')) ? turns.join('\n') : ''
 }
+// Keep adjacent, complete replies. Never bridge an unknown speaker or a sampling gap.
+function sampleMoments(text) {
+  const turns = text.split('\n')
+  const candidates = []
+  for (let i=0; i<turns.length-1; i++) {
+    if (!turns[i].startsWith('Therapist: ') || !turns[i+1].startsWith('Client: ')) continue
+    const pair = [turns[i], turns[i+1]].join('\n')
+    if (pair.length > 1500 || turns[i].length < 13) continue
+    candidates.push(turns[i-1]?.startsWith('Client: ') && turns[i-1].length + pair.length < 1500
+      ? turns[i-1]+'\n'+pair : pair)
+  }
+  const picked = new Map()
+  let budget = 5400
+  for (const fraction of [0.5,0,1,0.25,0.75,0.125,0.375,0.625,0.875,0.06,0.94,0.56]) {
+    const index = Math.round(fraction*(candidates.length-1))
+    const passage = candidates[index]
+    if (!passage || picked.has(index) || passage.length>budget) continue
+    picked.set(index,passage)
+    budget -= passage.length
+  }
+  return [...picked.keys()].sort((a,b)=>a-b).map(i=>picked.get(i))
+}
+
+async function reflectOnMoments(source, generate, userId) {
+  const input = source.passages.map((passage,i)=>({turn:i+1,passage}))
+  const schema = object({
+    moments:{type:'array',items:object({
+      turn:{type:'integer',enum:input.map(item=>item.turn)}, title:string, reflection:string
+    })},
+    noticed:string, supervision:string
+  })
+  const request = {
+    messages:[
+      {role:'system',content:instruction.replace('Per source choose a local numbered Therapist turn and describe that exact choice.', '')+
+        ' Each numbered passage is a separate exchange in the same meeting. Choose 3 to 5 distinct, meaningful exchanges when supported. Use fewer if material repeats or is thin. Never reuse a turn. Give each a brief descriptive title and 45 to 80 words of reflection. Pair your specific intervention with what the client actually said next. Preserve qualifications. Paraphrase without quotation marks. Look for sensitivity, attunement or restraint as well as a direction left unexplored. Consider how you both shaped one exchange and another plausible reading. Avoid forced praise or criticism. Vary the focus. Do not assume a pattern. Ask two distinct brief questions across the whole response, noticed addressed to you and supervision in first person.'},
+      {role:'user',content:JSON.stringify(input)}
+    ],
+    responseFormat:{type:'json_schema',json_schema:{name:'practice_moments',strict:true,schema}}
+  }
+  if (JSON.stringify(request).length>12000) unavailable()
+  const {completion}=await generate({...request,userId,promptVersion:'practice-moments-v1',maxTokens:1300,temperature:0.2,timeout:60000})
+  let result
+  try { result=JSON.parse(completion.choices[0].message.content) } catch { invalid() }
+  if (!Array.isArray(result?.moments) || !result.moments.length || result.moments.length>5) invalid()
+  const seen=new Set()
+  const evidence=result.moments.map(({turn,title,reflection})=>{
+    if (!Number.isInteger(turn) || !input[turn-1] || seen.has(turn)) invalid()
+    seen.add(turn)
+    const lines=input[turn-1].passage.split('\n')
+    const fragment=lines.at(-2).slice(11,171).trim()
+    const heading=clean(title)
+    const body=clean(reflection)
+    if (!heading || heading.length>100 || !body || /\b(?:tone of voice|body language|eye contact|you paused|you waited|spoke softly)\b/i.test(body)) invalid()
+    const checked=checkedReflection({
+      observations:[{source:source.source,fragment,observation:body}],
+      reflection:heading+' '+body,noticed:result.noticed,supervision:result.supervision
+    },[source])
+    return {...checked.evidence[0],fragment:lines.at(-2).slice(11),reply:lines.at(-1).slice(8),title:heading,turn}
+  }).sort((a,b)=>a.turn-b.turn)
+  return {evidence,noticed:clean(result.noticed),supervision:clean(result.supervision),
+    reflection:evidence.map(e=>e.title+'\n'+e.observation).join('\n\n')}
+}
+
 function practicePassages(text, limit) {
   if (text.length <= limit) return [text]
   // Keep whole turns and sample the beginning, middle and end.
@@ -289,10 +352,12 @@ export async function collectPracticeSources(db, userId, clientId, ids, feedback
     if (raw.length < 8 || isUnusableSummary({ body: raw })) unavailable()
     const name = clean(client.data.display_name)
     const text = name.length > 1 ? raw.replaceAll(name, '[client]') : raw
+    const samples = transcript && ids.length===1 ? sampleMoments(text) : []
     return {
+      ...(samples.length>=2 ? {multipleMoments:true} : {}),
       source: index + 1,
       kind: transcript ? 'Transcript' : 'Clinical record',
-      passages: (transcript ? practicePassages : excerpts)(
+      passages: samples.length>=2 ? samples : (transcript ? practicePassages : excerpts)(
         text,
         Math.floor(5400 / ids.length),
       ),
@@ -445,6 +510,7 @@ export function combineReflection({ reflection, together, difference }) {
 }
 
 export async function generatePracticeReflection(sources, generate, userId) {
+  if (sources.length===1 && sources[0].multipleMoments) return reflectOnMoments(sources[0],generate,userId)
   const numbered = sources.map(numberedEvidence)
   const user = numbered.map((entry) => entry.data)
   const last = sources.at(-1)
