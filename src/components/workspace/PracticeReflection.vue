@@ -26,7 +26,7 @@
           >My reflective practice ↗</a
         >
       </div>
-      <p v-if="chosen.length" class="text-caption text-ink-muted">
+      <p v-if="chosen.length && !single" class="text-caption text-ink-muted">
         {{ chosen.length===1 ? 'Session' : chosen.length+' sessions' }} · {{ dates }}
       </p>
       <details v-if="!single && sessions.length>1" v-show="!locked" :open="picking" @toggle.self="picking=$event.target.open">
@@ -58,74 +58,8 @@
       </fieldset>
       </details>
       <template v-if="!saved">
-        <details ref="feedbackPanel" v-if="ready" class="scroll-mt-4 rounded-control border border-border-muted bg-surface p-3">
-          <summary class="cursor-pointer font-semibold text-action-link">Feedback on my practice</summary>
-          <div class="mt-3 space-y-3">
-            <p v-if="blocked">Resolve the outstanding source review first.</p>
-            <template v-else>
-              <div v-for="req in speakerRequests" :key="req.id" class="space-y-2">
-                <p v-if="chosen.length>1">{{date(chosen.find(s=>s.id===req.sessionId)?.startedAt)}}</p>
-                <SpeakerReview compact :request="req" @confirmed="continueFeedback(req)" />
-              </div>
-              <template v-if="rolesReady && !review">
-                <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" v-model="allowFeedback" :disabled="!!busy">
-                  I agree to AI review of transcript excerpts and any follow-up I enter.</label>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" class="button-primary" :disabled="!allowFeedback || !!busy || mic.busy.value" @click="reviewPractice">
-                    {{ chosen.length===1 ? 'Review my responses' : 'Review across '+chosen.length+' sessions' }}
-                  </button>
-                  <span class="text-caption text-ink-secondary">1 advanced AI action · Journal excluded</span>
-                </div>
-              </template>
-              <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
-              <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
-              <template v-if="review">
-                <h4 class="font-semibold">{{chosen.length===1?'Reflections on your practice':'Across these sessions'}}</h4>
-                <p>{{review.pattern}}</p>
-                <details v-for="(e,i) in review.evidence" :key="i" :open="chosen.length===1" class="border-l-2 border-border pl-3">
-                  <summary class="cursor-pointer text-action-link">Session {{i+1}} · {{date(e.date)}} · {{e.time || 'Line '+e.line}}</summary>
-                  <blockquote class="my-2 space-y-1">
-                    <p>Client · {{e.before}}</p><p class="font-semibold">You · {{e.response}}</p><p>Client · {{e.after}}</p>
-                  </blockquote>
-                  <p>{{e.observation}}</p>
-                  <details v-if="e.context?.length" class="my-2">
-                    <summary class="cursor-pointer text-action-link">Other exchanges reviewed</summary>
-                    <div v-for="t in e.context" :key="t.line" class="my-2">
-                      <p class="text-caption">{{t.time || 'Line '+t.line}}</p>
-                      <p>Client · {{t.before}}</p><p class="font-semibold">You · {{t.response}}</p><p>Client · {{t.after}}</p>
-                    </div>
-                  </details>
-                  <p class="text-caption">Reviewed {{e.sampled}} of {{e.total}} eligible exchanges. Check the surrounding context.</p>
-                </details>
-                <article v-for="moment in review.moments" :key="moment.line" class="space-y-1 py-2">
-                  <p>{{moment.reflection}}</p>
-                  <details>
-                    <summary class="cursor-pointer text-action-link">Revisit the conversation</summary>
-                    <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>Client · {{moment.after}}</p>
-                  </details>
-                </article>
-                <div v-for="(label,key) in feedbackLabels" :key="key">
-                  <h4 class="font-semibold">{{label}}</h4><p>{{review[key]}}</p>
-                </div>
-                <details>
-                  <summary class="cursor-pointer text-action-link">Challenge this interpretation</summary>
-                  <label class="block my-2">What would you read differently?
-                    <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
-                  </label>
-                  <button type="button" class="button-secondary" :disabled="!rolesReady || !allowFeedback || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider feedback</button>
-                </details>
-                <p class="text-caption">Choose what to add to your private draft. Save it before selecting it for supervision.</p>
-                <div class="flex flex-wrap gap-3">
-                  <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(true)">Add supervision question</button>
-                  <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(false)">Add feedback to reflection</button>
-                  <button type="button" class="text-action-link" :disabled="!!busy" @click="clearReview">Clear feedback</button>
-                </div>
-              </template>
-            </template>
-          </div>
-        </details>
         <div v-if="ready" class="space-y-3">
-          <label class="block font-semibold" :for="inputId">My private reflection</label>
+          <label class="sr-only" :for="inputId">My private reflection</label>
           <div class="relative">
             <textarea
               ref="writingBox"
@@ -148,9 +82,8 @@
               @toggle="dictate(-1)"
             />
           </div>
-          <p class="text-caption text-ink-muted">
+          <p v-if="additionMessage" class="text-caption text-ink-muted">
             <span role="status" class="font-semibold text-action-link">{{ additionMessage }}</span>
-            Save privately to keep your writing.
           </p>
           <details>
             <summary class="cursor-pointer text-action-link">Prompts for reflection</summary>
@@ -235,39 +168,71 @@
             </button>
           </div>
         </div>
+        <section ref="feedbackPanel" tabindex="-1" v-if="ready && !answer" class="scroll-mt-4 rounded-control border border-border-muted bg-surface p-3">
+          <h3 class="font-semibold">Feedback on my practice</h3>
+          <div class="mt-3 space-y-3">
+            <p v-if="blocked">Resolve the outstanding source review first.</p>
+            <template v-else>
+              <div v-for="req in speakerRequests" :key="req.id" class="space-y-2">
+                <p v-if="chosen.length>1">{{date(chosen.find(s=>s.id===req.sessionId)?.startedAt)}}</p>
+                <SpeakerReview compact :request="req" @confirmed="continueFeedback(req)" />
+              </div>
+              <template v-if="rolesReady && !review">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="button-primary" :disabled="!!busy || mic.busy.value" @click="reviewPractice">
+                    {{ chosen.length===1 ? 'Explore this session' : 'Compare sessions' }}
+                  </button>
+                  <span class="text-caption text-ink-secondary">AI uses transcript excerpts or saved notes · 1 action · Private writing excluded</span>
+                </div>
+              </template>
+              <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
+              <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
+              <template v-if="review">
+                <h4 class="font-semibold">{{chosen.length===1?'Reflections on your practice':'Across these sessions'}}</h4>
+                <p>{{review.pattern}}</p>
+                <details v-for="(e,i) in review.evidence" :key="i" class="border-l-2 border-border pl-3">
+                  <summary class="cursor-pointer text-action-link">{{chosen.length===1?'Revisit the conversation':'Session '+(i+1)+' · '+date(e.date)}}</summary>
+                  <blockquote class="my-2 space-y-1">
+                    <p>Client · {{e.before}}</p><p class="font-semibold">You · {{e.response}}</p><p>Client · {{e.after}}</p>
+                  </blockquote>
+                  <p>{{e.observation}}</p>
+                  <details v-if="e.context?.length" class="my-2">
+                    <summary class="cursor-pointer text-action-link">Other exchanges reviewed</summary>
+                    <div v-for="t in e.context" :key="t.line" class="my-2">
+                      <p class="text-caption">{{t.time || 'Line '+t.line}}</p>
+                      <p>Client · {{t.before}}</p><p class="font-semibold">You · {{t.response}}</p><p>Client · {{t.after}}</p>
+                    </div>
+                  </details>
+                  <p class="text-caption">Reviewed {{e.sampled}} of {{e.total}} eligible exchanges. Check the surrounding context.</p>
+                </details>
+                <article v-for="moment in review.moments" :key="moment.line" class="space-y-1 py-2">
+                  <p>{{moment.reflection}}</p>
+                  <details>
+                    <summary class="cursor-pointer text-action-link">Revisit the conversation</summary>
+                    <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>Client · {{moment.after}}</p>
+                  </details>
+                </article>
+                <div v-for="(label,key) in feedbackLabels" :key="key">
+                  <h4 class="font-semibold">{{label}}</h4><p>{{review[key]}}</p>
+                </div>
+                <details>
+                  <summary class="cursor-pointer text-action-link">Challenge this interpretation</summary>
+                  <label class="block my-2">What would you read differently?
+                    <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
+                  </label>
+                  <button type="button" class="button-secondary" :disabled="!rolesReady || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider with AI · 1 action</button>
+                </details>
+                <div class="flex flex-wrap gap-3">
+                  <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(true)">Add supervision question</button>
+                  <button type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(false)">Add feedback to reflection</button>
+                  <button type="button" class="text-action-link" :disabled="!!busy" @click="clearReview">Clear feedback</button>
+                </div>
+              </template>
+            </template>
+          </div>
+        </section>
       </template>
-      <section
-        v-if="!saved && ready"
-        class="border-t border-border-muted pt-4 space-y-3"
-      >
-        <h3 class="font-semibold">A second perspective · Optional AI</h3>
-        <div v-if="!saved && !answer" class="space-y-2">
-          <p v-if="blocked" role="status">
-            Resolve the source review before using AI. You can still write your
-            own reflection.
-          </p>
-          <template v-else>
-            <p class="text-ink-secondary">
-              Helios uses labelled transcript excerpts or the completed record
-              when speaker roles are unclear or no transcript is linked. One AI
-              action. Your private writing is excluded.
-            </p>
-            <button
-              type="button"
-              class="button-secondary"
-              :disabled="!ready || !!busy || mic.busy.value"
-              @click="generate"
-            >
-              {{
-                busy === 'generate'
-                  ? 'Reading the selected material…'
-                  : chosen.length === 1
-                    ? 'Explore this session'
-                    : 'Compare sessions'
-              }}
-            </button>
-          </template>
-        </div>
+      <section v-if="!saved && ready && answer" class="border-t border-border-muted pt-4 space-y-3">
         <template v-if="answer && !saved">
           <div class="space-y-2">
             <h3 class="font-semibold">
@@ -327,7 +292,7 @@
           </div>
         </details>
       </section>
-      <div v-else class="space-y-3">
+      <div v-else-if="saved" class="space-y-3">
         <p role="status">
           {{
             included
@@ -417,9 +382,8 @@ async function openFeedback(){
     panel.value?.scrollIntoView?.({block:'start'})
     return
   }
-  details.open=true
-  details.querySelector('summary')?.focus({preventScroll:true})
-  panel.value?.scrollIntoView?.({block:'start'})
+  details.focus({preventScroll:true})
+  details.scrollIntoView?.({block:'start'})
 }
 defineExpose({open,openFeedback})
 const picking=ref(false), scope=ref('one')
@@ -504,14 +468,13 @@ const locked = computed(
     ),
 )
 const started = computed(() => locked.value || selection.value.length)
-const allowFeedback=ref(false), review=ref(null), challenge=ref(''), feedbackError=ref('')
+const review=ref(null), challenge=ref(''), feedbackError=ref('')
 const feedbackLabels={helpful:'A moment to revisit',opening:'What else might have been happening?',alternative:'Another reading',tryInstead:'An alternative response',question:'For supervision'}
 const speakerRequests=ref([])
 const rolesReady=computed(()=>!speakerRequests.value.length)
 function clearReview(){
   speakerRequests.value=[]
   review.value=null
-  allowFeedback.value=false
   challenge.value=feedbackError.value=''
 }
 const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s=>[s.id,s.version,s.reviewTranscriptId])]))
@@ -528,7 +491,7 @@ function continueFeedback(req){
   if(rolesReady.value)reviewPractice()
 }
 async function reviewPractice(){
-  if(!rolesReady.value || !allowFeedback.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
+  if(!rolesReady.value || busy.value || blocked.value || !ready.value || mic.busy.value) return
   const key=feedbackKey.value
   busy.value='feedback'
   feedbackError.value=''
@@ -541,13 +504,17 @@ async function reviewPractice(){
     })
     const result=await response.json()
     if(key!==feedbackKey.value)return
+    if(!review.value && result.error?.code==='FEEDBACK_MISSING'){
+      busy.value=''
+      return await generate()
+    }
     if(result.speakerRequest){
       review.value=null
       const req=result.speakerRequest
       speakerRequests.value=[...speakerRequests.value.filter(r=>r.sessionId!==req.sessionId),req]
       return
     }
-    if(!response.ok || !result.success || result.data?.evidence?.length!==chosen.value.length)
+    if(!response.ok || !result.success || !result.data?.pattern || result.data.evidence?.length!==chosen.value.length)
       feedbackError.value=result.error?.message || 'Unable to review responses.'
     else {
       review.value=result.data
