@@ -329,44 +329,6 @@ test('unreviewed or misattributed text never reaches the therapist',async()=>{
   }
 })
 
-test('whole-session review reads the last section before selection and repairs reversed chronology',async()=>{
-  const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
-  const source={exchanges:exchanges(text),dialogue:[[1,'C','start '.repeat(1900)],[2,'T','What about school?'],null,[4,'T','Which route?'],[5,'C','last sentence']]}
-  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
-  const events=[]
-  const read=req=>{
-    events.push(JSON.parse(req.messages[1].content).at(-1)?.[2]?.slice(-13))
-    return wrap({participation:'invites details',contrast:'different replies',anchors:[2,4,99]})
-  }
-  const result=await wholeSession(source,async req=>({...read(req),readSection:read,
-    mapPractice:async req=>{
-      events.push('map')
-      assert.doesNotMatch(req.messages[1].content,/\b99\b/)
-      return wrap({thread:'description',counterexample:'different replies',lines:[4,2]})
-    },
-    reviewMoments:async req=>{
-      events.push('select')
-      assert.equal(JSON.parse(req.messages[1].content).perspective.counterexample,'different replies')
-      return wrap({moments:[{line:4,rolesClear:true,observation:'THERAPIST asked about the route.'},{line:2,rolesClear:true,observation:'THERAPIST asked about school.'}],
-        reflection:[{lines:[2,4],text:'Earlier you asked about the route and later you mentioned school.'},{lines:[4],text:'What about the journey was left open?'}],
-        question:{lines:[4],text:'What drew me towards the route?'}})
-    },
-    editPractice:async req=>{
-      const {slots}=JSON.parse(req.messages[1].content)
-      return wrap({verified:[2,4],edits:slots.map(t=>({id:t.id,decision:t.id==='sentence0'?'rewrite':'keep',replacement:'THERAPIST asked about school (1) and the route (0). Perhaps naming the route gave the river a place in the conversation.'}))})
-    }
-  }),'test','',async()=>{})
-  assert.deepEqual(events.slice(-3),['last sentence','map','select'])
-  assert.match(result.pattern,/^You asked about school and the route\. Perhaps/)
-  assert.match(result.pattern,/left open\?$/)
-  assert.equal(result.evidence[0].line,2)
-  assert.equal(result.moments[0].line,4)
-  assert.doesNotMatch(JSON.stringify(result),/Body\./)
-  source.exchanges[0].time='00:39:40'
-  source.exchanges[1].time='00:22:38'
-  await assert.rejects(wholeSession(source,()=>assert.fail()),{code:'FEEDBACK_EXCHANGES'})
-})
-
 test('depth pass preserves the preceding strand, repairs an unrelated reading and asks about therapist investment',async()=>{
   const text='Client: I was exhausted.\nTherapist: What helped?\nClient: I wanted rest but felt guilty for needing it.\nTherapist: How did you find rest?\nClient: I went walking alone.'
   const source={exchanges:exchanges(text),perspective:{thread:'offering solutions',counterexample:'walking'}}
@@ -390,48 +352,43 @@ test('depth pass preserves the preceding strand, repairs an unrelated reading an
   assert.equal(result.question,draft.question)
 })
 
-test('supervision survives a rejected overview and valid chronology survives sentence repair',async()=>{
+
+const conversation=()=>{
   const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
-  const source={exchanges:exchanges(text),dialogue:[[2,'T','What about school?'],[4,'T','Which route?']]}
-  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
-  for(const omit of [true,false]){
-    const result=await wholeSession(source,async()=>({
-      ...wrap({participation:'invites details',contrast:'different replies',anchors:[2,4]}),
-      mapPractice:async()=>wrap({lines:[2,4]}),
-      reviewMoments:async()=>wrap({moments:[{line:2,rolesClear:true,observation:'THERAPIST asked about school.'},{line:4,rolesClear:true,observation:'THERAPIST asked about the route.'}],
-        reflection:[{lines:[2,4],text:'Earlier THERAPIST’s question concerned “school” and later the route.'},{lines:[4],text:'The client said “invented words”.'},{lines:[99],text:'Invalid reference.'}],
-        question:{lines:[4],text:'What drew me towards the route?'}}),
-      editPractice:async req=>wrap({verified:[2,4],edits:Object.fromEntries(JSON.parse(req.messages[1].content).slots.map(t=>[t.id,{decision:omit&&t.id.startsWith('sentence')?'omit':'keep',replacement:''}]))})
-    }),'test','',async()=>{})
-    assert.equal(result.question,'What drew me towards the route?')
-    assert.equal(result.overview,!omit)
-    assert.doesNotMatch(JSON.stringify(result),/invented words|Invalid reference/)
-    if(!omit)assert.match(result.pattern,/Earlier your question concerned school and later/)
-  }
+  return {exchanges:exchanges(text),dialogue:[[1,'C','start '.repeat(1900)],[2,'T','What about school?'],[3,'C','I walked to school.'],[4,'T','Which route?'],[5,'C','The road beside the river.']]}
+}
+const response=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+const engine=(conflicts=[],inspect=()=>{},extra={})=>async req=>{
+  const scan=response({conflicts})
+  assert.equal(req.promptVersion,'practice-feedback-v21')
+  return {...scan,readSection:async()=>scan,writePractice:async request=>{
+    inspect(JSON.parse(request.messages[1].content))
+    return response({reflection:'You asked about school. The client named a route.',question:'What drew me towards the route?',
+      moments:[{line:4,observation:'You asked about the route.'},{line:2,observation:'You asked about school.'},{line:2,observation:'Repeated.'},{line:99,observation:'Unknown.'}],...extra})
+  }}
+}
+test('one writing pass sees first and last turns, preserves prose and binds unique server evidence',async()=>{
+  let calls=0
+  const out=await wholeSession(conversation(),engine([],({dialogue})=>{
+    calls++
+    assert.deepEqual(dialogue,conversation().dialogue)
+  }),'test','',async()=>{})
+  assert.equal(calls,1)
+  assert.equal(out.pattern,'You asked about school. The client named a route.')
+  assert.deepEqual([...out.evidence,...out.moments].map(m=>m.line),[2,4])
+  assert.equal(out.evidence[0].reply,'I walked to school.')
 })
-
-
-test('assigned speakers require no positive AI votes and conflicts exclude only the cited line',async()=>{
-  const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
-  const source={exchanges:exchanges(text),dialogue:[[2,'T','What about school?'],[4,'T','Which route?']]}
-  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
-  for(const stage of ['none','draft','edit','blank']){
-    const conflict=[{line:2,reason:'mixed_turn'}]
-    const out=await wholeSession(source,async()=>({
-      ...wrap({participation:'invites details',contrast:'different replies',anchors:[2,4]}),
-      mapPractice:async()=>wrap({lines:[2,4]}),
-      reviewMoments:async req=>{
-        assert.doesNotMatch(JSON.stringify(req.responseFormat),/rolesClear/)
-        return wrap({conflicts:stage==='draft'?conflict:[],moments:[{line:2,observation:stage==='blank'?'':'Disputed passage.'},{line:4,observation:'THERAPIST asked about the route.'}],reflection:[{lines:[4],text:'You described your fear of the journey.'},{lines:[4],text:'THERAPIST asked about the route.'},{lines:[2],text:'Disputed passage.'}]})
-      },
-      editPractice:async req=>{
-        assert.doesNotMatch(JSON.stringify(req.responseFormat),/verified/)
-        return wrap({conflicts:stage==='edit'?conflict:[],edits:JSON.parse(req.messages[1].content).slots.map(t=>({id:t.id,decision:'keep',replacement:''}))})
-      }
-    }),'test','',async()=>{})
-    assert.doesNotMatch(JSON.stringify(out),/your fear/)
-    assert.equal(out.evidence.length+out.moments.length,stage==='none'?2:1)
-    assert.ok([...out.evidence,...out.moments].every(m=>m.observation))
-    if(stage==='draft'||stage==='edit')assert.doesNotMatch(JSON.stringify(out),/Disputed/)
-  }
+test('identity disputes are removed before writing and cannot supply evidence',async()=>{
+  const out=await wholeSession(conversation(),engine([1],({dialogue})=>assert.equal(dialogue[0],null)),'test','',async()=>{})
+  assert.deepEqual(out.evidence.map(m=>m.line),[4])
+  assert.equal(out.moments.length,0)
+  await assert.rejects(wholeSession(conversation(),engine([3]),'test','',async()=>{}),{code:'FEEDBACK_UNCERTAIN'})
+})
+test('no silent fallback to a single observation or reversed speaker disclosure',async()=>{
+  for(const extra of [{reflection:''},{question:''},{reflection:'You described your childhood.'},{moments:[{line:2,observation:''}]}])
+    await assert.rejects(wholeSession(conversation(),engine([],undefined,extra),'test','',async()=>{}))
+  const source=conversation()
+  source.exchanges[0].time='00:39:40'
+  source.exchanges[1].time='00:22:38'
+  await assert.rejects(wholeSession(source,()=>assert.fail()),{code:'FEEDBACK_EXCHANGES'})
 })
