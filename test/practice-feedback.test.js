@@ -347,14 +347,17 @@ test('whole-session review reads the last section before selection and repairs r
     reviewMoments:async req=>{
       events.push('select')
       assert.equal(JSON.parse(req.messages[1].content).perspective.counterexample,'different replies')
-      return wrap({session1:{line:4,rolesClear:true,observation:'You asked about the route.'},further:[{line:2,rolesClear:true,reflection:'You asked about school.'}]})
+      return wrap({moments:[{line:4,rolesClear:true,observation:'You asked about the route.'},{line:2,rolesClear:true,observation:'You asked about school.'}],
+        reflection:[{lines:[2,4],text:'Earlier you asked about the route and later you mentioned school.'},{lines:[4],text:'What about the journey was left open?'}],
+        question:{lines:[4],text:'What drew me towards the route?'}})
     },
-    evaluatePractice:async req=>wrap({decisions:JSON.parse(req.messages[1].content).map(t=>({id:t.id,verdict:'supported',final:'Body. '+t.draft}))}),
-    synthesiseFeedback:async()=>wrap({supported:true,indices:[0,1],focus:1,otherReading:'The route drew attention to the river.',challenge:'What else did you hear?',overview:'Earlier you asked about the route and later you mentioned school.'}),
-    repairOverview:async()=>wrap({supported:true,indices:[0,1],focus:1,otherReading:'Perhaps naming the route gave the river a place in the conversation.',challenge:'What about the journey was left open?',overview:'You asked about school (1) and the route (0).',question:'What drew me towards the route?'})
+    editPractice:async req=>{
+      const {slots}=JSON.parse(req.messages[1].content)
+      return wrap({verified:[2,4],edits:slots.map(t=>({id:t.id,decision:t.id==='sentence0'?'rewrite':'keep',replacement:'You asked about school (1) and the route (0). Perhaps naming the route gave the river a place in the conversation.'}))})
+    }
   }),'test','',async()=>{})
   assert.deepEqual(events.slice(-3),['last sentence','map','select'])
-  assert.match(result.pattern,/^You asked about school and the route\.\n\nPerhaps/)
+  assert.match(result.pattern,/^You asked about school and the route\. Perhaps/)
   assert.match(result.pattern,/left open\?$/)
   assert.equal(result.evidence[0].line,2)
   assert.equal(result.moments[0].line,4)
@@ -386,3 +389,24 @@ test('depth pass preserves the preceding strand, repairs an unrelated reading an
   assert.doesNotMatch(result.pattern,/ocean/)
   assert.equal(result.question,draft.question)
 })
+
+test('supervision survives a rejected overview and valid chronology survives sentence repair',async()=>{
+  const text='Client: A quiet day.\nTherapist: What about school?\nClient: I walked to school.\nTherapist: Which route?\nClient: The road beside the river.'
+  const source={exchanges:exchanges(text),dialogue:[[2,'T','What about school?'],[4,'T','Which route?']]}
+  const wrap=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
+  for(const omit of [true,false]){
+    const result=await wholeSession(source,async()=>({
+      ...wrap({participation:'invites details',contrast:'different replies',anchors:[2,4]}),
+      mapPractice:async()=>wrap({lines:[2,4]}),
+      reviewMoments:async()=>wrap({moments:[{line:2,rolesClear:true,observation:'You asked about school.'},{line:4,rolesClear:true,observation:'You asked about the route.'}],
+        reflection:[{lines:[2,4],text:'Earlier you asked about school and later the route.'},{lines:[4],text:'The client said “invented words”.'},{lines:[99],text:'Invalid reference.'}],
+        question:{lines:[4],text:'What drew me towards the route?'}}),
+      editPractice:async req=>wrap({verified:[2,4],edits:JSON.parse(req.messages[1].content).slots.map(t=>({id:t.id,decision:omit&&t.id.startsWith('sentence')?'omit':'keep',replacement:''}))})
+    }),'test','',async()=>{})
+    assert.equal(result.question,'What drew me towards the route?')
+    assert.equal(result.overview,!omit)
+    assert.doesNotMatch(JSON.stringify(result),/invented words|Invalid reference/)
+    if(!omit)assert.match(result.pattern,/Earlier.*later/)
+  }
+})
+
