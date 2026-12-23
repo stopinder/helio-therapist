@@ -147,7 +147,7 @@ export default async function handler(req, raw) {
           FEEDBACK_EXCHANGES:'Transcript attached. No complete client–therapist–client exchange fits the selected labels and length limit. Check the roles or choose another session.',
           FEEDBACK_MISSING:'No available transcript is linked to one of the selected sessions.'
         }
-        if(Object.hasOwn(reasons,error.code)) return res.status(409).json({success:false,error:{message:reasons[error.code]}})
+        if(Object.hasOwn(reasons,error.code)) return res.status(409).json({success:false,error:{code:error.code,message:reasons[error.code]}})
         if(error.status===409 || error.code==='PRACTICE_EVIDENCE') return res.status(error.status).json({success:false,error:{message:error.status===409?
           'Check for an outstanding source review or multiple transcripts on the selected sessions, then refresh.':
           'Helios could not verify the exchanges. No new feedback was shown.'}})
