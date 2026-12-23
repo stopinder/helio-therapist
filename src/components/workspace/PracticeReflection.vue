@@ -80,7 +80,7 @@
               <p v-if="busy==='feedback'" role="status">Reviewing exchanges…</p>
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
-                <h4 class="font-semibold">{{chosen.length===1?'The exchange':'Across these sessions'}}</h4>
+                <h4 class="font-semibold">{{chosen.length===1?'Reflections on your practice':'Across these sessions'}}</h4>
                 <p>{{review.pattern}}</p>
                 <details v-for="(e,i) in review.evidence" :key="i" :open="chosen.length===1" class="border-l-2 border-border pl-3">
                   <summary class="cursor-pointer text-action-link">Session {{i+1}} · {{date(e.date)}} · {{e.time || 'Line '+e.line}}</summary>
@@ -97,6 +97,13 @@
                   </details>
                   <p class="text-caption">Reviewed {{e.sampled}} of {{e.total}} eligible exchanges. Check the surrounding context.</p>
                 </details>
+                <article v-for="moment in review.moments" :key="moment.line" class="space-y-1 py-2">
+                  <p>{{moment.reflection}}</p>
+                  <details>
+                    <summary class="cursor-pointer text-action-link">Revisit the conversation</summary>
+                    <p>Client · {{moment.before}}</p><p class="font-semibold">You · {{moment.response}}</p><p>Client · {{moment.after}}</p>
+                  </details>
+                </article>
                 <div v-for="(label,key) in feedbackLabels" :key="key">
                   <h4 class="font-semibold">{{label}}</h4><p>{{review[key]}}</p>
                 </div>
@@ -264,9 +271,15 @@
         <template v-if="answer && !saved">
           <div class="space-y-2">
             <h3 class="font-semibold">
-              {{ chosen.length === 1 ? 'A moment to consider' : 'Patterns and differences' }}
+              {{ chosen.length === 1 ? 'Reflections on your practice' : 'Patterns and differences' }}
             </h3>
-            <p class="whitespace-pre-line leading-relaxed">{{ answer.reflection }}</p>
+            <template v-if="answer.evidence[0]?.title">
+              <article v-for="e in answer.evidence" :key="e.turn" class="space-y-1 py-2">
+                <h4 class="font-semibold">{{ e.title }}</h4>
+                <p class="leading-relaxed">{{ e.observation }}</p>
+              </article>
+            </template>
+            <p v-else class="whitespace-pre-line leading-relaxed">{{ answer.reflection }}</p>
             <p class="text-caption text-ink-muted">
               AI suggestions based on excerpts. Check the wording and who was
               speaking. This does not replace supervision.
@@ -278,16 +291,17 @@
             </summary>
             <article
               v-for="e in answer.evidence"
-              :key="e.source"
+              :key="e.turn ?? e.source"
               class="mt-3 space-y-1"
             >
               <strong
-                >{{ e.source }} · {{ date(e.date) }} · {{ e.kind }}</strong
+                >{{ e.title || (e.source+' · '+date(e.date)+' · '+e.kind) }}</strong
               >
               <blockquote class="border-l-2 border-action-link pl-3">
                 <strong>{{ e.speaker }}</strong> · “{{ e.fragment }}”
               </blockquote>
-              <p>{{ e.observation }}</p>
+              <p v-if="e.reply">Client · “{{ e.reply }}”</p>
+              <p v-else>{{ e.observation }}</p>
             </article>
           </details>
         </template>
@@ -504,7 +518,7 @@ const feedbackKey=computed(()=>JSON.stringify([props.clientId,chosen.value.map(s
 watch(feedbackKey,clearReview)
 function addFeedback(questionOnly){
   const r=review.value
-  const lines=questionOnly?[r.question]:[r.pattern,...Object.entries(feedbackLabels).map(([k,label])=>label+' — '+r[k])]
+  const lines=questionOnly?[r.question]:[r.pattern,...(r.moments||[]).map(m=>m.reflection),...Object.entries(feedbackLabels).map(([k,label])=>label+' — '+r[k])]
   addToReflection('AI feedback for reflection\n'+lines.join('\n\n'))
 
 }
@@ -617,7 +631,9 @@ async function generate() {
     if (
       response.ok &&
       result.success &&
-      result.data?.evidence?.length === chosen.value.length
+      (result.data?.evidence?.length === chosen.value.length ||
+        (chosen.value.length===1 && result.data?.evidence?.length>1 &&
+          result.data.evidence.length<=5 && result.data.evidence.every(e=>e.source===1 && e.title && e.reply)))
     )
       answer.value = result.data
     else
