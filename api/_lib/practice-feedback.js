@@ -277,7 +277,7 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   if(!chunks.length||chunks.length>16)throw Object.assign(new Error('Session size'),{status:409,code:'FEEDBACK_SIZE'})
   const readSection=chunk=>request('practice_section',{participation:string,contrast:string,anchors:{type:'array',items:{type:'integer'}}},
     'Read this entire chronological section as a psychotherapy colleague. Rows are [line,T therapist or C client,words,eligible]. Repeated lines continue one turn. Null is a gap. Where the client expresses two things together, preserve both, especially a need and a judgement about having it. Track which the therapist follows and what the client brings back. Describe the next move only if present. Look for an exception or a simpler reading. Record specific details and line numbers in each note, up to 38 words each. Index up to six eligible therapist lines for later comparison. No personal identifiers, quotes or inferred motives.',chunk)
-  const initial=await generate({...readSection(chunks[0]),userId,promptVersion:'practice-feedback-v16',temperature:0.2,maxTokens:1500,timeout:25000,maxRetries:0})
+  const initial=await generate({...readSection(chunks[0]),userId,promptVersion:'practice-feedback-v17',temperature:0.2,maxTokens:1500,timeout:25000,maxRetries:0})
   const notes=[unpack(initial)]
   for(let i=1;i<chunks.length;i+=3){
     await unchanged()
@@ -298,8 +298,83 @@ export async function wholeSession(source,generate,userId,challenge,unchanged){
   for(const id of [...anchors,...candidates.keys()])if(chosen.size<5)chosen.add(id)
   const perspective={thread:String(map.thread||'').slice(0,260),counterexample:String(map.counterexample||'').slice(0,260)}
   await unchanged()
-  return feedback([{...source,perspective,exchanges:[...chosen].map(id=>candidates.get(id)).concat(source.exchanges.filter(t=>!chosen.has(t.line)))}],
-    async options=>({...initial,...await initial.reviewMoments(options)}),userId,challenge)
+  // One integrated draft and one contextual edit. The editor can retain,
+  // correct or omit each sentence without regenerating the entire reading.
+  const turns=[...chosen].map(id=>candidates.get(id)).sort((a,b)=>a.line-b.line)
+  const items=turns.map(({line,time,before,response,after,differentLabels},i)=>({
+    line,time,before,therapist:response,after,differentLabels,
+    ...(turns[i+1]?.before===after?{replyRepeatedAt:turns[i+1].line}:{})
+  }))
+  const line={type:'integer',enum:items.map(t=>t.line)}
+  const lines={type:'array',items:line}
+  const sentence=obj({text:string,lines})
+  const guidance='Write as a thoughtful British psychotherapy colleague. You means the therapist. Use plain language without labels, quotations, source numbers, stock praise or generic suggestions. Use only visible exchanges for factual claims. Treat the whole-session reading as a hypothesis. The same reply can occur as the next opening. Do not count it twice. Check order from line IDs. Do not assume agreement, motive, emotion, delivery or causation.'
+  const draft=unpack(await initial.reviewMoments(request('practice_integrated',{
+    reflection:{type:'array',items:sentence},question:sentence,
+    moments:{type:'array',items:obj({line,rolesClear:{type:'boolean'},observation:string})},
+    alternative:sentence,tryInstead:sentence
+  },guidance+' Write ONE connected 80–120 word reflection as 4–6 individually sourced sentences. Ground each in one or more lines. Show what you picked up and what may have gone unheard in the same turn. Consider how the reply might draw you into a familiar role. Test this against a competing explanation of the same exchange. Leave a specific tension open. Independently write one first-person supervision question about my possible investment in that intervention, grounded directly in a particular exchange. Include one short observation per clear moment. Mark doubtful roles false. Optional alternative and possible spoken response must follow the actual client reply. Use empty text and lines if unsupported. Consider the challenge on its merits.',{perspective,items,challenge})))
+  const moments=Array.isArray(draft.moments)?draft.moments:[]
+  const available=turns.filter(t=>{
+    const matches=moments.filter(m=>m?.line===t.line)
+    return matches.length===1 && matches[0].rolesClear===true
+  })
+  const slots=[]
+  function add(id,entry){
+    const refs=[...new Set(Array.isArray(entry?.lines)?entry.lines:[])]
+    if(!refs.length||refs.some(n=>!available.some(t=>t.line===n)))return
+    if(typeof entry.text==='string' && entry.text.trim())slots.push({id,lines:refs,text:entry.text.slice(0,320)})
+  }
+  add('question',draft.question)
+  if(Array.isArray(draft.reflection))draft.reflection.slice(0,7).forEach((entry,i)=>add('sentence'+i,entry))
+  for(const t of available)add('moment'+t.line,{lines:[t.line],text:moments.find(m=>m.line===t.line).observation})
+  add('alternative',draft.alternative)
+  add('tryInstead',draft.tryInstead)
+  const uncertain=()=>{throw Object.assign(new Error('Uncertain exchange'),{status:409,code:'FEEDBACK_UNCERTAIN'})}
+  if(!available.length)uncertain()
+  if(!slots.some(t=>t.id==='question'))slots.unshift({id:'question',lines:available.map(t=>t.line),text:''})
+  await unchanged()
+  const editing=request('practice_edit',{
+    verified:lines,edits:{type:'array',items:obj({id:{type:'string',enum:slots.map(t=>t.id)},decision:{type:'string',enum:['keep','rewrite','omit']},replacement:string})}
+  },guidance+' Verify speaker roles against each before, therapist and after. Return verified line IDs only. Check each slot independently against its cited lines. Keep sound sentences unchanged. Rewrite only a faulty sentence in replacement, correcting chronology, speaker perspective, overclaims, repetition or a generic conclusion with a concrete observation. Omit only if unsalvageable. Read the resulting sentences as one reflection. Always assess question independently, even if all sentences fail. Supply or repair it using a distinctive detail from its own evidence. Make it personal to the therapist, open-ended and free of assumptions. Return one edit per slot. Replace any empty slot from its own evidence or omit it. Keep replacements short.',{items:items.filter(t=>available.some(a=>a.line===t.line)),slots})
+  // Trim only draft prose if JSON escaping expands the request. Never cut evidence.
+  if(JSON.stringify(editing).length>16000){
+    const body=JSON.parse(editing.messages[1].content)
+    body.slots=slots.map(t=>({...t,text:t.text.length>150?'':t.text}))
+    for(const slot of slots)if(slot.text.length>150)slot.text=''
+    editing.messages[1].content=JSON.stringify(body)
+  }
+  const edit=unpack(await initial.editPractice(editing))
+  const verified=available.filter(t=>Array.isArray(edit.verified)&&edit.verified.includes(t.line))
+  if(!verified.length)uncertain()
+  const accepted=new Map()
+  for(const slot of slots){
+    const citations=verified.filter(t=>slot.lines.includes(t.line))
+    if(citations.length!==slot.lines.length)continue
+    const changes=Array.isArray(edit.edits)?edit.edits.filter(e=>e?.id===slot.id):[]
+    if(changes.length!==1)continue
+    const action=changes[0]
+    const raw=action.decision==='keep'?slot.text:action.decision==='rewrite'?action.replacement:null
+    if(typeof raw!=='string'||raw.length>450)continue
+    const text=raw.replace(/\s*(?:\(\d+\)|\[\d+\])/g,'').trim()
+    if(!text||/["“”«»‘]|(?:^|\s)'[^']+'(?:\s|[.,?!]|$)/u.test(text)||personalDisclosure.test(text))continue
+    if(/\byour (?:own )?(?:mother|mum|father|dad|childhood|partner|marriage|drinking|trauma)\b/i.test(text))continue
+    const source=citations.map(t=>[t.before,t.response,t.after].join(' ')).join(' ')
+    if((text.match(/\b\d+\b/g)||[]).some(n=>!tokens(source).includes(n)))continue
+    if(/\b(?:client|they|he|she) (?:accepted|agreed with|endorsed|embraced)\b/i.test(text)&&!citations.some(t=>/\b(?:i agree|i accept|exactly right|that fits|you['’]re right)\b/i.test(t.after)))continue
+    if(slot.id==='question'&&(!text.endsWith('?')||text.length>300))continue
+    accepted.set(slot.id,text)
+  }
+  const paragraphs=[...new Set([...accepted].filter(([k])=>k.startsWith('sentence')).map(([,v])=>v))]
+  const rows=verified.map(t=>({...t,date:source.date,move:t.response,reply:t.after,
+    observation:accepted.get('moment'+t.line)||'',sampled:turns.length,total:source.exchanges.length}))
+  const question=accepted.get('question')||null
+  const pattern=paragraphs.join(' ')||rows[0].observation
+  const fallback=!pattern&&!question&&!rows.some(t=>t.observation)
+  console.info('practice_feedback_validation',{stage:'integrated',accepted:rows.length,sentences:paragraphs.length,enquiry:!!question})
+  return {pattern,overview:!!paragraphs.length,question,fallback,evidence:rows.slice(0,1),
+    moments:rows.slice(1).map(t=>({...t,reflection:t.observation})),
+    alternative:accepted.get('alternative'),tryInstead:accepted.get('tryInstead')}
 }
 
 export async function feedback(sources,generate,userId,challenge=''){
@@ -373,7 +448,7 @@ export async function feedback(sources,generate,userId,challenge=''){
     properties[key].properties.line.enum=input[key].map(t=>t.line)
     messages[1].content=payload()
   }
-  const {completion,repairFeedback,synthesiseFeedback,evaluatePractice,repairOverview}=await generate({messages,responseFormat,userId,promptVersion:'practice-feedback-v16',temperature:0.2,maxTokens:keys.length===1?1500:1000,timeout:25000,maxRetries:0})
+  const {completion,repairFeedback,synthesiseFeedback,evaluatePractice,repairOverview}=await generate({messages,responseFormat,userId,promptVersion:'practice-feedback-v17',temperature:0.2,maxTokens:keys.length===1?1500:1000,timeout:25000,maxRetries:0})
   const reasons=new Map()
   function note(code){reasons.set(code,(reasons.get(code)||0)+1)}
   function decode(completion){
@@ -801,3 +876,4 @@ export async function feedback(sources,generate,userId,challenge=''){
   log('review')
   return data
 }
+
