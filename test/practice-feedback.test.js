@@ -359,9 +359,9 @@ const conversation=()=>{
 }
 const response=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
 const engine=(conflicts=[],inspect=()=>{},extra={})=>async req=>{
-  const scan=response({conflicts})
-  assert.equal(req.promptVersion,'practice-feedback-v21')
-  return {...scan,readSection:async()=>scan,writePractice:async request=>{
+  const scan=r=>response({conflicts:conflicts.map(c=>typeof c==='number'?{line:c,whole:true,uncertain:[]}:c).filter(c=>JSON.parse(r.messages[1].content).some(row=>row?.[0]===c.line))})
+  assert.equal(req.promptVersion,'practice-feedback-v22')
+  return {...scan(req),readSection:async r=>scan(r),writePractice:async request=>{
     inspect(JSON.parse(request.messages[1].content))
     return response({reflection:'You asked about school. The client named a route.',question:'What drew me towards the route?',
       moments:[{line:4,observation:'You asked about the route.'},{line:2,observation:'You asked about school.'},{line:2,observation:'Repeated.'},{line:99,observation:'Unknown.'}],...extra})
@@ -392,4 +392,30 @@ test('no silent fallback to a single observation or reversed speaker disclosure'
   source.exchanges[0].time='00:39:40'
   source.exchanges[1].time='00:22:38'
   await assert.rejects(wholeSession(source,()=>assert.fail()),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('long exchanges are eligible without clipping',async()=>{
+  const text='The road wound beside the river. '.repeat(120)
+  const rows=exchanges('Client: A quiet day.\nTherapist: What did you see?\nClient: '+text)
+  assert.equal(rows[0].after,text.trim())
+})
+test('mixed turn keeps source span, hides doubtful words and leaves wider context intact',async()=>{
+  const source=conversation()
+  source.dialogue[1][2]='What about school? Mixed voice.'
+  source.exchanges[0].response=source.dialogue[1][2]
+  const out=await wholeSession(source,engine([{line:2,whole:false,uncertain:[1]}],body=>{
+    assert.doesNotMatch(JSON.stringify(body),/Mixed voice/)
+    assert.equal(body.exchanges[0].visible[1],'What about school? […]')
+  }),'test','',async()=>{})
+  assert.equal(out.evidence[0].move,'What about school? […]')
+  assert.doesNotMatch(JSON.stringify(out),/Mixed voice/)
+})
+test('reliable context outside link choices remains available without creating an excerpt',async()=>{
+  const source=conversation()
+  source.exchanges.shift()
+  const out=await wholeSession(source,engine([],body=>{
+    assert.equal(body.dialogue[1][2],'What about school?')
+    assert.deepEqual(body.exchanges.map(x=>x.intervention),[4])
+  }),'test','',async()=>{})
+  assert.equal(out.evidence[0].line,4)
 })
