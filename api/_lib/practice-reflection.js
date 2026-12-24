@@ -1,6 +1,6 @@
 import {sessionSpeakers} from '../../src/lib/sessionSpeakers.js'
 import {speakerStates,verifiedRoles} from './transcript-roles.js'
-import { wholeSession, analyseSession, feedback, feedbackRoles } from './practice-feedback.js'
+import { wholeSession, analyseSession, reviewSeries, feedbackRoles } from './practice-feedback.js'
 import {
   assertSourceAvailable,
   assertSourcesUnchanged,
@@ -688,21 +688,9 @@ export async function reviewResponses({db,userId,clientId,sessionIds,generate,ch
     await assertSourcesUnchanged(db,userId,rows)
     if(JSON.stringify((await read()).sources)!==JSON.stringify(sources)) unavailable()
   }
-  const guardedGenerate=async options=>{
-    const initial=await generate(options)
-    if(!initial.repairFeedback)return initial
-    const guard=call=>call && (async request=>{await unchanged();return call(request)})
-    return {...initial,evaluatePractice:guard(initial.evaluatePractice),repairOverview:guard(initial.repairOverview),synthesiseFeedback:initial.synthesiseFeedback && (async request=>{
-      await unchanged()
-      return initial.synthesiseFeedback(request)
-    }),repairFeedback:async request=>{
-      await unchanged()
-      return initial.repairFeedback(request)
-    }}
-  }
-  const answer=sources.length===1 && sources[0].dialogue
-    ? await wholeSession(sources[0],guardedGenerate,userId,challenge,unchanged)
-    : await feedback(sources,guardedGenerate,userId,challenge)
+  const answer=sources.length===1
+    ? await wholeSession(sources[0],generate,userId,challenge,unchanged)
+    : await reviewSeries(sources,generate,userId,challenge,unchanged)
   await unchanged()
   return answer
 }

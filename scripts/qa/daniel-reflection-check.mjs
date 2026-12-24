@@ -1,4 +1,4 @@
-import { exchanges, feedback } from '../../api/_lib/practice-feedback.js'
+import { analyseSession, reviewSeries, exchanges, feedback } from '../../api/_lib/practice-feedback.js'
 // Fixed fictional cases only. No account data, database reads, or user budgets.
 import { writing } from './daniel-journal.js'
 import { dialogue, analyseWriting } from '../../api/_lib/journal-patterns.js'
@@ -11,6 +11,7 @@ import {
 } from '../../api/_lib/practice-reflection.js'
 import {
   AI_FEATURES,
+  dispatchText,
   buildTemperatureParams,
   buildTokenLimitParams,
   getTextModel,
@@ -25,13 +26,40 @@ const release =
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/shared-reflective-enquiry'
-if (!feedbackQA && !release && !preview && !process.argv.includes('--run-synthetic'))
+const seriesQA=((process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='longitudinal-practice-v22') || process.env.VERCEL_ENV==='production') &&
+  process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Daniel series QA (fictional)')
+if (!seriesQA && !feedbackQA && !release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
   console.info('DanielQA provider unavailable')
   process.exit(0)
 }
 const ai = new OpenAI({ timeout: 60000, maxRetries: 0 })
+if(seriesQA){
+  // Synthetic transcripts only. Exercise the same v22 writer and evidence validation.
+  for(const n of [3,5]){
+    const sources=daniel.slice(-n).map(x=>({date:x.number,...analyseSession(x.text,{},'Daniel Reed',true)}))
+    const result=await reviewSeries(sources,async req=>{
+      const feature=AI_FEATURES.REFLECTION_ANALYSIS
+      const base=getTextModel(feature,req.promptVersion)
+      return dispatchText({...req,feature,outputLimit:req.maxTokens},async (messages,responseFormat,version,limit,model=base)=>{
+        const completion=await ai.chat.completions.create({
+          messages,model,response_format:responseFormat,store:false,
+          ...buildTokenLimitParams(model,limit),...buildTemperatureParams(model,req.temperature),
+          ...(model==='gpt-5.6-terra'?{reasoning_effort:'medium'}:{})
+        })
+        console.info('SeriesModel',n,version,completion.model,completion.choices[0].finish_reason)
+        return {completion,model}
+      })
+    },undefined,'',async()=>{})
+    if(result.evidence.length!==n)throw Error('Missing synthetic evidence')
+    console.info('SeriesOverview',n,JSON.stringify(result.pattern))
+    console.info('SeriesEnquiry',n,result.question)
+    console.info('SeriesAlternative',n,result.alternative)
+    for(const row of result.evidence)console.info('SeriesMoment',n,row.date,row.line,row.observation)
+  }
+  process.exit(0)
+}
 for (const isFree of [true, false]) {
   const tier = isFree ? 'Free' : 'Professional'
   async function generate({

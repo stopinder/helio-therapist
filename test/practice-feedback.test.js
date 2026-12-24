@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {wholeSession,exchanges,feedback,feedbackRoles} from '../api/_lib/practice-feedback.js'
+import {reviewSeries,wholeSession,exchanges,feedback,feedbackRoles} from '../api/_lib/practice-feedback.js'
 
 const proof={rolesClear:true,move:'What matters?',reply:'Afterwards'}
 const raw='Client: Before\nTherapist: What matters?\nClient: Afterwards'
@@ -428,4 +428,64 @@ test('only trailing evidence references are stripped from supervision',async()=>
     const out=await wholeSession(src,engine([],undefined,{question:'What did I notice in myself'+suffix+'?'}),'test','',async()=>{})
     assert.equal(out.question,'What did I notice in myself'+expected+'?')
   }
+})
+
+test('series isolates repeated line numbers, timestamps and sources in one writing pass',async()=>{
+  for(const n of [2,3,5]){
+    const sources=Array.from({length:n},(_,i)=>{
+      const s=conversation()
+      s.date='day'+i
+      s.dialogue[0][2]='A quiet day.'
+      s.exchanges[0].time='00:01:00'
+      s.exchanges[1].time='00:03:00'
+      return s
+    })
+    let calls=0
+    const run=wrong=>reviewSeries(sources,async req=>{
+      assert.equal(req.promptVersion,'practice-feedback-v22')
+      const scan=response({conflicts:[]})
+      return {...scan,readSection:async()=>scan,writePractice:async request=>{
+        calls++
+        const {meetings,dialogue,challenge}=JSON.parse(request.messages[1].content)
+        assert.equal(challenge,'Consider the change')
+        assert.equal(meetings.length,n)
+        assert.equal(dialogue.filter(r=>!r).length,n-1)
+        const moments={}
+        const schema=request.responseFormat.json_schema.schema.properties.moments.properties
+        for(const [i,{meeting,first,last}] of meetings.entries()){
+          const ids=schema[meeting].properties.line.enum
+          assert.ok(ids.every(id=>id>=first&&id<=last))
+          moments[meeting]={line:wrong&&i===1?2:ids[0],observation:'A reply '+i}
+        }
+        return response({reflection:'A recurring exchange.',question:'What changed for me?',moments})
+      }}
+    },'test','Consider the change',async()=>{})
+    const out=await run(false)
+    assert.equal(calls,1)
+    assert.deepEqual(out.evidence.map(t=>[t.date,t.line]),sources.map(s=>[s.date,2]))
+    await assert.rejects(run(true),{code:'PRACTICE_EVIDENCE'})
+  }
+})
+
+test('long histories share the context budget without attaching adjacent meetings',async()=>{
+  const sources=Array.from({length:5},(_,i)=>{
+    const s=conversation()
+    s.date='day'+i
+    s.dialogue.push([6,'C','Unlinked text. '.repeat(4000)])
+    return s
+  })
+  let sections=0
+  const scan=()=>{sections++;return response({conflicts:[]})}
+  const out=await reviewSeries(sources,async()=>({...scan(),readSection:scan,writePractice:async req=>{
+    const {meetings,dialogue,exchanges}=JSON.parse(req.messages[1].content)
+    assert.equal(meetings.length,5)
+    assert.ok(meetings.every(m=>m.excerpted))
+    assert.ok(sections<=16)
+    assert.ok(JSON.stringify(req).length<200000)
+    assert.equal(exchanges.length,10)
+    assert.ok(dialogue.includes(null))
+    return response({reflection:'Across these conversations.',question:'What was I hoping for?',
+      moments:Object.fromEntries(meetings.map(m=>[m.meeting,{line:m.first+1,observation:'A reply.'}]))})
+  }}),'test','',async()=>{})
+  assert.equal(out.evidence.length,5)
 })
