@@ -359,9 +359,9 @@ const conversation=()=>{
 }
 const response=value=>({completion:{choices:[{message:{content:JSON.stringify(value)}}]}})
 const engine=(conflicts=[],inspect=()=>{},extra={})=>async req=>{
-  const scan=response({conflicts})
-  assert.equal(req.promptVersion,'practice-feedback-v21')
-  return {...scan,readSection:async()=>scan,writePractice:async request=>{
+  const scan=r=>response({conflicts:conflicts.map(c=>typeof c==='number'?{line:c,whole:true,uncertain:[]}:c).filter(c=>JSON.parse(r.messages[1].content).some(row=>row?.[0]===c.line))})
+  assert.equal(req.promptVersion,'practice-feedback-v22')
+  return {...scan(req),readSection:async r=>scan(r),writePractice:async request=>{
     inspect(JSON.parse(request.messages[1].content))
     return response({reflection:'You asked about school. The client named a route.',question:'What drew me towards the route?',
       moments:[{line:4,observation:'You asked about the route.'},{line:2,observation:'You asked about school.'},{line:2,observation:'Repeated.'},{line:99,observation:'Unknown.'}],...extra})
@@ -369,7 +369,8 @@ const engine=(conflicts=[],inspect=()=>{},extra={})=>async req=>{
 }
 test('one writing pass sees first and last turns, preserves prose and binds unique server evidence',async()=>{
   let calls=0
-  const out=await wholeSession(conversation(),engine([],({dialogue})=>{
+  const out=await wholeSession(conversation(),engine([],({dialogue,exchanges})=>{
+    assert.deepEqual(exchanges,[{before:1,intervention:2,reply:3},{before:3,intervention:4,reply:5}])
     calls++
     assert.deepEqual(dialogue,conversation().dialogue)
   }),'test','',async()=>{})
@@ -379,7 +380,7 @@ test('one writing pass sees first and last turns, preserves prose and binds uniq
   assert.equal(out.evidence[0].reply,'I walked to school.')
 })
 test('identity disputes are removed before writing and cannot supply evidence',async()=>{
-  const out=await wholeSession(conversation(),engine([1],({dialogue})=>assert.equal(dialogue[0],null)),'test','',async()=>{})
+  const out=await wholeSession(conversation(),engine([1],({dialogue,exchanges})=>{assert.equal(dialogue[0],null);assert.deepEqual(exchanges,[{before:3,intervention:4,reply:5}])}),'test','',async()=>{})
   assert.deepEqual(out.evidence.map(m=>m.line),[4])
   assert.equal(out.moments.length,0)
   await assert.rejects(wholeSession(conversation(),engine([3]),'test','',async()=>{}),{code:'FEEDBACK_UNCERTAIN'})
@@ -391,4 +392,40 @@ test('no silent fallback to a single observation or reversed speaker disclosure'
   source.exchanges[0].time='00:39:40'
   source.exchanges[1].time='00:22:38'
   await assert.rejects(wholeSession(source,()=>assert.fail()),{code:'FEEDBACK_EXCHANGES'})
+})
+
+test('long exchanges are eligible without clipping',async()=>{
+  const text='The road wound beside the river. '.repeat(120)
+  const rows=exchanges('Client: A quiet day.\nTherapist: What did you see?\nClient: '+text)
+  assert.equal(rows[0].after,text.trim())
+})
+test('mixed turn keeps source span, hides doubtful words and leaves wider context intact',async()=>{
+  const source=conversation()
+  source.dialogue[1][2]='What about school? Mixed voice.'
+  source.exchanges[0].response=source.dialogue[1][2]
+  const out=await wholeSession(source,engine([{line:2,whole:false,uncertain:[1]}],body=>{
+    assert.doesNotMatch(JSON.stringify(body),/Mixed voice/)
+    assert.equal(body.exchanges[0].visible[1],'What about school? […]')
+  }),'test','',async()=>{})
+  assert.equal(out.evidence[0].move,'What about school? […]')
+  assert.doesNotMatch(JSON.stringify(out),/Mixed voice/)
+})
+test('reliable context outside link choices remains available without creating an excerpt',async()=>{
+  const source=conversation()
+  source.exchanges.shift()
+  const out=await wholeSession(source,engine([],body=>{
+    assert.equal(body.dialogue[1][2],'What about school?')
+    assert.deepEqual(body.exchanges.map(x=>x.intervention),[4])
+  }),'test','',async()=>{})
+  assert.equal(out.evidence[0].line,4)
+})
+
+test('only trailing evidence references are stripped from supervision',async()=>{
+  const src=conversation()
+  src.dialogue[3][0]=1711
+  src.exchanges[1].line=1711
+  for(const [suffix,expected] of [[' at 1711',''],[' at 1990',' at 1990']]){
+    const out=await wholeSession(src,engine([],undefined,{question:'What did I notice in myself'+suffix+'?'}),'test','',async()=>{})
+    assert.equal(out.question,'What did I notice in myself'+expected+'?')
+  }
 })
