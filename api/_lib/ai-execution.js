@@ -122,6 +122,12 @@ export async function runTextAI({ onText,
       throw error;
     }
   }
+  return dispatchText({feature,messages,responseFormat,promptVersion,outputLimit},complete);
+}
+
+// Shared routing for metered application calls and the fictional release checks.
+// The caller supplies the completion transport. No credentials or budget access here.
+export async function dispatchText({feature,messages,responseFormat,promptVersion,outputLimit},complete) {
   const initial=await complete(messages,responseFormat,promptVersion,outputLimit);
   if(feature!==AI_FEATURES.REFLECTION_ANALYSIS || !['practice-feedback-v20','practice-feedback-v21','practice-feedback-v22'].includes(promptVersion)) return initial;
   // Server-only, single-use continuation of this already reserved action.
