@@ -466,3 +466,26 @@ test('series isolates repeated line numbers, timestamps and sources in one writi
     await assert.rejects(run(true),{code:'PRACTICE_EVIDENCE'})
   }
 })
+
+test('long histories share the context budget without attaching adjacent meetings',async()=>{
+  const sources=Array.from({length:5},(_,i)=>{
+    const s=conversation()
+    s.date='day'+i
+    s.dialogue.push([6,'C','Unlinked text. '.repeat(4000)])
+    return s
+  })
+  let sections=0
+  const scan=()=>{sections++;return response({conflicts:[]})}
+  const out=await reviewSeries(sources,async()=>({...scan(),readSection:scan,writePractice:async req=>{
+    const {meetings,dialogue,exchanges}=JSON.parse(req.messages[1].content)
+    assert.equal(meetings.length,5)
+    assert.ok(meetings.every(m=>m.excerpted))
+    assert.ok(sections<=16)
+    assert.ok(JSON.stringify(req).length<200000)
+    assert.equal(exchanges.length,10)
+    assert.ok(dialogue.includes(null))
+    return response({reflection:'Across these conversations.',question:'What was I hoping for?',
+      moments:Object.fromEntries(meetings.map(m=>[m.meeting,{line:m.first+1,observation:'A reply.'}]))})
+  }}),'test','',async()=>{})
+  assert.equal(out.evidence.length,5)
+})
