@@ -195,9 +195,12 @@
               <p v-if="busy==='feedback'" role="status">Reading the session…</p>
               <p v-if="feedbackError" role="alert" class="text-state-danger">{{feedbackError}}</p>
               <template v-if="review">
-                <h4 v-if="review.overview" class="font-semibold">Your part in the conversation</h4>
-                <p v-if="review.pattern" class="leading-relaxed whitespace-pre-line">{{review.pattern}}</p>
-                <details :open="!review.overview || chosen.length>1">
+                <div v-if="review.overview || typingFeedback" class="flex flex-wrap items-center justify-between gap-2">
+                  <h4 v-if="review.overview" class="font-semibold">Your part in the conversation</h4>
+                  <button v-if="typingFeedback" type="button" class="text-action-link text-sm" @click="finishTyping">Show full response</button>
+                </div>
+                <p v-if="review.pattern" class="leading-relaxed whitespace-pre-line"><span :class="{ 'sr-only': typingFeedback }">{{review.pattern}}</span><span v-if="typingFeedback" aria-hidden="true">{{typedPattern}}</span></p>
+                <details v-show="!typingFeedback || typedQuestion" :open="!review.overview || chosen.length>1">
                   <summary class="cursor-pointer text-action-link">Moments from the conversation ({{review.evidence.length+(review.moments||[]).length}})</summary>
                 <article v-for="(moment,i) in [...review.evidence,...(review.moments||[])]" :key="i" class="space-y-2 py-2">
                   <p v-if="chosen.length>1" class="text-caption">{{date(moment.date)}}</p>
@@ -209,20 +212,23 @@
                   </details>
                 </article>
                 </details>
-                <details v-if="review.alternative"><summary class="cursor-pointer text-action-link">Another reading</summary><p>{{review.alternative}}</p></details>
-                <details v-if="review.tryInstead">
+                <details v-if="review.alternative" v-show="!typingFeedback || typedQuestion"><summary class="cursor-pointer text-action-link">Another reading</summary><p>{{review.alternative}}</p></details>
+                <details v-if="review.tryInstead" v-show="!typingFeedback || typedQuestion">
                   <summary class="cursor-pointer text-action-link">Another way to respond</summary>
                   <p>“{{review.tryInstead}}”</p>
                 </details>
-                <p v-if="review.question && !review.fallback"><strong>For supervision</strong> · {{review.question}}</p>
-                <details v-if="!review.fallback">
+                <p v-if="review.question && !review.fallback">
+                  <span :class="{ 'sr-only': typingFeedback }"><strong>For supervision</strong> · {{review.question}}</span>
+                  <span v-if="typingFeedback && typedQuestion" aria-hidden="true"><strong>For supervision</strong> · {{typedQuestion}}</span>
+                </p>
+                <details v-if="!review.fallback" v-show="!typingFeedback">
                   <summary class="cursor-pointer text-action-link">Challenge this interpretation</summary>
                   <label class="block my-2">What would you read differently?
                     <textarea v-model="challenge" :disabled="!!busy" maxlength="280" rows="2" class="block w-full border border-border rounded-control p-2" />
                   </label>
                   <button type="button" class="button-secondary" :disabled="updateAvailable || !rolesReady || !challenge.trim() || !!busy || mic.busy.value" @click="reviewPractice">Reconsider with AI · 1 action</button>
                 </details>
-                <div class="flex flex-wrap gap-3">
+                <div v-show="!typingFeedback" class="flex flex-wrap gap-3">
                   <button v-if="review.question && !review.fallback" type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(true)">Add supervision question</button>
                   <button v-if="!review.fallback" type="button" class="text-action-link underline" :disabled="!!busy || mic.busy.value" @click="addFeedback(false)">Add feedback to reflection</button>
                   <button type="button" class="text-action-link" :disabled="!!busy" @click="clearReview">Clear feedback</button>
@@ -492,6 +498,37 @@ const locked = computed(
 const started = computed(() => locked.value || selection.value.length)
 const offerNotes=ref(false),fromNotes=ref(false)
 const review=ref(null), challenge=ref(''), feedbackError=ref('')
+// Animate only verified prose. The underlying review always stays complete.
+const typingFeedback = ref(false)
+const typedPattern = ref('')
+const typedQuestion = ref('')
+let feedbackTimer
+function finishTyping() {
+  clearTimeout(feedbackTimer)
+  typingFeedback.value = false
+  typedPattern.value = typedQuestion.value = ''
+}
+watch(review, result => {
+  finishTyping()
+  if (!result || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const words = text => text?.match(/\s*\S+\s*/gu) ?? []
+  const main = words(result.pattern)
+  const question = result.fallback ? [] : words(result.question)
+  const total = main.length + question.length
+  if (total < 2) return
+  const duration = Math.min(6500, total * 40)
+  const start = performance.now()
+  typingFeedback.value = true
+  function tick() {
+    const count = 1 + Math.floor((performance.now() - start) * total / duration)
+    if (count >= total || document.hidden) return finishTyping()
+    typedPattern.value = main.slice(0, count).join('')
+    typedQuestion.value = question.slice(0, Math.max(0, count - main.length)).join('')
+    feedbackTimer = setTimeout(tick, 32)
+  }
+  tick()
+}, { flush: 'sync' })
+onUnmounted(finishTyping)
 const speakerRequests=ref([])
 const rolesReady=computed(()=>!speakerRequests.value.length)
 function clearReview(){
