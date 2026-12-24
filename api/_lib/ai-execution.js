@@ -28,7 +28,7 @@ export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
 
 // The three reflective practice workflows share a model. Entitlements and
 // output limits remain independent of model selection.
-const practiceVersions = new Set(['practice-feedback-v21','practice-feedback-v20','practice-feedback-v19','practice-feedback-v18','practice-feedback-v17', 'practice-feedback-v16', 'practice-feedback-v15', 'practice-feedback-v14', 'practice-feedback-v13', 'practice-feedback-v12', 'practice-feedback-v11', 'practice-feedback-v10', 'practice-feedback-v9', 'practice-feedback-v8', 'practice-feedback-v7', 'practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
+const practiceVersions = new Set(['practice-feedback-v22','practice-feedback-v21','practice-feedback-v20','practice-feedback-v19','practice-feedback-v18','practice-feedback-v17', 'practice-feedback-v16', 'practice-feedback-v15', 'practice-feedback-v14', 'practice-feedback-v13', 'practice-feedback-v12', 'practice-feedback-v11', 'practice-feedback-v10', 'practice-feedback-v9', 'practice-feedback-v8', 'practice-feedback-v7', 'practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
 export function getTextModel(feature, promptVersion = null, isFree = false) {
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS && practiceVersions.has(promptVersion)) return 'gpt-4.1';
   if (isFree) return FREE_AI_TEXT_MODEL;
@@ -97,32 +97,33 @@ export async function runTextAI({ onText,
   const outputLimit = isFree ? freeOutputLimit : maxTokens;
   const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout, ...(isFree ? { maxRetries: 0 } : maxRetries === undefined ? {} : { maxRetries }) });
 
-  async function complete(messages,responseFormat,promptVersion,limit) {
+  async function complete(messages,responseFormat,promptVersion,limit,selected=model) {
     const startedAt = Date.now();
     try {
       const completion = await completeChat(openai, {
-        model, messages,
-        ...buildTemperatureParams(model, temperature),
-        ...buildTokenLimitParams(model, limit),
+        model:selected, messages,
+        ...(selected==='gpt-5.6-terra' && promptVersion==='practice-feedback-v22-practice_whole'?{reasoning_effort:'medium'}:{}),
+        ...buildTemperatureParams(selected, temperature),
+        ...buildTokenLimitParams(selected, limit),
         ...(responseFormat === undefined ? {} : { response_format: responseFormat })
       }, onText);
       const latencyMs = Date.now() - startedAt;
       await persistUsage(buildUsageRecord({
-        feature, userId, model, promptVersion, usage: completion.usage,
+        feature, userId, model:selected, promptVersion, usage: completion.usage,
         status: 'succeeded', latencyMs
       }));
-      return { completion, model };
+      return { completion, model:selected };
     } catch (error) {
       const latencyMs = Date.now() - startedAt;
       await persistUsage(buildUsageRecord({
-        feature, userId, model, promptVersion, status: 'failed', latencyMs,
+        feature, userId, model:selected, promptVersion, status: 'failed', latencyMs,
         errorCode: String(error.code || error.status || error.name || 'AI_PROVIDER_ERROR').slice(0, 100)
       }));
       throw error;
     }
   }
   const initial=await complete(messages,responseFormat,promptVersion,outputLimit);
-  if(feature!==AI_FEATURES.REFLECTION_ANALYSIS || !['practice-feedback-v20','practice-feedback-v21'].includes(promptVersion)) return initial;
+  if(feature!==AI_FEATURES.REFLECTION_ANALYSIS || !['practice-feedback-v20','practice-feedback-v21','practice-feedback-v22'].includes(promptVersion)) return initial;
   // Server-only, single-use continuation of this already reserved action.
   // Never send this capability in an API response. Meter both provider calls.
   function continuation(name,limit){
@@ -131,6 +132,8 @@ export async function runTextAI({ onText,
       if(used||format?.json_schema?.name!==name||JSON.stringify({messages:input,responseFormat:format}).length>(name==='practice_whole'?200000:16000))
         throw new Error('Invalid practice continuation');
       used=true;
+      if(name==='practice_whole' && promptVersion==='practice-feedback-v22')
+        return complete(input,format,promptVersion+'-'+name,8000,'gpt-5.6-terra');
       return complete(input,format,promptVersion+'-'+name,Math.min(outputLimit,limit));
     };
   }
@@ -140,7 +143,7 @@ export async function runTextAI({ onText,
       if(remaining--<=0 || format?.json_schema?.name!=='practice_section' ||
          JSON.stringify({messages:input,responseFormat:format}).length>12000)
         throw new Error('Invalid practice section');
-      return complete(input,format,promptVersion+'-section',Math.min(outputLimit,350));
+      return complete(input,format,promptVersion+'-section',Math.min(outputLimit,promptVersion==='practice-feedback-v22'?1000:350));
     };
     initial.writePractice=continuation('practice_whole',1700);
     return initial;
