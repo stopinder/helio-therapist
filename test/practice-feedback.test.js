@@ -419,3 +419,13 @@ test('reliable context outside link choices remains available without creating a
   }),'test','',async()=>{})
   assert.equal(out.evidence[0].line,4)
 })
+
+test('only trailing evidence references are stripped from supervision',async()=>{
+  const src=conversation()
+  src.dialogue[3][0]=1711
+  src.exchanges[1].line=1711
+  for(const [suffix,expected] of [[' at 1711',''],[' at 1990',' at 1990']]){
+    const out=await wholeSession(src,engine([],undefined,{question:'What did I notice in myself'+suffix+'?'}),'test','',async()=>{})
+    assert.equal(out.question,'What did I notice in myself'+expected+'?')
+  }
+})
