@@ -1,4 +1,4 @@
-import { exchanges, feedback } from '../../api/_lib/practice-feedback.js'
+import { analyseSession, reviewSeries, exchanges, feedback } from '../../api/_lib/practice-feedback.js'
 // Fixed fictional cases only. No account data, database reads, or user budgets.
 import { writing } from './daniel-journal.js'
 import { dialogue, analyseWriting } from '../../api/_lib/journal-patterns.js'
@@ -25,13 +25,38 @@ const release =
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/shared-reflective-enquiry'
-if (!feedbackQA && !release && !preview && !process.argv.includes('--run-synthetic'))
+const seriesQA=process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='longitudinal-practice-v22' &&
+  process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Daniel series QA (fictional)')
+if (!seriesQA && !feedbackQA && !release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
 if (!process.env.OPENAI_API_KEY) {
   console.info('DanielQA provider unavailable')
   process.exit(0)
 }
 const ai = new OpenAI({ timeout: 60000, maxRetries: 0 })
+if(seriesQA){
+  // Synthetic transcripts only. Exercise the same v22 writer and evidence validation.
+  const call=async ({messages,responseFormat},write=false)=>{
+    const model=write?'gpt-5.6-terra':getTextModel(AI_FEATURES.REFLECTION_ANALYSIS,'practice-feedback-v22')
+    const completion=await ai.chat.completions.create({
+      messages,model,response_format:responseFormat,store:false,
+      ...(write?{max_completion_tokens:8000,reasoning_effort:'medium'}:{temperature:0.2,max_tokens:1000})
+    })
+    if(write)console.info('SeriesModel',completion.model,completion.choices[0].finish_reason)
+    return {completion}
+  }
+  for(const n of [3,5]){
+    const sources=daniel.slice(-n).map(x=>({date:x.number,...analyseSession(x.text,{},'Daniel Reed',true)}))
+    const result=await reviewSeries(sources,async req=>({
+      ...await call(req),readSection:r=>call(r),writePractice:r=>call(r,true)
+    }),undefined,'',async()=>{})
+    console.info('SeriesOverview',n,JSON.stringify(result.pattern))
+    console.info('SeriesEnquiry',n,result.question)
+    console.info('SeriesAlternative',n,result.alternative)
+    for(const row of result.evidence)console.info('SeriesMoment',n,row.date,row.line,row.observation)
+  }
+  process.exit(0)
+}
 for (const isFree of [true, false]) {
   const tier = isFree ? 'Free' : 'Professional'
   async function generate({
