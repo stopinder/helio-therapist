@@ -11,6 +11,7 @@ import {
 } from '../../api/_lib/practice-reflection.js'
 import {
   AI_FEATURES,
+  dispatchText,
   buildTemperatureParams,
   buildTokenLimitParams,
   getTextModel,
@@ -25,7 +26,7 @@ const release =
 const preview =
   process.env.VERCEL_ENV === 'preview' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'codex/shared-reflective-enquiry'
-const seriesQA=process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='longitudinal-practice-v22' &&
+const seriesQA=((process.env.VERCEL_ENV==='preview' && process.env.VERCEL_GIT_COMMIT_REF==='longitudinal-practice-v22') || process.env.VERCEL_ENV==='production') &&
   process.env.VERCEL_GIT_COMMIT_MESSAGE?.startsWith('Daniel series QA (fictional)')
 if (!seriesQA && !feedbackQA && !release && !preview && !process.argv.includes('--run-synthetic'))
   process.exit(0)
@@ -36,20 +37,22 @@ if (!process.env.OPENAI_API_KEY) {
 const ai = new OpenAI({ timeout: 60000, maxRetries: 0 })
 if(seriesQA){
   // Synthetic transcripts only. Exercise the same v22 writer and evidence validation.
-  const call=async ({messages,responseFormat},write=false)=>{
-    const model=write?'gpt-5.6-terra':getTextModel(AI_FEATURES.REFLECTION_ANALYSIS,'practice-feedback-v22')
-    const completion=await ai.chat.completions.create({
-      messages,model,response_format:responseFormat,store:false,
-      ...(write?{max_completion_tokens:8000,reasoning_effort:'medium'}:{temperature:0.2,max_tokens:1000})
-    })
-    if(write)console.info('SeriesModel',completion.model,completion.choices[0].finish_reason)
-    return {completion}
-  }
   for(const n of [3,5]){
     const sources=daniel.slice(-n).map(x=>({date:x.number,...analyseSession(x.text,{},'Daniel Reed',true)}))
-    const result=await reviewSeries(sources,async req=>({
-      ...await call(req),readSection:r=>call(r),writePractice:r=>call(r,true)
-    }),undefined,'',async()=>{})
+    const result=await reviewSeries(sources,async req=>{
+      const feature=AI_FEATURES.REFLECTION_ANALYSIS
+      const base=getTextModel(feature,req.promptVersion)
+      return dispatchText({...req,feature,outputLimit:req.maxTokens},async (messages,responseFormat,version,limit,model=base)=>{
+        const completion=await ai.chat.completions.create({
+          messages,model,response_format:responseFormat,store:false,
+          ...buildTokenLimitParams(model,limit),...buildTemperatureParams(model,req.temperature),
+          ...(model==='gpt-5.6-terra'?{reasoning_effort:'medium'}:{})
+        })
+        console.info('SeriesModel',n,version,completion.model,completion.choices[0].finish_reason)
+        return {completion,model}
+      })
+    },undefined,'',async()=>{})
+    if(result.evidence.length!==n)throw Error('Missing synthetic evidence')
     console.info('SeriesOverview',n,JSON.stringify(result.pattern))
     console.info('SeriesEnquiry',n,result.question)
     console.info('SeriesAlternative',n,result.alternative)
