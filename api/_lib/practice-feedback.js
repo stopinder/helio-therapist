@@ -355,7 +355,9 @@ Alternative offers a genuinely different reading of one exchange grounded in ano
   const draft=unpack(await initial.writePractice(write))
   const safeText=v=>typeof v==='string'&&!personalDisclosure.test(v)&&!(/\byour (?:own )?(?:mother|mum|father|dad|childhood|partner|marriage|drinking|trauma)\b/i.test(v))?v.trim():''
   const pattern=safeText(draft.reflection)
-  const question=safeText(draft.question)
+  // Strip a trailing evidence pointer only when it matches a supplied turn.
+  const question=safeText(draft.question).replace(/\s+at (?:line )?(\d{3,})(?=\?$)/i,
+    (match,id)=>eligible.has(Number(id))&&!dialogue.some(r=>r?.[2].includes(id))?'':match)
   const rows=[]
   for(const m of Array.isArray(draft.moments)?draft.moments:[]){
     const t=eligible.get(m?.line),observation=safeText(m?.observation)
