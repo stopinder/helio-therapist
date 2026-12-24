@@ -369,7 +369,8 @@ const engine=(conflicts=[],inspect=()=>{},extra={})=>async req=>{
 }
 test('one writing pass sees first and last turns, preserves prose and binds unique server evidence',async()=>{
   let calls=0
-  const out=await wholeSession(conversation(),engine([],({dialogue})=>{
+  const out=await wholeSession(conversation(),engine([],({dialogue,exchanges})=>{
+    assert.deepEqual(exchanges,[{before:1,intervention:2,reply:3},{before:3,intervention:4,reply:5}])
     calls++
     assert.deepEqual(dialogue,conversation().dialogue)
   }),'test','',async()=>{})
@@ -379,7 +380,7 @@ test('one writing pass sees first and last turns, preserves prose and binds uniq
   assert.equal(out.evidence[0].reply,'I walked to school.')
 })
 test('identity disputes are removed before writing and cannot supply evidence',async()=>{
-  const out=await wholeSession(conversation(),engine([1],({dialogue})=>assert.equal(dialogue[0],null)),'test','',async()=>{})
+  const out=await wholeSession(conversation(),engine([1],({dialogue,exchanges})=>{assert.equal(dialogue[0],null);assert.deepEqual(exchanges,[{before:3,intervention:4,reply:5}])}),'test','',async()=>{})
   assert.deepEqual(out.evidence.map(m=>m.line),[4])
   assert.equal(out.moments.length,0)
   await assert.rejects(wholeSession(conversation(),engine([3]),'test','',async()=>{}),{code:'FEEDBACK_UNCERTAIN'})
