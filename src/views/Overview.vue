@@ -27,8 +27,8 @@
         <div v-else class="space-y-2.5">
           <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap items-center justify-between gap-4 group">
             <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div v-if="event.allDay || event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
-            <div class="flex flex-wrap items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Open session' }}</AppButton></div>
-            <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open the session workspace. Please try again.</p>
+            <div class="flex flex-wrap items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Add appointment notes' }}</AppButton></div>
+            <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open session notes. Please try again.</p>
           </SurfaceCard>
         </div>
     <TodayPayments />
@@ -119,7 +119,6 @@ import { useCalendar } from '../composables/useCalendar'
 import { useGreeting } from '../composables/useGreeting'
 import { useTherapistIdentity } from '../composables/useTherapistIdentity'
 import { getAllPrivateReflections } from '../lib/reflections'
-import { createOrResumeSession } from '../lib/sessions.js'
 import { buildRecentActivity } from '../lib/activityFeed.js'
 import { authenticatedFetch } from '../lib/api.js'
 import GreetingHeader from '../components/ui/GreetingHeader.vue'
@@ -203,7 +202,7 @@ async function checkZoomNotes() {
     isCheckingZoom.value = false
   }
 }
-async function startSession(event) { if (!event?.clientId || startingEventId.value) return; startingEventId.value = event.id; sessionOpenErrorId.value = null; try { const { session } = await createOrResumeSession(event.clientId); await router.push({ name: 'SessionWorkspace', params: { clientId: event.clientId, sessionId: session.id } }) } catch (error) { console.error('Failed to open session workspace from overview:', error); sessionOpenErrorId.value = event.id } finally { startingEventId.value = null } }
+async function startSession(event) { if (!event?.clientId || startingEventId.value) return; startingEventId.value = event.id; sessionOpenErrorId.value = null; try { await router.push({ name: 'ClientWorkspace', params: { clientId: event.clientId }, query:{tab:'Session history',noteAt:new Date(event.start).toISOString()} }) } catch (error) { console.error('Failed to open session workspace from overview:', error); sessionOpenErrorId.value = event.id } finally { startingEventId.value = null } }
 function formatTime(date) { return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' }).format(date) }
 function formatStatus(status) { if (!status) return 'Scheduled'; return status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) }
 function formatActivityTime(value) { const date=value instanceof Date?value:new Date(value);const today=new Date();const yesterday=new Date(today);yesterday.setDate(today.getDate()-1);const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();const time=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'}).format(date);if(sameDay(date,today))return `Today, ${time}`;if(sameDay(date,yesterday))return `Yesterday, ${time}`;return new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(date) }

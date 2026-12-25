@@ -1,0 +1,11 @@
+// Explicit preview-only gate; synthetic component tests, no account writes.
+if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_GIT_COMMIT_REF!=='codex/session-reflection-navigation')process.exit(0)
+const {spawnSync}=await import('node:child_process')
+for(const args of [
+  ['--test','test/session-navigation-separation.test.js','test/session-entry.test.js','test/client-workspace-simplified.test.js','test/client-workspace-live-overview.test.js','test/session-history-review.test.js','test/video-provider-labels.test.js'],
+  ['node_modules/vitest/vitest.mjs','run','src/components/workspace/__tests__/ClientWorkspaceHeader.spec.js','src/components/workspace/__tests__/PracticeReflection.spec.js']
+]){
+  const result=spawnSync(process.execPath,args,{stdio:'inherit'})
+  if(result.status!==0)throw Error('Session navigation QA failed')
+}
+console.info('Session navigation QA passed')

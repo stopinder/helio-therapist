@@ -10,9 +10,9 @@
           </div>
           <p v-if="!client.archived" class="text-caption text-ink-muted">
             <template v-if="nextAppointmentLabel">
-              Next session · <time :datetime="nextAppointment.starts_at">{{ nextAppointmentLabel }}</time>
+              Next appointment · <time :datetime="nextAppointment.starts_at">{{ nextAppointmentLabel }}</time>
             </template>
-            <template v-else>No session scheduled</template>
+            <template v-else>No appointment scheduled</template>
           </p>
           <div class="flex flex-wrap items-center gap-x-inline-md gap-y-0 text-caption text-ink-muted">
             <span>Therapist: {{ therapistLabel }}</span>
@@ -22,7 +22,7 @@
       </div>
 
       <div class="flex items-center gap-inline-sm flex-wrap">
-        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" :aria-busy="workspaceBusy || sessionBusy" class="button-primary" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session' : hasSessions ? 'Start session' : 'Start first session' }}</button>
+        <button v-if="!client.archived" type="button" :disabled="workspaceBusy || sessionBusy" @click="openClinicalWorkspace" :aria-busy="workspaceBusy || sessionBusy" class="button-primary" data-testid="open-clinical-workspace">{{ workspaceBusy ? 'Opening…' : reviewSession ? 'Review session notes' : activeSession || unresolvedSession ? 'Continue session notes' : 'Add session notes' }}</button>
         <slot name="actions" />
         <details class="relative" @keydown.esc="$event.currentTarget.open=false">
           <summary class="button-secondary cursor-pointer">More actions</summary>
@@ -38,6 +38,17 @@
       </div>
     </div>
 
+    <form v-if="addingNotes && !client.archived" class="mt-3 rounded-panel border border-border p-3 space-y-3" aria-label="Add session notes" @submit.prevent="confirmSessionNotes">
+      <h2 class="type-h3">Record an encounter</h2>
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="grid gap-1 text-body-sm font-medium">Encounter date and time
+          <input v-model="encounterAt" type="datetime-local" required :max="localDateTime(new Date())" class="rounded-control border border-border bg-surface px-3 py-2" :disabled="workspaceBusy" />
+        </label>
+        <button type="submit" class="button-primary" :disabled="workspaceBusy || sessionBusy || !encounterAt" data-testid="confirm-session-notes">{{workspaceBusy ? 'Opening…' : 'Create draft notes'}}</button>
+        <button type="button" class="button-secondary" :disabled="workspaceBusy" @click="addingNotes=false; workspaceError=''">Cancel</button>
+      </div>
+      <p class="text-caption text-ink-muted">Creates a draft clinical encounter, not a meeting or recording.</p>
+    </form>
     <div v-if="sessionError || workspaceError" role="alert" class="mt-stack-sm rounded-control border border-state-danger/20 bg-state-danger/5 px-inline-md py-stack-xs text-body-sm font-medium text-state-danger">{{ workspaceError || sessionError }}</div>
     <div v-if="archiveError" role="alert" class="mt-stack-sm rounded-control border border-state-danger/20 bg-state-danger/5 px-inline-md py-stack-xs text-body-sm text-state-danger">{{ archiveError }}</div>
     <div v-if="supervisionSuccess" role="status" aria-live="polite" class="mt-stack-sm inline-flex flex-wrap items-center gap-inline-sm rounded-control border border-state-success/20 bg-state-success-surface px-inline-md py-stack-xs text-body-sm font-medium text-state-success"><span>✓</span><span>{{ supervisionSuccess }}</span><button @click="router.push('/supervision/workspace')" class="ml-inline-xs font-semibold underline">View Supervision Workspace</button></div>
@@ -46,7 +57,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import StatusBadge from './StatusBadge.vue'
 import ClientSupervisionPicker from './ClientSupervisionPicker.vue'
@@ -60,6 +71,7 @@ const props = defineProps({
   nextAppointment: { type: Object, default: null },
   therapistLabel: { type: String, default: 'Current therapist' },
   hasSessions: Boolean,
+  requestedNoteAt: {type:String,default:''},
   reviewSession: Object,
   activeSession: { type: Object, default: null },
   unresolvedSession: { type: Object, default: null },
@@ -80,6 +92,20 @@ const archiveError = ref('')
 const workspaceBusy = ref(false)
 const workspaceError = ref('')
 let supervisionSuccessTimer
+const addingNotes=ref(false), encounterAt=ref('')
+function localDateTime(date){
+  if(!Number.isFinite(date.getTime()))return ''
+  return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
+function showNoteForm(value){
+  workspaceError.value=''
+  encounterAt.value=localDateTime(value ? new Date(value) : new Date()) || localDateTime(new Date())
+  addingNotes.value=true
+}
+watch(()=>[props.requestedNoteAt,props.client.id],([value])=>{
+  addingNotes.value=false
+  if(value && !props.client.archived && !props.activeSession && !props.unresolvedSession && !props.reviewSession && !props.sessionBusy) showNoteForm(value)
+},{immediate:true})
 
 async function openClinicalWorkspace() {
   if (props.client.archived || workspaceBusy.value) return
@@ -90,7 +116,9 @@ async function openClinicalWorkspace() {
     const candidates = [props.activeSession, props.unresolvedSession].filter(Boolean)
     const session = candidates.sort((a, b) =>
       new Date(b.startedAt || b.createdAt || 0) - new Date(a.startedAt || a.createdAt || 0)
-    )[0] || (await createOrResumeSession(props.client.id)).session
+    )[0]
+    if (!session) { showNoteForm(props.requestedNoteAt); return }
+    addingNotes.value=false
     await router.push({ name: 'SessionWorkspace', params: { clientId: props.client.id, sessionId: session.id } })
   } catch (error) {
     workspaceError.value = error?.code === 'CLIENT_ARCHIVED'
@@ -99,6 +127,19 @@ async function openClinicalWorkspace() {
   } finally {
     workspaceBusy.value = false
   }
+}
+
+async function confirmSessionNotes(){
+  if(!addingNotes.value || workspaceBusy.value || props.sessionBusy || props.client.archived)return
+  const date=new Date(encounterAt.value)
+  if(!Number.isFinite(date.getTime()) || date.getTime()>Date.now()){ workspaceError.value='Choose a valid encounter date and time that is not in the future.'; return }
+  workspaceBusy.value=true; workspaceError.value=''
+  try{
+    const {session}=await createOrResumeSession(props.client.id,{occurredAt:date.toISOString()})
+    addingNotes.value=false
+    await router.push({name:'SessionWorkspace',params:{clientId:props.client.id,sessionId:session.id}})
+  }catch(error){workspaceError.value=error?.code==='CLIENT_ARCHIVED'?'Restore this client before adding session notes.':'Couldn’t create draft notes. Please try again.'}
+  finally{workspaceBusy.value=false}
 }
 
 async function openSupervisionPicker() {

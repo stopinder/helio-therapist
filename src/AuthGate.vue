@@ -54,7 +54,7 @@
 
   <template v-else-if="session">
     <FirstVisit v-if="showWelcome && route.path === '/overview'" @done="showWelcome = false" />
-    <AppShell v-else data-testid="workspace-shell"><router-view :key="route.name === 'SessionWorkspace' ? [route.params.clientId,route.params.sessionId,route.query.transcriptId || ''].join(':') : undefined" /></AppShell>
+    <AppShell v-else data-testid="workspace-shell"><router-view :key="route.name === 'SessionWorkspace' ? [route.params.clientId,route.params.sessionId,route.query.transcriptId || ''].join(':') : route.name === 'ClientWorkspace' ? String(route.params.clientId) : undefined" /></AppShell>
     <GlobalWhisperFallback />
   </template>
 
