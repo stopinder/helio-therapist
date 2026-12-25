@@ -734,7 +734,7 @@
             {{
               startingEventId === selectedEvent.id
                   ? 'Opening…'
-                  : 'Clinical Workspace'
+                  : 'Add appointment notes'
             }}
           </button>
 
@@ -742,7 +742,7 @@
               v-if="sessionOpenErrorId === selectedEvent.id"
               class="text-caption text-state-danger mt-1"
           >
-            Couldn’t open the session workspace. Please try again.
+            Couldn’t open session notes. Please try again.
           </p>
         </div>
       </div>
@@ -761,7 +761,6 @@ import {
 
 import { useRouter } from 'vue-router'
 import { useCalendar } from '../composables/useCalendar.js'
-import { createOrResumeSession } from '../lib/sessions.js'
 
 import {
   getStartOfWeek,
@@ -875,15 +874,10 @@ async function startSession(event) {
   sessionOpenErrorId.value = null
 
   try {
-    const { session } =
-        await createOrResumeSession(event.clientId)
-
     await router.push({
-      name: 'SessionWorkspace',
-      params: {
-        clientId: event.clientId,
-        sessionId: session.id
-      }
+      name: 'ClientWorkspace',
+      params: { clientId: event.clientId },
+      query: { tab:'Session history', noteAt:new Date(event.start).toISOString() }
     })
   } catch (error) {
     console.error(

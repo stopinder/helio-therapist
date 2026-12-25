@@ -239,7 +239,6 @@ async function joinNextAppointment() {
   joiningNextAppointment.value = true
   try {
     const appointment = nextAppointment.value.appointment
-    const { session } = await createOrResumeSession(appointment.client_id)
     const response = await authenticatedFetch('/api/zoom/join-appointment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -247,6 +246,7 @@ async function joinNextAppointment() {
     })
     const data = await response.json()
     if (!response.ok) throw new Error(data.error || 'Unable to join the appointment.')
+    const { session } = await createOrResumeSession(appointment.client_id)
     window.open(data.startUrl, '_blank', 'noopener,noreferrer')
     await router.push(`/clients/${session.clientId}/sessions/${session.id}`)
   } finally {

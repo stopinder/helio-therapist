@@ -9,13 +9,13 @@
     <div v-if="loading" class="flex-1 flex items-center justify-center"><div class="text-ink-muted flex flex-col items-center gap-2"><span class="w-8 h-8 border-4 border-state-selected border-t-transparent rounded-full animate-spin"></span><p>Loading session…</p></div></div>
     <div v-else-if="error" class="flex-1 flex items-center justify-center p-inline-lg"><div class="max-w-md w-full bg-surface p-inline-lg py-stack-lg rounded-card shadow-sm border border-state-danger/20 text-center"><h2 class="text-h2 font-semibold text-state-danger mb-2">Error</h2><p class="text-ink-secondary mb-6">{{ error }}</p><button @click="loadSession" class="button-primary">Try Again</button></div></div>
     <template v-else-if="session">
-      <SessionWorkspaceHeader :session="workspaceSession" />
+      <SessionWorkspaceHeader :session="workspaceSession" :return-tab="section==='Reflection' ? 'Reflect' : 'Session history'" />
       <ClientDocumentComposer v-if="preparingClient" :key="session.id" :client="client" :client-email="client.email || ''" :anchor-id="session.id" :preferred-lens="summaryLens" initial-document-type="session_summary" @close="preparingClient=false" @show-documents="preparingClient=false; router.push({name:'ClientWorkspace',params:{clientId:client.id},hash:'#section-documents'})" />
       <NewDocument v-if="choosingDocument && client && !client.archived" :key="session.id" :client="client" :anchor-id="session.id" @close="choosingDocument=false" />
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-inline-lg py-1">
         <nav class="ui-tabs" aria-label="Session">
           <button v-for="tab in ['Notes','Transcript','Reflection']" :key="tab" type="button"
-            :aria-pressed="section===tab" @click="visit(tab)"
+            :aria-pressed="section===tab" @click="navigateSection(tab)"
             class="border-b-2 min-h-touch px-3 text-body-sm font-semibold"
             :class="section===tab ? 'border-action-link text-action-link' : 'border-transparent text-ink-muted hover:bg-surface-subtle'">{{ tab }}</button>
         </nav>
@@ -23,7 +23,7 @@
           <summary class="cursor-pointer text-body-sm text-action-link">More options</summary>
           <div class="absolute right-0 z-30 grid w-60 gap-3 rounded-panel border border-border bg-surface p-4 shadow-lg">
             <button v-if="client && !client.archived" class="button-secondary" @click="choosingDocument=true; $event.currentTarget.closest('details').open=false">Create document</button>
-            <RouterLink class="text-action-link" :to="{ name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Sessions'}}">Session history</RouterLink>
+            <RouterLink class="text-action-link" :to="{ name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Session history'}}">Session history</RouterLink>
             <HelpLink topic="session-material" label="How summaries and clinical records work" />
           </div>
         </details>
@@ -32,7 +32,7 @@
         <div class="mx-auto max-w-4xl pb-24">
           <section v-if="section==='Transcript'" class="space-y-4">
             <div class="flex justify-between gap-2"><h2 class="text-h2 font-serif">Transcript</h2>
-              <button class="text-action-link" @click="visit('Notes')">Back to notes</button>
+              <button class="text-action-link" @click="navigateSection('Notes')">Back to notes</button>
             </div>
             <div class="rounded-panel border border-border bg-surface p-4">
                   <div v-if="transcriptLoading" class="flex items-center justify-center p-8"><span class="w-6 h-6 border-2 border-state-selected border-t-transparent rounded-full animate-spin"></span></div>
@@ -82,7 +82,7 @@
                 <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <RouterLink class="button-primary" :to="{name:'ClientWorkspace',params:{clientId:session.clientId},query:{tab:'Therapy Focus'}}">Update Therapy Focus</RouterLink>
                   <button v-if="!client?.archived" class="workspace-link" @click="preparingClient=true">Prepare for client</button>
-                  <button v-if="!client?.archived" class="workspace-link" @click="visit('Reflection')">Reflect privately</button>
+                  <button v-if="!client?.archived" class="workspace-link" @click="navigateSection('Reflection')">Reflect privately</button>
                   <RouterLink :to="`/clients/${session.clientId}`" class="workspace-link">Return to client</RouterLink>
                   <RouterLink :to="`/schedule?clientId=${session.clientId}`" class="workspace-link">Schedule next appointment</RouterLink>
                 </div>
@@ -331,7 +331,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               <RouterLink :to="`/clients/${session.clientId}`" class="text-action-link">Return to client</RouterLink>
               <button v-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body && !needsTherapistReview && !summaryUnsafe && !sourceReview && !isEditingSummary && !summarySaveError" class="workspace-link" @click="preparingClient=true">Prepare for client</button>
-              <button v-if="session.status==='completed'" class="workspace-link" @click="visit('Reflection')">Reflect privately</button>
+              <button v-if="session.status==='completed'" class="workspace-link" @click="navigateSection('Reflection')">Reflect privately</button>
               <button v-else-if="singleNote" class="button-primary" :disabled="transferBlocked" @click="useReviewedNote">{{ reviewSaveBusy ? 'Checking…' : needsTherapistReview ? 'Review complete — use in record' : 'Use in clinical record' }}</button>
               <button v-else-if="!client?.archived && summaryKind==='session' && summaryDocument?.content?.body" class="button-secondary" @click="activeView='clinical'">Write record separately</button>
               <p v-if="singleNote && summaryReviewError" role="alert" class="w-full text-state-danger">{{summaryReviewError}}</p>
@@ -494,7 +494,7 @@ async function verifySavedSummary(){
 const activeView = ref(route.query.view === 'clinical' ? 'clinical' : 'summary');
 const isEditingSummary = ref(false);
 const section = ref(route.query.view==='transcript'?'Transcript':route.query.view==='reflection'?'Reflection':'Notes')
-const visitedRecord=ref(activeView.value==='clinical')
+const visitedRecord=ref(activeView.value==='clinical' && section.value==='Notes')
 const visitedReflection=ref(section.value==='Reflection')
 const reflectionHistory=ref([]), reflectionError=ref(false)
 const reflectionChoices=computed(()=>{
@@ -513,8 +513,14 @@ async function loadReflectionSessions(){
     if(id===session.value?.clientId)reflectionHistory.value=rows.filter(row=>['completed','source_ready'].includes(row.status))
   }catch{reflectionError.value=true}
 }
+function navigateSection(tab){
+  const view=tab==='Reflection'?'reflection':tab==='Transcript'?'transcript':activeView.value
+  visit(tab)
+  if(route.query.view!==view)void router.push({name:'SessionWorkspace',params:{clientId:route.params.clientId,sessionId:route.params.sessionId},query:{...route.query,view}})
+}
 function visit(tab){
   section.value=tab
+  if(tab==='Notes' && activeView.value==='clinical')visitedRecord.value=true
   if(tab==='Reflection' && !visitedReflection.value){
     visitedReflection.value=true
     void loadReflectionSessions()
@@ -522,7 +528,7 @@ function visit(tab){
   nextTick(()=>{if(sessionScrollContainer.value)sessionScrollContainer.value.scrollTop=0})
 }
 watch(activeView,view=>{
-  if(view==='clinical')visitedRecord.value=true
+  if(view==='clinical' && section.value==='Notes')visitedRecord.value=true
   if(sessionScrollContainer.value)sessionScrollContainer.value.scrollTop=0
 })
 const copySuccess = ref(false);
@@ -570,6 +576,7 @@ watch(() => [route.query.prepare, route.query.view], () => {
   else if(route.query.view==='reflection') visit('Reflection')
   else if(route.query.view==='clinical'){ activeView.value='clinical'; visit('Notes') }
   else if (prepareRequested.value || route.query.view==='summary') { activeView.value='summary'; visit('Notes') }
+  else visit('Notes')
 });
 onBeforeUnmount(() => { disposed = true; clearTimeout(saveTimer); });
 
@@ -879,6 +886,6 @@ const generatedSummaryLabel = computed(() => {
   return `${summaryApproachLabel(lens)} · ${summaryWindowLabel(window)} · Generated from transcript`;
 });
 
-const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'In Progress':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported session':'Session',videoProvider:'zoom',isInPerson:false}});
+const workspaceSession=computed(()=>{if(!session.value)return null;const dateObj=new Date(session.value.startedAt),isValidDate=!isNaN(dateObj.getTime());const sourceReady=session.value.status==='source_ready';return{id:session.value.id,clientId:session.value.clientId,status:sourceReady?'Transcript Ready':(session.value.status==='in_progress'?'Draft notes':(session.value.status==='completed'?'Completed':session.value.status)),clientName:client.value?.display_name||client.value?.name||'Unknown Client',date:isValidDate?dateObj.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'Pending',time:isValidDate?dateObj.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}):'',type:sourceReady?'Imported encounter':'Clinical encounter',videoProvider:'zoom',isInPerson:false}});
 onMounted(loadSession);
 </script>

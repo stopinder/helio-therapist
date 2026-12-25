@@ -218,7 +218,7 @@ function handleOpenReflection(reflection) { actionError.value = ''; initialAIMod
 function handleOpenAIReflection(reflection) { actionError.value = ''; initialAIMode.value = true; selectedReflection.value = reflection; }
 function closeReflectionModal() { selectedReflection.value = null; initialAIMode.value = false; actionError.value = ''; }
 function closeEditModal() { editingReflection.value = null; actionError.value = ''; }
-function handleGoToSession(reflection) { if (reflection.client_id && reflection.session_ref) router.push(`/clients/${reflection.client_id}/sessions/${reflection.session_ref}`); }
+function handleGoToSession(reflection) { if (reflection.client_id && reflection.session_ref) router.push({name:'SessionWorkspace',params:{clientId:reflection.client_id,sessionId:reflection.session_ref},query:{view:'reflection'}}); }
 
 const handleReflectionsChanged = () => loadData();
 watch(() => route.query.developReflection, async value => {

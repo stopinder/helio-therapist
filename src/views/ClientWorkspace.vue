@@ -22,6 +22,7 @@
         :therapist-label="therapistLabel"
         :active-session="activeSession"
         :has-sessions="!!sessions.length"
+        :requested-note-at="typeof route.query.noteAt==='string' ? route.query.noteAt : ''"
         :review-session="reviewSessions[0]"
         :session-busy="sessionsFailed"
         @review="openSessionWorkspace"
@@ -98,7 +99,7 @@
               class="border-b-2 min-h-touch px-inline-sm py-stack-xs text-body-sm font-medium"
               :class="activeWorkspaceSection === section.id ? 'border-action-link text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
               :aria-current="activeWorkspaceSection === section.id ? 'page' : undefined"
-              @click="openWorkspaceSection(section.id, false)">{{ section.label }}</button>
+              @click="selectWorkspaceSection(section.id)">{{ section.label }}</button>
           </nav>
 
           <section v-show="activeWorkspaceSection === 'now'" id="section-now" aria-label="Overview" class="space-y-stack-md">
@@ -150,17 +151,22 @@
             <ClientCarePanel v-if="therapyOpen" :key="String(route.params.clientId)" :client-id="String(route.params.clientId)" :initial-lens-id="client.preferred_summary_lens || DEFAULT_LENS_ID" @lens-change="selectedLensId=$event" @changed="careRefreshKey++" />
           </section>
 
-          <div v-show="activeWorkspaceSection === 'history'">
-            <PracticeReflection ref="practice" v-if="!client.archived && reflectionSessions.length >= 1" :key="client.id" :client-id="client.id" :sessions="reflectionSessions" />
-
-          </div>
+          <section v-show="activeWorkspaceSection === 'reflection'" id="section-reflection" aria-label="Private reflective practice">
+            <h2 class="text-h3 font-semibold text-ink">Reflect on my practice</h2>
+            <PracticeReflection ref="practice" v-if="reflectionVisited && !client.archived && reflectionSessions.length" :key="client.id" embedded :client-id="client.id" :sessions="reflectionSessions" />
+            <div v-else class="mt-3 space-y-3 text-body-sm">
+              <p v-if="sessionsFailed" role="alert">Could not load the sessions to reflect on. <button class="text-action-link" @click="loadSessions">Retry</button></p>
+              <p v-else>Write privately without creating a clinical session. AI feedback using session material requires an existing completed encounter or reviewed source.</p>
+              <RouterLink class="button-secondary" :to="{path:'/supervision/my-practice',query:{client:client.id}}">Open private journal</RouterLink>
+            </div>
+          </section>
           <section v-if="activeWorkspaceSection === 'history'" id="section-history" aria-label="Session history">
             <div class="space-y-stack-lg">
               <section class="border-b border-border-muted px-inline-lg py-stack-lg" aria-labelledby="session-history-heading">
                 <div class="flex items-start justify-between gap-inline-md">
                   <div>
-                    <h3 id="session-history-heading" class="text-h3 font-semibold text-ink">Sessions</h3>
-                    <button v-if="!client.archived && reflectionSessions.length > 1" type="button" class="text-body-sm text-action-link" @click="openAcross">Explore patterns across sessions</button>
+                    <h3 id="session-history-heading" class="text-h3 font-semibold text-ink">Session history</h3>
+                    <button v-if="!client.archived && reflectionSessions.length > 1" type="button" class="text-body-sm text-action-link" @click="openAcross">Review clinical patterns across sessions</button>
 
                   </div>
                 </div>
@@ -177,7 +183,7 @@
                       <p class="mt-1 text-body-sm text-ink-secondary">{{ humanReadableState(session) }}</p>
                     </div>
                     <div class="flex shrink-0 items-center gap-inline-sm">
-                      <button type="button" class="button-secondary action-compact" @click="openSessionWorkspace(session)">{{ pendingSessionReview(session, documents) ? 'Open review' : 'Open session' }}</button>
+                      <button type="button" class="button-secondary action-compact" @click="openSessionWorkspace(session)">{{ pendingSessionReview(session, documents) ? 'Review session notes' : 'Open session notes' }}</button>
                       <button v-if="session.hasTranscript" type="button" class="text-body-sm font-medium text-action-link hover:underline" @click="viewTranscript(session)">Transcript</button>
                     </div>
                   </article>
@@ -320,10 +326,12 @@ const sessions=ref([]),sessionsLoading=ref(false),appointments=ref([]),appointme
 const careRefreshKey=ref(0),selectedLensId=ref(DEFAULT_LENS_ID)
 const workspaceSections = [
   { id:'now', label:'Overview' },
-  { id:'history', label:'Sessions' },
+  { id:'history', label:'Session history' },
+  { id:'reflection', label:'Reflect' },
   { id:'record', label:'Documents' }
 ]
 const activeWorkspaceSection=ref('now')
+const reflectionVisited=ref(false)
 const therapyOpen=ref(false),transcriptsOpen=ref(false),measuresOpen=ref(false),resourcesOpen=ref(false),detailsOpen=ref(false)
 
 const focusExpanded = ref(false)
@@ -371,7 +379,7 @@ const sampleGuide=computed(()=>{
   const reference=String(client.value?.reference||'')
   if(reference==='SAMPLE-001')return{title:'Alex: follow the work across several sessions',description:'This example is designed to show longitudinal Clinical Intelligence: repeated patterns, change over time, transcript-backed Session Captures and a multi-session summary.'}
   if(reference==='SAMPLE-002')return{title:'Priya: see a concise adjustment and bereavement example',description:'This example shows how Therapy Focus and session material can stay tentative, supportive and grounded without turning a normal grief response into a diagnosis.'}
-  if(reference==='SAMPLE-003')return{title:'Explore Daniel’s session',description:'Open the latest session to reflect on one conversation, or choose Sessions to compare Daniel’s five fictional appointments.'}
+  if(reference==='SAMPLE-003')return{title:'Explore Daniel’s session',description:'Open the latest session to reflect on one conversation, or choose Reflect to compare Daniel’s five fictional appointments.'}
   return{title:'Maya: see how completed work remains available',description:'This archived example shows how historical clinical material remains readable without presenting an active workload.'}
 })
 const nextAppointment=computed(()=>nextClientAppointment(appointments.value))
@@ -394,9 +402,7 @@ async function loadClient(){
     selectedLensId.value=getLens(client.value.preferred_summary_lens || DEFAULT_LENS_ID).id
     const results=await Promise.allSettled([loadTimeline(),refreshDocuments(),loadSessions(),loadAppointments(),loadTherapist()])
     for(const result of results)if(result.status==='rejected')console.error('Client workspace context failed to load:',{code:result.reason?.code||'CONTEXT_LOAD_FAILED'})
-    if(route.query.tab==='Sessions') await openWorkspaceSection('history',false)
-    if(route.query.tab==='Transcripts'){transcriptsOpen.value=true;await openWorkspaceSection('history',false)}
-    if(route.query.tab==='Therapy Focus')await openWorkspaceSection('therapy', false)
+    await applyRequestedSection(route.query.tab)
     await openRequestedDocument()
     if(route.hash==='#section-documents') await openWorkspaceSection('record',false)
     if(['1','history'].includes(route.query.prepareClinicalRecord)&&!client.value?.archived){
@@ -446,19 +452,19 @@ function humanReadableState(session) {
   const review = pendingSessionReview(session, documents.value)
   if (review) return review.label
   if (session.status === 'source_ready') return 'Transcript ready for summary.'
-  if (session.status === 'in_progress') return 'Session in progress.'
+  if (session.status === 'in_progress') return 'Draft session notes.'
   return session.completedAt || session.status === 'completed' ? 'Completed.' : 'Recorded.'
 }
 
 const practice=ref(null)
 async function openFeedback(){
   if(!reflectionSessions.value.length || client.value?.archived) return
-  await openWorkspaceSection('history',false)
+  await selectWorkspaceSection('reflection')
   await nextTick()
   await practice.value?.openFeedback()
 }
 async function openReflection(){
-  await openWorkspaceSection('history',false)
+  await selectWorkspaceSection('reflection')
   await nextTick()
   practice.value?.open()
 }
@@ -466,8 +472,24 @@ function openAcross(){
   const item=reflectionSessions.value.find(s=>s.hasTranscript) || reflectionSessions.value[0]
   if(item) router.push({name:'SessionWorkspace',params:{clientId:client.value.id,sessionId:item.id},query:{summaryKind:'across'}})
 }
+async function applyRequestedSection(tab){
+  if(tab==='Sessions'||tab==='Session history')return openWorkspaceSection('history',false)
+  if(tab==='Transcripts'){transcriptsOpen.value=true;return openWorkspaceSection('history',false)}
+  if(tab==='Therapy Focus')return openWorkspaceSection('therapy',false)
+  if(tab==='Reflect'||tab==='Reflection')return openWorkspaceSection('reflection',false)
+  if(tab==='Documents')return openWorkspaceSection('record',false)
+  if(!tab||tab==='Overview')return openWorkspaceSection('now',false)
+}
+watch(()=>route.query.tab,applyRequestedSection)
+async function selectWorkspaceSection(section){
+  const tab=workspaceSections.find(item=>item.id===section)?.label
+  if(!tab)return
+  await openWorkspaceSection(section,false)
+  if(route.query.tab!==tab)await router.push({name:'ClientWorkspace',params:{clientId:client.value.id},query:{tab}})
+}
 async function openWorkspaceSection(section, scroll=true){
   activeWorkspaceSection.value = section === 'therapy' ? 'now' : section
+  if(section==='reflection')reflectionVisited.value=true
   if (section === 'therapy') {
     therapyOpen.value = true
     focusExpanded.value = true

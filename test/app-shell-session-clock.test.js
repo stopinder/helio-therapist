@@ -12,7 +12,7 @@ test('global header shows compact appointment context', () => {
   assert.match(header, /Current local time:.*currentTimeLabel/)
   assert.match(header, /nextAppointmentTimeLabel/)
   assert.match(header, /nextAppointmentCountdownLabel/)
-  assert.match(header, /No session scheduled/)
+  assert.match(header, /No appointment scheduled/)
   assert.match(shell, /weekday: 'short'/)
 })
 
