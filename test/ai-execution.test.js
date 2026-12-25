@@ -8,7 +8,8 @@ import {
   getTextModel,
   runTextAI,
   buildTokenLimitParams,
-  buildTemperatureParams
+  buildTemperatureParams,
+  buildAskHeliosReasoningParams
 } from '../api/_lib/ai-execution.js';
 
 test('AI execution: known model cost is estimated from input and output tokens', () => {
@@ -117,4 +118,23 @@ test('AI execution: buildTemperatureParams omits temperature for gpt-5.6-terra',
   // undefined temperature emits neither parameter
   const emptyParams = buildTemperatureParams('gpt-4o-mini', undefined);
   assert.deepStrictEqual(emptyParams, {});
+});
+
+
+test('Ask Helios selects Terra across tiers and all prompt versions without changing other routing', () => {
+  const previous = process.env.OPENAI_RESEARCH_MODEL;
+  process.env.OPENAI_RESEARCH_MODEL = 'gpt-4o';
+  try {
+    for (const isFree of [true, false]) {
+      for (const version of [null, 'ask-helios-clinical/2.4.0', 'ask-helios-reflect/1.1.0', 'ask-helios-research/2.1.0']) {
+        assert.strictEqual(getTextModel(AI_FEATURES.ASK_HELIOS_RESEARCH, version, isFree), 'gpt-5.6-terra');
+      }
+    }
+    assert.strictEqual(getTextModel(AI_FEATURES.CARE_SUGGESTIONS, null, true), 'gpt-4o-mini');
+  } finally {
+    if (previous === undefined) delete process.env.OPENAI_RESEARCH_MODEL;
+    else process.env.OPENAI_RESEARCH_MODEL = previous;
+  }
+  assert.deepStrictEqual(buildAskHeliosReasoningParams('gpt-5.6-terra'), {reasoning_effort: 'none'});
+  assert.deepStrictEqual(buildAskHeliosReasoningParams('gpt-4o'), {});
 });

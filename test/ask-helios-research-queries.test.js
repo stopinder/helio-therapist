@@ -130,12 +130,12 @@ test('server session reserves exactly one action; all three calls share Free cap
   const reservations = [], calls = [], records = [];
   const outputs = [plan(), review(), answer()];
   const result = await executeResearchSession({ userId: 'synthetic-user', query: 'A question', history: [],
-    reserve: async arg => { reservations.push(arg); return 1; }, paidModel: 'paid-model', freeModel: 'gpt-4o-mini',
+    reserve: async arg => { reservations.push(arg); return 20; }, paidModel: 'paid-model', freeModel: 'gpt-5.6-terra',
     provider: async arg => { calls.push(arg); return { choices: [{ finish_reason: 'stop', message: { content: outputs.shift() } }], usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } }; },
     search: async () => available([source(1)]), recordUsage: async record => records.push(record)
   });
   assert.equal(reservations.length, 1); assert.equal(calls.length, 3); assert.equal(records.length, 1);
-  assert.ok(calls.every(c => c.model === 'gpt-4o-mini'));
+  assert.ok(calls.every(c => c.model === 'gpt-5.6-terra'));
   assert.equal(calls.reduce((n, c) => n + c.maxTokens, 0) + RESEARCH_LIMITS.free.stages.retry, RESEARCH_LIMITS.free.output);
   assert.equal(records[0].usage.total_tokens, 90); assert.equal(records[0].status, 'succeeded');
   assert.equal(reservations[0].requestChars, 12000); assert.equal(result.references.length, 1);
