@@ -20,6 +20,7 @@ const DEFAULT_TEXT_MODEL = 'gpt-4o-mini';
 const CLIENT_SESSION_SUMMARY_MODEL = 'gpt-5.6-terra';
 const THERAPEUTIC_STANCE_REPORT_MODEL = 'gpt-5.6-terra';
 const GROWTH_LONGITUDINAL_MODEL = 'gpt-5.6-terra';
+const ASK_HELIOS_MODEL = 'gpt-5.6-terra';
 export const AI_PRICING_VERSION = 'openai-2026-07-30';
 export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
   'gpt-4o-mini': { input: 0.15, cachedInput: 0.075, output: 0.60 },
@@ -31,6 +32,8 @@ export const MODEL_PRICING_USD_PER_MILLION = Object.freeze({
 const practiceVersions = new Set(['practice-feedback-v22','practice-feedback-v21','practice-feedback-v20','practice-feedback-v19','practice-feedback-v18','practice-feedback-v17', 'practice-feedback-v16', 'practice-feedback-v15', 'practice-feedback-v14', 'practice-feedback-v13', 'practice-feedback-v12', 'practice-feedback-v11', 'practice-feedback-v10', 'practice-feedback-v9', 'practice-feedback-v8', 'practice-feedback-v7', 'practice-feedback-v6', 'practice-feedback-v5', 'practice-feedback-v4', 'practice-feedback-v3', 'practice-feedback-v2', 'practice-feedback-v1', 'practice-reflection-v5', 'journal-patterns-v1', 'journal-dialogue-v1']);
 export function getTextModel(feature, promptVersion = null, isFree = false) {
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS && practiceVersions.has(promptVersion)) return 'gpt-4.1';
+  // Ask Helios has model parity; the reservation and tier-specific limits remain unchanged.
+  if (feature === AI_FEATURES.ASK_HELIOS_RESEARCH) return ASK_HELIOS_MODEL;
   if (isFree) return FREE_AI_TEXT_MODEL;
   if (feature === AI_FEATURES.REFLECTION_ANALYSIS || feature === AI_FEATURES.REFLECTION_REPHRASE) return process.env.OPENAI_REFLECTION_MODEL || DEFAULT_TEXT_MODEL;
   if (feature === AI_FEATURES.GROWTH_LONGITUDINAL_SUMMARY) return process.env.OPENAI_GROWTH_MODEL || GROWTH_LONGITUDINAL_MODEL;
@@ -39,7 +42,6 @@ export function getTextModel(feature, promptVersion = null, isFree = false) {
   if (feature === AI_FEATURES.TRANSCRIPT_DRAFT_CLINICAL_NOTE) return process.env.OPENAI_DRAFT_CLINICAL_NOTE_MODEL || DEFAULT_TEXT_MODEL;
   if (feature === AI_FEATURES.CARE_SUGGESTIONS || feature === AI_FEATURES.TRANSCRIPT_CBT_CARE_SUGGESTIONS) return process.env.OPENAI_CARE_MODEL || DEFAULT_TEXT_MODEL;
   if (feature === AI_FEATURES.CLIENT_SESSION_SUMMARY) return process.env.OPENAI_CLIENT_SUMMARY_MODEL || CLIENT_SESSION_SUMMARY_MODEL;
-  if (feature === AI_FEATURES.ASK_HELIOS_RESEARCH) return process.env.OPENAI_RESEARCH_MODEL || 'gpt-4o';
   return process.env.OPENAI_SUPERVISION_MODEL || DEFAULT_TEXT_MODEL;
 }
 
@@ -61,6 +63,12 @@ export function buildTemperatureParams(model, temperature) {
     return {};
   }
   return { temperature };
+}
+
+// Research sub-stages and Free answers have small, fixed completion budgets.
+// Do not spend these on hidden reasoning tokens; reserve them for usable output.
+export function buildAskHeliosReasoningParams(model) {
+  return model === ASK_HELIOS_MODEL ? { reasoning_effort: 'none' } : {};
 }
 
 import { completeChat } from './live-response.js'
@@ -103,6 +111,7 @@ export async function runTextAI({ onText,
       const completion = await completeChat(openai, {
         model:selected, messages,
         ...(selected==='gpt-5.6-terra' && promptVersion==='practice-feedback-v22-practice_whole'?{reasoning_effort:'medium'}:{}),
+        ...(feature === AI_FEATURES.ASK_HELIOS_RESEARCH ? buildAskHeliosReasoningParams(selected) : {}),
         ...buildTemperatureParams(selected, temperature),
         ...buildTokenLimitParams(selected, limit),
         ...(responseFormat === undefined ? {} : { response_format: responseFormat })

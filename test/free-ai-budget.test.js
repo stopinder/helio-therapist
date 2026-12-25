@@ -74,7 +74,7 @@ test('Oversize requests, missing RPC and malformed data fail closed', async () =
 
 test('all text AI provider calls reserve before OpenAI, clamp Free model and tokens', () => {
   const reservePos = aiEngine.indexOf('usedFreeCredits = await reserveAiBudget');
-  const providerPos = aiEngine.indexOf('await openai.chat.completions.create');
+  const providerPos = aiEngine.indexOf('await completeChat(openai');
   assert.ok(reservePos >= 0 && providerPos > reservePos);
   assert.match(aiEngine, /const model = getTextModel\(feature, promptVersion, isFree\)/);
   assert.match(aiEngine, /Math.min\(maxTokens, FREE_AI_MAX_OUTPUT_TOKENS\)/);
@@ -105,6 +105,6 @@ test('reflective practice has model parity without changing other Free features'
     assert.equal(getTextModel(AI_FEATURES.CLIENT_SESSION_SUMMARY, version, true), FREE_AI_TEXT_MODEL);
   }
   for (const feature of Object.values(AI_FEATURES)) {
-    assert.equal(getTextModel(feature, null, true), FREE_AI_TEXT_MODEL);
+    assert.equal(getTextModel(feature, null, true), feature === AI_FEATURES.ASK_HELIOS_RESEARCH ? 'gpt-5.6-terra' : FREE_AI_TEXT_MODEL);
   }
 });
