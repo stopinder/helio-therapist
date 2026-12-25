@@ -21,7 +21,7 @@ test('Client Workspace overview uses live sources and honest empty states', asyn
   assert.match(appointments, /\.in\('status', \['scheduled', 'rescheduled'\]\)/)
   assert.match(header, /nextAppointmentLabel/)
   assert.match(header, /therapistLabel/)
-  assert.match(focus, /No Therapy Focus has been established yet\./)
+  assert.match(focus, /\+ Add what matters/)
   assert.match(focus, /client\.note/)
   assert.match(focus, /updateClientFocus/)
 })
