@@ -344,7 +344,7 @@
         </p>
 
         <button
-            @click="loadData"
+            @click="refreshEvents"
             class="button-primary "
         >
           Retry
@@ -442,7 +442,7 @@
                 </div>
 
                 <div class="text-ink-secondary">
-                  {{ formatTime(event.start) }} – {{ formatTime(event.end) }}
+                  {{ formatTime(event.start) }}{{ event.endTimeEstimated ? ' · End time unavailable' : ' – ' + formatTime(event.end) }}
                 </div>
 
                 <div
@@ -1025,7 +1025,7 @@ const selectedEvent = computed(() => {
 const reminderStatus = ref('')
 const reminderText = computed(() => {
   const event=selectedEvent.value
-  return event?.clientId && event.source !== 'google' && !event.allDay && !['cancelled','canceled'].includes(event.status) ? buildAppointmentReminder(event.start) : null
+  return event?.clientId && event.source === 'appointment' && !event.allDay && ['scheduled','rescheduled'].includes(event.status) ? buildAppointmentReminder(event.start, undefined, currentTime.value) : null
 })
 watch(selectedEventId,()=>{reminderStatus.value=''})
 async function copyReminder(){
@@ -1291,6 +1291,7 @@ function hasLaterEvents() {
 }
 
 function formatTime(date) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return 'Time unavailable'
   return new Intl.DateTimeFormat(
       'en-GB',
       {
