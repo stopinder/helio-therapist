@@ -18,6 +18,10 @@ import PublicPageShell from '../components/PublicPageShell.vue'
       <p class="mt-2">Imported transcripts and AI drafts are working material. Review the wording, speaker attribution and omissions before approval. An approved Clinical Record is locked. Use an amendment to correct it. Write about your own responses in Reflect, separately from the clinical record.</p>
     </section>
     <section>
+      <h2 class="type-subsection">Recording is optional</h2>
+      <p class="mt-2">Use Add session notes to document an encounter yourself, without recording it. If you have permission to import a transcript, check the client, date and speakers before generating a draft. Dictation of your own notes is separate from recording a therapy session.</p>
+    </section>
+    <section>
       <h2 class="type-subsection">AI and dictation</h2>
       <p class="mt-2">When you use AI, relevant material can be sent to OpenAI through the Helios server. Dictation involves sending audio for transcription. API content is excluded from model training by default. Processing may involve retention. Remove unnecessary identifiers before starting.</p>
       <RouterLink class="text-action-link underline" to="/ai-data">Read about AI processing and usage data</RouterLink>

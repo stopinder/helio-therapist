@@ -6,7 +6,8 @@
       <p class="type-eyebrow text-ink-muted">Getting started</p>
       <h2 class="mt-2 type-body-medium text-ink">Explore a sample session or add your first client</h2>
       <p class="mt-1.5 type-ui text-ink-secondary max-w-2xl">Try a fictional session without connecting any services.</p>
-      <div class="mt-4 flex flex-wrap gap-2"><AppButton variant="primary" :disabled="preparing" @click="explore">{{ preparing ? 'Preparing…' : 'Explore sample practice' }}</AppButton><AppButton to="/clients?start=new">Add first client</AppButton><AppButton to="/tour">Watch the two-minute tour</AppButton><AppButton to="/settings#subscription">Plan options</AppButton></div>
+      <div class="mt-4 flex flex-wrap gap-2"><AppButton variant="primary" :disabled="preparing" @click="explore">{{ preparing ? 'Preparing…' : 'Explore sample practice' }}</AppButton><AppButton to="/clients?start=new">Add first client</AppButton></div>
+      <p class="mt-3 type-metadata text-ink-secondary"><router-link to="/tour" class="text-action-link underline">Watch the two-minute tour</router-link></p>
       <p v-if="sampleError" role="alert">Couldn’t open the example. <router-link to="/clients" class="underline">Open Clients</router-link></p>
     </SurfaceCard>
 

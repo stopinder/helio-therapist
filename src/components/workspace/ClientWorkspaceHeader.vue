@@ -31,7 +31,7 @@
             <RouterLink v-if="!client.archived" class="button-secondary" :to="{path:'/schedule',query:{clientId:client.id}}">Schedule appointment</RouterLink>
             <RouterLink class="button-secondary" :to="{path:'/payments',query:{client:client.id}}">Payments</RouterLink>
         <button @click="openSupervisionPicker" class="button-secondary transition-colors">Add to Supervision</button>
-        <button v-if="!client.archived" @click="$emit('create-document')" class="px-inline-md py-stack-xs bg-surface-elevated border border-border text-body-sm font-medium text-ink rounded-control hover:bg-surface-subtle transition-colors" data-testid="create-client-document">Create Document</button>
+        <button v-if="!client.archived" @click="$emit('create-document')" class="button-secondary" data-testid="create-client-document">Create document</button>
             <button v-if="client.archived || !activeSession" type="button" :disabled="archiveSaving" @click="requestArchiveChange" class="button-secondary disabled:opacity-50" data-testid="client-archive-action">{{ archiveSaving ? 'Saving…' : (client.archived ? 'Restore client' : 'Archive client') }}</button>
           </div>
         </details>
@@ -47,7 +47,8 @@
         <button type="submit" class="button-primary" :disabled="workspaceBusy || sessionBusy || !encounterAt" data-testid="confirm-session-notes">{{workspaceBusy ? 'Opening…' : 'Create draft notes'}}</button>
         <button type="button" class="button-secondary" :disabled="workspaceBusy" @click="addingNotes=false; workspaceError=''">Cancel</button>
       </div>
-      <p class="text-caption text-ink-muted">Creates a draft clinical encounter, not a meeting or recording.</p>
+      <p class="text-caption text-ink-muted">For a session you have already had. Creates draft notes, not a meeting or recording.</p>
+      <p class="text-body-sm">Already have a transcript? <RouterLink class="text-action-link underline" :to="{name:'Transcripts',query:{import:'paste',returnClientId:client.id}}">Import it instead</RouterLink> and confirm the client and date in the inbox.</p>
     </form>
     <div v-if="sessionError || workspaceError" role="alert" class="mt-stack-sm rounded-control border border-state-danger/20 bg-state-danger/5 px-inline-md py-stack-xs text-body-sm font-medium text-state-danger">{{ workspaceError || sessionError }}</div>
     <div v-if="archiveError" role="alert" class="mt-stack-sm rounded-control border border-state-danger/20 bg-state-danger/5 px-inline-md py-stack-xs text-body-sm text-state-danger">{{ archiveError }}</div>

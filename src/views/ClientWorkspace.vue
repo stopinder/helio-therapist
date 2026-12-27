@@ -44,7 +44,7 @@
 
           <div v-if="activeWorkspaceSection === 'now' && !client.archived"
             class="flex flex-wrap items-center gap-2" role="group" aria-label="Private practice tools">
-            <button type="button" class="button-primary justify-center whitespace-normal"
+            <button type="button" class="button-secondary justify-center whitespace-normal"
               :disabled="!reflectionSessions.length" @click="openFeedback">
               Feedback on my practice
             </button>
@@ -78,7 +78,7 @@
             </div>
             <div class="mt-stack-sm grid grid-cols-2 gap-inline-sm sm:grid-cols-4">
               <button type="button" class="button-secondary justify-center" @click="openWorkspaceSection('therapy')">Therapy Focus</button>
-              <button type="button" class="button-secondary justify-center" :disabled="!recentSessions.length" @click="openSessionWorkspace(recentSessions[0])">Session Capture</button>
+              <button type="button" class="button-secondary justify-center" :disabled="!recentSessions.length" @click="openSessionWorkspace(recentSessions[0])">Session notes</button>
               <button type="button" class="button-secondary justify-center" @click="openSampleTranscript">Transcript</button>
               <button type="button" class="button-secondary justify-center" @click="openSampleSummary">Summary</button>
             </div>

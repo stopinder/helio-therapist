@@ -38,8 +38,11 @@
                   <div v-if="transcriptLoading" class="flex items-center justify-center p-8"><span class="w-6 h-6 border-2 border-state-selected border-t-transparent rounded-full animate-spin"></span></div>
                   <div v-else-if="transcriptError" class="text-state-danger text-body-sm p-4 text-center">{{ transcriptError }}</div>
                   <div v-else-if="!transcript" class="space-y-3">
-                    <p>No transcript is linked to this session.</p>
-                    <RouterLink class="text-action-link" :to="{name:'Transcripts'}">Find a transcript in the inbox</RouterLink>
+                    <p>No transcript is linked to this session. You can still write or dictate notes without recording.</p>
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" class="button-secondary" @click="navigateSection('Notes')">Back to notes</button>
+                      <RouterLink v-if="!client?.archived" class="button-secondary" :to="{name:'Transcripts',query:{import:'paste',returnClientId:session.clientId}}">Import or find transcript</RouterLink>
+                    </div>
                   </div>
                   <template v-else>
             <SpeakerReview v-if="transcript.text && !client?.archived" :key="transcript.id" :transcript="transcript" />
@@ -300,10 +303,10 @@
                 <div v-else-if="!transcript" class="py-6 text-center text-ink-muted bg-surface rounded-panel border border-dashed border-border shadow-sm">
                   <p v-if="transcriptLoading" role="status">Checking for a transcript…</p>
                   <div v-else-if="!transcriptError && !sourceReview && !summaryUnsafe && session.status === 'in_progress' && !client?.archived" class="space-y-3">
-                    <h3 class="font-semibold text-ink">Capture this session</h3>
+                    <h3 class="font-semibold text-ink">Write session notes</h3>
                     <p class="text-body-sm">Type, dictate or add a text file to a draft. Review it before saving the clinical record.</p>
                     <button class="button-primary" @click="activeView='clinical'">Write or dictate notes</button>
-                    <p><RouterLink class="text-action-link underline" :to="{ name:'Transcripts' }">Find an imported transcript</RouterLink></p>
+                    <p><RouterLink class="text-action-link underline" :to="{ name:'Transcripts',query:{import:'paste',returnClientId:session.clientId} }">Import or find transcript</RouterLink></p>
                   </div>
                   <p v-else-if="!transcriptError">No transcript or Zoom summary is linked to this session.</p>
                 </div>
