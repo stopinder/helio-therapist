@@ -8,6 +8,7 @@
     :aria-label="ariaLabel"
     :title="ariaLabel"
     :aria-pressed="recording"
+    :aria-busy="transcribing"
     @click="$emit('toggle')"
   >
     <LoaderCircle v-if="transcribing" class="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -31,3 +32,8 @@ defineEmits(['toggle'])
 
 const ariaLabel = computed(() => props.transcribing ? 'Transcribing' : props.recording ? 'Stop recording' : props.label)
 </script>
+
+<style scoped>
+@media (pointer: coarse) { .whisper-mic { min-width: 44px; min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .whisper-mic, .whisper-mic :deep(svg) { animation: none; transition: none; } }
+</style>

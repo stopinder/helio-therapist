@@ -25,7 +25,7 @@ const today = new Date().toISOString().slice(0, 10)
 const client = ref(route.query.client || ''),
   from = ref(client.value ? '' : today.slice(0, 8) + '01'),
   to = ref(today),
-  search = ref('')
+  search = ref(''), reconciliation = ref('all')
 const report = ref(null),
   error = ref(''),
   busy = ref(false),
@@ -120,6 +120,7 @@ const rows = computed(() =>
   scoped.value.filter(
     (r) =>
       inRange(r) &&
+      (reconciliation.value === 'all' || (reconciliation.value === 'unlinked' ? !!r.customer && !link(r) : r.status === reconciliation.value)) &&
       [label(r), r.status, r.email, r.id]
         .join(' ')
         .toLowerCase()
@@ -146,7 +147,7 @@ const totals = computed(() => {
     if (r.status === 'payout pending' || r.status === 'payout in_transit')
       g['Payouts pending'] += r.amount
   }
-  if (!client.value && !search.value.trim()) {
+  if (!client.value && !search.value.trim() && reconciliation.value === 'all') {
     for (const f of report.value.fees.filter(inRange))
       group(f.currency)['Processing fees'] += f.amount
     for (const g of Object.values(result))
@@ -273,9 +274,11 @@ function download() {
             type="search"
             placeholder="Name or status"
         /></label>
+        <label>Reconciliation<select v-model="reconciliation" aria-label="Reconciliation"><option value="all">All statuses</option><option value="outstanding">Outstanding</option><option value="failed">Failed</option><option v-if="!direct" value="unlinked">Unlinked payer</option></select></label>
         <button class="action-compact text-[color:var(--action-link)] hover:underline" :disabled="!rows.length" @click="download">Export CSV</button>
         <button class="button-secondary" v-if="!sample && !direct" :disabled="busy" @click="load">Refresh</button>
       </div>
+      <p role="status" class="text-caption text-ink-secondary">{{ rows.length }} matching payments. Review links manually before confirming.</p>
       <p v-if="client && last">
         Last payment · {{ day(last) }} · {{ money(last.amount, last.currency) }}
       </p>

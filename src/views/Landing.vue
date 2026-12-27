@@ -11,7 +11,7 @@
         <button ref="menuButton" class="menu-button" :aria-expanded="menuOpen" aria-controls="landing-menu" @click="menuOpen = !menuOpen">Menu</button>
         <div id="landing-menu" :class="{ expanded: menuOpen }" @click="menuOpen = false">
         <nav class="header-nav" aria-label="Landing page sections">
-          <router-link to="/security">Security &amp; confidentiality</router-link>
+          <router-link to="/security">Trust Centre</router-link>
 
         </nav>
 
@@ -150,7 +150,7 @@
             <p class="eyebrow eyebrow-light">Therapist-controlled by design</p>
             <h2>You decide what enters the record.</h2>
           </div>
-          <div><p><router-link to="/security" style="text-decoration:underline">Read about security and confidentiality →</router-link></p><p><router-link to="/pilot" style="text-decoration:underline">Help evaluate Helios with a fictional case →</router-link></p></div>
+          <div><p><router-link to="/security" style="text-decoration:underline">Visit the Trust Centre →</router-link></p><p><router-link to="/pilot" style="text-decoration:underline">Help evaluate Helios with a fictional case →</router-link></p></div>
         </div>
 
         <div class="trust-list">
@@ -162,6 +162,7 @@
 
         <div id="pricing-cta" class="pricing-cta">
           <h2>Pricing</h2>
+          <p>Start with Free if you have up to five active clients. Choose the Professional trial to explore the full workspace before deciding whether to subscribe.</p>
           <div class="plans">
             <article class="free-plan">
               <h3>Free forever</h3>
@@ -183,7 +184,7 @@
               <strong>£29/month</strong>
               <p>Or £290/year paid upfront. Save £58 a year.</p>
               <p>Unlimited active clients, extended AI access and up to 1,000 minutes of dictation each month.</p>
-              <router-link to="/settings#subscription" class="button action-large button-ghost">View subscription options →</router-link>
+              <router-link to="/settings#subscription" class="button action-large button-ghost">See Professional subscription options →</router-link>
             </article>
           </div>
           <p class="start-note">Already on Free? <router-link to="/settings#subscription">Open Settings → Subscription</router-link> and select <b>Start my 14-day trial</b>. One trial per verified Free account with no previous subscription. Dictation is available across plans subject to fair use.</p>
@@ -200,7 +201,7 @@
           <p>Clinical workspace software for therapists.</p>
         </div>
         <nav aria-label="Legal, data and support">
-          <router-link to="/security">Security &amp; confidentiality</router-link>
+          <router-link to="/security">Trust Centre</router-link>
           <router-link to="/help/stripe">Stripe connection guide</router-link>
           <router-link to="/pilot">Practitioner pilot</router-link>
           <router-link to="/privacy">Privacy</router-link>
