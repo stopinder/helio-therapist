@@ -28,12 +28,14 @@
           </div>
           <div class="inbox-import-actions">
             <button type="button" class="button-secondary" :disabled="checkingZoom || importing" @click="checkZoomNotes">{{ checkingZoom ? 'Checking Zoom…' : 'Check Zoom Notes' }}</button>
-            <button type="button" class="button-secondary" :disabled="importing" :aria-expanded="showPasteImport" @click="togglePasteImport">{{ showPasteImport ? 'Close paste' : 'Paste transcript' }}</button>
+            <button v-if="!showSessionAudio" type="button" class="button-secondary" :disabled="importing || !!pastedTranscript.trim()" @click="showPasteImport=false;showSessionAudio=true">Session audio</button>
+            <button type="button" class="button-secondary" :disabled="importing || showSessionAudio" :aria-expanded="showPasteImport" @click="togglePasteImport">{{ showPasteImport ? 'Close paste' : 'Paste transcript' }}</button>
             <input ref="fileInput" class="sr-only" type="file" accept=".vtt,.txt,text/vtt,text/plain" @change="importTranscriptFile" />
-            <button type="button" class="button-secondary" :disabled="importing || showPasteImport && !!pastedTranscript.trim()" @click="fileInput?.click()">{{ importing ? 'Importing…' : 'Choose file' }}</button>
+            <button type="button" class="button-secondary" :disabled="importing || showSessionAudio || showPasteImport && !!pastedTranscript.trim()" @click="fileInput?.click()">{{ importing ? 'Importing…' : 'Choose file' }}</button>
           </div>
         </div>
 
+        <SessionAudioCapture v-if="showSessionAudio" @close="showSessionAudio=false" @use-transcript="stageAudioTranscript"/>
         <section v-if="showPasteImport" class="mt-stack-md rounded-panel border border-border-muted bg-surface p-stack-lg" aria-label="Paste transcript">
           <div class="mb-stack-md"><h2 class="text-body font-semibold text-ink">Paste transcript</h2><p class="mt-stack-xs text-body-sm text-ink-muted">Paste a text transcript from Zoom or another source. Only import material you have permission to use. Helios preserves the original and does not analyse it automatically. After import, confirm the client and encounter date in the inbox.</p></div>
           <label for="pasted-transcript" class="sr-only">Transcript text</label>
@@ -53,6 +55,7 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import SessionAudioCapture from '../components/SessionAudioCapture.vue'
 import TranscriptInbox from '../components/TranscriptInbox.vue'
 import { listClients } from '../lib/clients.js'
 import { authenticatedFetch } from '../lib/api.js'
@@ -71,6 +74,8 @@ const inboxRef = ref(null)
 const needsInboxRefresh = ref(false)
 const showPasteImport = ref(route.query.import === 'paste')
 const pastedTranscript = ref('')
+const showSessionAudio = ref(false)
+function stageAudioTranscript(text){pastedTranscript.value=text;showPasteImport.value=true;showSessionAudio.value=false}
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024
 const returnClientId = computed(() => typeof route.query.returnClientId === 'string' ? route.query.returnClientId : '')
 const openTranscriptId = computed(() => typeof route.query.transcript === 'string' ? route.query.transcript : null)

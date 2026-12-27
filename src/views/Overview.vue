@@ -27,7 +27,7 @@
         <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
         <div v-else class="space-y-2.5">
           <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap items-center justify-between gap-4 group">
-            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ formatTime(event.start) }}</div><div v-if="event.allDay || event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
+            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ event.allDay ? 'All day' : formatTime(event.start) }}</div><div v-if="!event.allDay && event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.source === 'google' ? 'Calendar event' : event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
             <div class="flex flex-wrap items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Add appointment notes' }}</AppButton></div>
             <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open session notes. Please try again.</p>
           </SurfaceCard>
@@ -148,7 +148,7 @@ const scheduleStatus = computed(() => {
   return ''
 })
 const { displayName, loadTherapistIdentity } = useTherapistIdentity()
-const { eyebrow, phrase, therapistDisplayName, supportingInformation } = useGreeting({ displayName, appointmentCount: computed(() => todayEvents.value.length) })
+const { eyebrow, phrase, therapistDisplayName, supportingInformation } = useGreeting({ displayName, appointmentCount: computed(() => todayEvents.value.filter(event => !event.allDay && event.source !== 'google').length) })
 const reflections = ref([]), startingEventId = ref(null), sessionOpenErrorId = ref(null)
 const isCheckingZoom = ref(false), zoomImportResult = ref(null), unmatchedCount = ref(null)
 const sampleIds = ref([])

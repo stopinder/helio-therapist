@@ -28,6 +28,8 @@ export function formatActivityDuration(startedAt, endedAt) {
   const end = validDate(endedAt)
   if (!start || !end || end < start) return ''
   const totalMinutes = Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000))
+  // Administrative close times can be much later than the encounter itself.
+  if(totalMinutes > 8 * 60) return 'Duration unverified'
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
   if (!hours) return `${minutes} min`

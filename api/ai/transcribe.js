@@ -5,7 +5,7 @@ import * as mm from 'music-metadata';
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
-const SUPPORTED_AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4']);
+const SUPPORTED_AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/wav']);
 
 /**
  * Server-validated audio duration using music-metadata.
