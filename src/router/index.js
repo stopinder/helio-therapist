@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { supabase } from '../lib/supabase.js'
+import { createCalendarRouteRecovery } from '../lib/calendarRouteRecovery.js'
 const Landing = () => import('../views/Landing.vue')
 const AuthEntry = () => import('../views/AuthEntry.vue')
 const Terms = () => import('../views/Terms.vue')
@@ -86,6 +87,8 @@ router.beforeEach(async (to) => {
   if (data.session) return true
   return { path: '/sign-in', query: { redirect: to.fullPath } }
 })
+
+router.onError(createCalendarRouteRecovery(window.location, () => navigator.onLine))
 
 router.afterEach((to) => {
   document.title = to.meta.title || 'Helios'
