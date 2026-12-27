@@ -724,6 +724,8 @@
             Open Client
           </router-link>
 
+          <button v-if="reminderText" class="button-secondary w-full" type="button" @click="copyReminder">Copy appointment reminder</button>
+          <p v-if="reminderStatus" role="status" class="text-caption text-ink-secondary">{{ reminderStatus }}</p>
           <button
               v-if="selectedEvent.isEligibleForStart"
               @click="startSession(selectedEvent)"
@@ -760,6 +762,7 @@ import {
 } from 'vue'
 
 import { useRouter } from 'vue-router'
+import { buildAppointmentReminder } from '../lib/appointmentReminder.js'
 import { useCalendar } from '../composables/useCalendar.js'
 
 import {
@@ -1019,6 +1022,19 @@ const selectedEvent = computed(() => {
   )
 })
 
+const reminderStatus = ref('')
+const reminderText = computed(() => {
+  const event=selectedEvent.value
+  return event?.clientId && event.source === 'appointment' && !event.allDay && ['scheduled','rescheduled'].includes(event.status) ? buildAppointmentReminder(event.start, undefined, currentTime.value) : null
+})
+watch(selectedEventId,()=>{reminderStatus.value=''})
+async function copyReminder(){
+  const id=selectedEventId.value
+  const message=reminderText.value
+  if(!message)return
+  try { await navigator.clipboard.writeText(message); if(id===selectedEventId.value)reminderStatus.value='Copied. Check the recipient and time before sending; nothing has been sent.' }
+  catch { if(id===selectedEventId.value)reminderStatus.value='Clipboard unavailable. No reminder was sent.' }
+}
 const currentRangeLabel = computed(() => {
   if (viewMode.value === 'day') {
     return new Intl.DateTimeFormat(

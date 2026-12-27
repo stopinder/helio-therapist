@@ -17,18 +17,32 @@
         </details>
 
         <details ref="importPanel" v-if="status === 'draft'" class="my-3 rounded-control bg-surface-subtle" @toggle="focusImport">
-          <summary class="cursor-pointer px-4 py-3 text-action-link font-semibold">Paste or import text{{ fileText.trim() ? ' · Pending' : '' }}</summary>
+          <summary class="cursor-pointer px-4 py-3 text-action-link font-semibold">Paste or import notes{{ fileText.trim() ? ' · Pending' : '' }}</summary>
           <div class="space-y-3 px-4 pb-4">
             <div class="flex flex-wrap items-center gap-4">
-              <button type="button" class="button-secondary" :disabled="!!fileText || reading" @click="pasteClipboard">Paste from clipboard</button>
-              <button type="button" class="text-action-link text-body-sm" :disabled="!!fileText || reading" @click="$refs.textUpload.click()">Choose a .txt file</button>
+              <button type="button" class="button-secondary" :disabled="!!fileText || reading || !!audioFile" @click="pasteClipboard">Paste from clipboard</button>
+              <button type="button" class="text-action-link text-body-sm" :disabled="!!fileText || reading || !!audioFile" @click="$refs.textUpload.click()">Choose a .txt file</button>
               <input ref="textUpload" hidden type="file" accept=".txt,text/plain" @change="readTextFile" />
             </div>
-            <textarea ref="importArea" v-model="fileText" @input="fileError=''" :readonly="reading" rows="5"
+            <div class="space-y-2 border-t border-border pt-3">
+              <label class="block text-body-sm font-semibold">Upload a short dictated audio note
+                <input type="file" accept=".m4a,.webm,.ogg,.oga,audio/mp4,audio/webm,audio/ogg" class="block mt-2 max-w-full text-body-sm" :disabled="reading || !!fileText || submitting || dictation.busy.value" @change="chooseAudio" />
+              </label>
+              <p class="text-caption text-ink-secondary">Your own therapist dictation only (not a session recording). Up to 2 minutes and 3 MB. Uses your existing dictation allowance; audio is sent for transcription.</p>
+              <template v-if="audioFile">
+                <p class="text-body-sm break-words">{{ audioFile.name }}</p>
+                <label class="flex items-start gap-2 text-body-sm"><input type="checkbox" v-model="audioConsent" :disabled="reading" class="mt-1" /> I confirm this is my own dictated note and I have permission to send it for transcription.</label>
+                <div class="flex flex-wrap gap-3">
+                  <button type="button" class="button-secondary" :disabled="!audioConsent || reading || !!fileText || submitting || dictation.busy.value" @click="transcribeAudioFile">{{ reading ? 'Transcribing…' : 'Transcribe audio note' }}</button>
+                  <button type="button" class="text-action-link" :disabled="reading" @click="audioFile=null;audioConsent=false;fileError=''">Remove audio</button>
+                </div>
+              </template>
+            </div>
+            <textarea ref="importArea" v-model="fileText" @input="fileError=''" :readonly="reading || !!audioFile" rows="5"
               aria-label="Text to add to your draft" placeholder="Paste your notes here (Ctrl+V or ⌘V)…"
               class="block w-full resize-y rounded-control border border-border bg-surface p-3 text-body-sm text-ink focus:ring-2 focus:ring-action-link"></textarea>
             <p v-if="fileError || inputError" class="text-body-sm text-state-danger" role="alert">{{fileError || inputError}}</p>
-            <p class="text-caption text-ink-secondary">{{ reading ? 'Reading text…' : 'Up to 100 KB. Check the client and wording before adding. Existing notes will be kept.' }}</p>
+            <p class="text-caption text-ink-secondary">{{ reading ? 'Processing note…' : 'Up to 100 KB. Check the client and wording before adding. Existing notes will be kept.' }}</p>
             <div class="flex flex-wrap items-end gap-3">
               <label class="flex flex-col gap-1 text-body-sm font-semibold">Add to
                 <select v-model="fileField" class="rounded-control border border-border bg-surface p-2 text-ink">
@@ -69,7 +83,7 @@
                 <WhisperMicButton
                   :recording="dictationTargetKey === key && dictation.recording.value"
                   :transcribing="dictationTargetKey === key && dictation.transcribing.value"
-                  :disabled="submitting || (dictation.busy.value && dictationTargetKey !== key)"
+                  :disabled="submitting || reading || (dictation.busy.value && dictationTargetKey !== key)"
                   :label="`Dictate ${label.toLowerCase()}`"
                   @toggle="toggleDictation(key)"
                 />
@@ -114,7 +128,7 @@
           <button 
             v-if="status === 'draft'"
             @click="markReady"
-            :disabled="reading || !!fileText.trim() || !hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
+            :disabled="reading || !!audioFile || !!fileText.trim() || !hasNoteText || !!incomingNote || submitting || dictation.busy.value || (hasAcceptedSuggestions && !evidenceReviewed)"
             class="button-primary "
           >
             Review and approve
@@ -316,6 +330,8 @@ import NoticeBanner from './NoticeBanner.vue';
 import WhisperMicButton from '../ui/WhisperMicButton.vue';
 import { appendDictation, useWhisperDictation } from '../../composables/useWhisperDictation.js';
 import { saveSessionDraft, completeSessionRecord } from '../../lib/sessions.js';
+import { authenticatedFetch } from '../../lib/api.js';
+import { transcribeAudioNote } from '../../lib/audioNoteImport.js';
 import { getSessionCapture } from '../../lib/sessionCaptures.js';
 
 const props = defineProps({
@@ -355,6 +371,8 @@ function onClinicalFieldEdited(key){
 }
 
 
+const audioFile = ref(null)
+const audioConsent = ref(false)
 const fileText = ref('')
 const fileField = ref('sessionThemes')
 const fileError = ref('')
@@ -373,13 +391,15 @@ function clearFile() {
   fileRequest++
   reading.value=false
   fileText.value=fileError.value=''
+  audioFile.value=null
+  audioConsent.value=false
   fileField.value='sessionThemes'
   if(importPanel.value)importPanel.value.open=false
 }
 watch(status, clearFile)
 onBeforeUnmount(clearFile)
 async function readImport(read, fallback) {
-  if(fileText.value || reading.value)return
+  if(fileText.value || reading.value || audioFile.value)return
   const request=++fileRequest
   reading.value=true
   fileError.value=''
@@ -392,6 +412,26 @@ async function readImport(read, fallback) {
   } finally {
     if(request===fileRequest){reading.value=false; focusImport()}
   }
+}
+function chooseAudio(event){
+  const file=event.target.files?.[0]
+  event.target.value=''
+  if(file && !reading.value && !fileText.value){
+    audioFile.value=file
+    audioConsent.value=false
+    fileError.value=''
+  }
+}
+async function transcribeAudioFile(){
+  if(!audioFile.value || !audioConsent.value || reading.value || fileText.value || submitting.value || dictation.busy.value || status.value!=='draft')return
+  const request=++fileRequest
+  reading.value=true
+  fileError.value=''
+  try{
+    const value=await transcribeAudioNote(audioFile.value,{consent:audioConsent.value,send:authenticatedFetch})
+    if(request===fileRequest){fileText.value=value;audioFile.value=null;audioConsent.value=false}
+  }catch(e){if(request===fileRequest)fileError.value=e.message || 'Unable to transcribe this note.'}
+  finally{if(request===fileRequest){reading.value=false;focusImport()}}
 }
 function pasteClipboard(){
   return readImport(()=>navigator.clipboard.readText(),'Paste directly into the box using Ctrl+V, ⌘V or your device’s Paste command.')
@@ -675,7 +715,7 @@ const generatedFrom=ref(null)
 function startGeneratedDraft(id,body,sourceId,generationId){
   if(!sourceId || !body?.trim() || id!==props.session.id || props.session.status==='completed' ||
     status.value!=='draft' || submitting.value || dictation.busy.value || isApprovalDialogOpen.value ||
-    reading.value || fileText.value || incomingNote.value || legacyNotes.value || Object.values(summaryData).some(Boolean))return false
+    reading.value || audioFile.value || fileText.value || incomingNote.value || legacyNotes.value || Object.values(summaryData).some(Boolean))return false
   summaryData.sessionThemes=body
   generatedFrom.value={sourceId,generationId}
   noteMessage.value='AI draft · Review before approval.'
@@ -738,7 +778,7 @@ const saveDraft = async () => {
 
 const hasNoteText=computed(()=>Object.values(summaryData).some(v=>typeof v==='string' && v.trim()) || !!legacyNotes.value?.trim?.())
 const markReady = async () => {
-  if (reading.value || fileText.value.trim() || !hasNoteText.value || incomingNote.value || dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
+  if (reading.value || audioFile.value || fileText.value.trim() || !hasNoteText.value || incomingNote.value || dictation.busy.value || (hasAcceptedSuggestions.value && !evidenceReviewed.value)) return;
   reviewConfirmed.value=false;
   status.value = 'ready_for_review';
   if(status.value!=='ready_for_review' || incomingNote.value || props.session.status==='completed')return;

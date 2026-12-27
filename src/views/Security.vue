@@ -2,11 +2,20 @@
 import PublicPageShell from '../components/PublicPageShell.vue'
 </script>
 <template>
-  <PublicPageShell eyebrow="Practice guide" title="Security and confidentiality"
+  <PublicPageShell eyebrow="Security and confidentiality" title="Helios Trust Centre"
     summary="Before you add a client, decide what you need to keep, who should see it and which services you want to use.">
     <section class="rounded-panel bg-brand-sage-soft p-6">
       <h2 class="type-subsection">Try the workflow with fictional data</h2>
       <p class="mt-2">In an empty workspace, open Clients and select Add sample practice. You can explore a draft and a client history before connecting any external accounts.</p>
+    </section>
+    <section>
+      <h2 class="type-subsection">Assurance and current evidence</h2>
+      <dl class="mt-3 space-y-3">
+        <div><dt class="font-semibold">Access boundaries · described</dt><dd>Authenticated access, therapist-scoped database policies and explicit approval of clinical records are part of the application design.</dd></div>
+        <div><dt class="font-semibold">Independent certification · not evidenced here</dt><dd>Helios does not claim independent SOC 2 or ISO 27001 certification, an external penetration test, or a verified recovery time on this page.</dd></div>
+        <div><dt class="font-semibold">Processing arrangements · confirm before use</dt><dd>Request the current data processing agreement, subprocessor list, hosting region, retention and deletion arrangements and available security evidence from <a class="text-action-link underline" href="mailto:hello@helio.works?subject=Helios%20security%20and%20processing%20enquiry">hello@helio.works</a>. Do not include client information in your enquiry.</dd></div>
+      </dl>
+      <p class="mt-3">These descriptions are not a substitute for your own practice’s confidentiality and data protection assessment.</p>
     </section>
     <section>
       <h2 class="type-subsection">Where your information goes</h2>

@@ -16,6 +16,11 @@ const body = encodeURIComponent('I would like to take part.\nMy approach (option
         <li>Optionally compare anonymised outputs from the same fictional case, scoring factual grounding, usefulness, restraint and alternative interpretations before seeing which platform generated each response.</li>
       </ol>
     </section>
+    <section>
+      <h2 class="type-subsection">How we will evaluate the experience</h2>
+      <p class="mt-2">We record completion without help, time, errors, clarity and whether the workflow supports your therapeutic orientation. For AI outputs, independent reviewers score grounding, usefulness, restraint, relational insight and alternative interpretations before seeing the provider. Report anything that feels unsafe or misleading, even if the rest works well.</p>
+      <p class="mt-2">Recruitment is open; independent results are not yet available.</p>
+    </section>
     <section><h2 class="type-subsection">Taking part is optional</h2>
       <p class="my-4">Use only the supplied fictional material. No client information, payment card or recording is needed. You can stop at any point. We’ll use your email to arrange the pilot and your feedback to improve Helios. We’ll ask separately before quoting you publicly.</p>
       <a class="button-primary" :href="'mailto:hello@helio.works?subject='+subject+'&amp;body='+body">Email to volunteer</a>

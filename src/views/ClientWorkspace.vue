@@ -44,17 +44,10 @@
 
           <div v-if="activeWorkspaceSection === 'now' && !client.archived"
             class="flex flex-wrap items-center gap-2" role="group" aria-label="Private practice tools">
-            <button type="button" class="button-secondary justify-center whitespace-normal"
-              :disabled="!reflectionSessions.length" @click="openFeedback">
-              Feedback on my practice
-            </button>
-            <button v-if="reflectionSessions.length" type="button"
+            <button type="button"
               class="button-secondary justify-center whitespace-normal" @click="openReflection">
               Reflect on my practice
             </button>
-            <span v-else class="text-caption text-ink-secondary">
-              {{ sessionsFailed ? 'Reload sessions to check feedback availability.' : 'Feedback needs a completed or reviewed session with a transcript.' }}
-            </span>
           </div>
 
           <section v-if="isSampleClient" class="rounded-control bg-state-selected px-4 py-2 text-body-sm" data-testid="sample-client-guide">
