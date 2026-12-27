@@ -8,7 +8,7 @@ import { authenticatedFetch } from '../lib/api.js';
 vi.mock('../lib/clients.js',()=>({listClients:vi.fn()}));
 vi.mock('../lib/api.js',()=>({authenticatedFetch:vi.fn()}));
 const {routeQuery}=vi.hoisted(()=>({routeQuery:{}}));
-vi.mock('vue-router',()=>({useRoute:()=>({query:routeQuery}),useRouter:()=>({push:vi.fn(),back:vi.fn()})}));
+vi.mock('vue-router',()=>({onBeforeRouteLeave:vi.fn(),useRoute:()=>({query:routeQuery}),useRouter:()=>({push:vi.fn(),back:vi.fn()})}));
 
 let mounts=0,refreshCalls=0,allowRefresh=true;
 const FakeInbox=defineComponent({

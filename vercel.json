@@ -12,6 +12,7 @@
     }
   ],
   "functions": {
+    "api/ai/transcribe.js": { "maxDuration": 120 },
     "api/ai/research.js": {
       "maxDuration": 60
     },

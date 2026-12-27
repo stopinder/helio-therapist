@@ -31,3 +31,23 @@ export function audioClock(seconds) {
 export const readAudioDataUrl = blob => new Promise((resolve,reject)=>{
   const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Unable to read audio segment.'));reader.readAsDataURL(blob)
 })
+
+export function segmentCount(buffer) {
+  return Math.ceil(buffer.length / (buffer.sampleRate * SEGMENT_SECONDS))
+}
+export function hasSpeech(parts) {
+  return parts.some(part=>typeof part==='string' && part.trim().length>0)
+}
+// Progress is committed only after an acknowledged successful response.
+// Explicit resume starts at the first unacknowledged segment, never at zero.
+export async function transcribeSessionSegments(buffer, {start=0,send,onPart,signal}) {
+  const count=segmentCount(buffer)
+  for(let index=start;index<count;index++){
+    if(signal?.aborted)return
+    const blob=encodeSessionSegment(buffer,index)
+    const result=await send(blob,index,signal)
+    if(signal?.aborted)return
+    if(typeof result!=='string')throw Error('Transcription returned an invalid response. Resume when ready.')
+    onPart(result.trim(),index)
+  }
+}
