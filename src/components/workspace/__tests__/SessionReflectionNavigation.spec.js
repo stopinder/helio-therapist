@@ -1,0 +1,51 @@
+import {mount,flushPromises} from '@vue/test-utils'
+import {it,expect,vi,beforeEach} from 'vitest'
+import Practice from '../PracticeReflection.vue'
+import {authenticatedFetch} from '../../../lib/api.js'
+import {createQuickReflection,setReflectionSupervisionSelection} from '../../../lib/reflections.js'
+vi.mock('../../../lib/api.js',()=>({authenticatedFetch:vi.fn()}))
+vi.mock('../../../lib/reflections.js',()=>({createQuickReflection:vi.fn(),setReflectionSupervisionSelection:vi.fn()}))
+vi.mock('../../ui/WhisperMicButton.vue',()=>({default:{template:'<span />'}}))
+beforeEach(()=>vi.clearAllMocks())
+const rows=[5,4,3,2,1].map(n=>({id:String(n),startedAt:'2026-04-0'+n,status:'completed'}))
+const button=(w,label)=>w.findAll('button').find(b=>b.text()===label)
+it('embedded Reflect opens directly, supports one, three and five sessions, and does not call AI until requested',async()=>{
+  const w=mount(Practice,{props:{clientId:'fictional-daniel',embedded:true,sessions:rows}})
+  expect(w.get('textarea[placeholder="What did I notice in myself?"]').exists()).toBe(true)
+  expect(w.text()).toContain('Private · For your own reflection')
+  expect(button(w,'Explore this session')).toBeDefined()
+  await button(w,'Last three').trigger('click')
+  expect(w.text()).toContain('3 sessions')
+  await button(w,'Last five').trigger('click')
+  expect(w.text()).toContain('5 sessions')
+  await button(w,'Latest session').trigger('click')
+  expect(button(w,'Explore this session')).toBeDefined()
+  expect(authenticatedFetch).not.toHaveBeenCalled()
+  expect(createQuickReflection).not.toHaveBeenCalled()
+  w.unmount()
+})
+it('private writing saves independently of clinical records and supervision',async()=>{
+  const w=mount(Practice,{props:{clientId:'fictional-daniel',embedded:true,sessions:rows}})
+  await w.get('textarea[placeholder="What did I notice in myself?"]').setValue('I noticed how quickly I moved toward an exercise.')
+  await button(w,'Last five').trigger('click')
+  expect(button(w,'Explore this session')).toBeDefined()
+  expect(authenticatedFetch).not.toHaveBeenCalled()
+  createQuickReflection.mockResolvedValue({id:'private-only'})
+  await button(w,'Save privately').trigger('click')
+  await flushPromises()
+  expect(createQuickReflection).toHaveBeenCalledTimes(1)
+  const data=createQuickReflection.mock.calls[0][0]
+  expect(data.clientId).toBe('fictional-daniel')
+  expect(data.guidedPractice.sessions.map(s=>s.id)).toEqual(['5'])
+  expect(data.body).toContain('I noticed how quickly')
+  expect(data.sessionId).toBeUndefined()
+  expect(setReflectionSupervisionSelection).not.toHaveBeenCalled()
+  w.unmount()
+})
+it('review-blocked source still permits private writing',()=>{
+  const w=mount(Practice,{props:{clientId:'fictional-daniel',embedded:true,sessions:[{...rows[0],reviewTranscriptId:'blocked'}]}})
+  expect(w.get('textarea[placeholder="What did I notice in myself?"]').exists()).toBe(true)
+  expect(w.text()).toContain('Resolve the outstanding source review first.')
+  expect(button(w,'Explore this session')).toBeUndefined()
+  w.unmount()
+})

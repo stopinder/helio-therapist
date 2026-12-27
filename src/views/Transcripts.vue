@@ -27,17 +27,17 @@
             <button type="button" class="inbox-control" @click="goBack">← Back</button>
           </div>
           <div class="inbox-import-actions">
-            <button type="button" class="inbox-control" :disabled="checkingZoom" @click="checkZoomNotes">{{ checkingZoom ? 'Checking Zoom…' : 'Check Zoom Notes' }}</button>
-            <button type="button" class="inbox-control" :aria-expanded="showPasteImport" @click="togglePasteImport">{{ showPasteImport ? 'Close paste' : 'Paste transcript' }}</button>
+            <button type="button" class="button-secondary" :disabled="checkingZoom || importing" @click="checkZoomNotes">{{ checkingZoom ? 'Checking Zoom…' : 'Check Zoom Notes' }}</button>
+            <button type="button" class="button-secondary" :disabled="importing" :aria-expanded="showPasteImport" @click="togglePasteImport">{{ showPasteImport ? 'Close paste' : 'Paste transcript' }}</button>
             <input ref="fileInput" class="sr-only" type="file" accept=".vtt,.txt,text/vtt,text/plain" @change="importTranscriptFile" />
-            <button type="button" class="inbox-control" :disabled="importing" @click="fileInput?.click()">{{ importing ? 'Importing…' : 'Choose file' }}</button>
+            <button type="button" class="button-secondary" :disabled="importing || showPasteImport && !!pastedTranscript.trim()" @click="fileInput?.click()">{{ importing ? 'Importing…' : 'Choose file' }}</button>
           </div>
         </div>
 
         <section v-if="showPasteImport" class="mt-stack-md rounded-panel border border-border-muted bg-surface p-stack-lg" aria-label="Paste transcript">
-          <div class="mb-stack-md"><h2 class="text-body font-semibold text-ink">Paste transcript</h2><p class="mt-stack-xs text-body-sm text-ink-muted">Copy the transcript from Zoom and paste it here. Helios will preserve it as the original source and will not analyse it automatically.</p></div>
+          <div class="mb-stack-md"><h2 class="text-body font-semibold text-ink">Paste transcript</h2><p class="mt-stack-xs text-body-sm text-ink-muted">Paste a text transcript from Zoom or another source. Only import material you have permission to use. Helios preserves the original and does not analyse it automatically. After import, confirm the client and encounter date in the inbox.</p></div>
           <label for="pasted-transcript" class="sr-only">Transcript text</label>
-          <textarea id="pasted-transcript" v-model="pastedTranscript" class="control-field min-h-48 resize-y" placeholder="Paste the Zoom transcript here…" :disabled="importing"></textarea>
+          <textarea id="pasted-transcript" v-model="pastedTranscript" class="control-field min-h-48 resize-y" placeholder="Paste the transcript here…" :disabled="importing"></textarea>
           <div class="mt-stack-md flex items-center justify-between gap-inline-md"><p class="text-caption text-ink-muted">Up to 2 MB. Re-importing the same transcript will not create a duplicate.</p><button type="button" class="button-primary shrink-0" :disabled="importing || !pastedTranscript.trim()" @click="importPastedTranscript">{{ importing ? 'Importing…' : 'Import pasted transcript' }}</button></div>
         </section>
       </div>
@@ -69,7 +69,7 @@ const checkingZoom = ref(false)
 const fileInput = ref(null)
 const inboxRef = ref(null)
 const needsInboxRefresh = ref(false)
-const showPasteImport = ref(false)
+const showPasteImport = ref(route.query.import === 'paste')
 const pastedTranscript = ref('')
 const MAX_IMPORT_BYTES = 2 * 1024 * 1024
 const returnClientId = computed(() => typeof route.query.returnClientId === 'string' ? route.query.returnClientId : '')
@@ -94,7 +94,7 @@ function goBack() {
   }
 }
 
-function togglePasteImport() { showPasteImport.value = !showPasteImport.value; importError.value = ''; importSuccess.value = '' }
+function togglePasteImport() { if (importing.value) return; showPasteImport.value = !showPasteImport.value; importError.value = ''; importSuccess.value = '' }
 /** Reload data only if the Inbox is idle; never remount it during an assignment. */
 async function refreshInbox(){
   const refreshed=await inboxRef.value?.refreshAfterImport()
@@ -120,6 +120,7 @@ async function checkZoomNotes({ silent = false } = {}) {
 }
 
 async function submitTranscriptImport(filename, text) {
+  if (importing.value) return false
   importError.value = ''; importSuccess.value = ''
   if (!text.trim()) { importError.value = 'Paste some transcript text before importing.'; return false }
   if (new Blob([text]).size > MAX_IMPORT_BYTES) { importError.value = 'That transcript is too large to import.'; return false }
@@ -138,12 +139,15 @@ async function submitTranscriptImport(filename, text) {
 async function importPastedTranscript() { const imported = await submitTranscriptImport('pasted-transcript.txt', pastedTranscript.value); if (imported) { pastedTranscript.value = ''; showPasteImport.value = false } }
 
 async function importTranscriptFile(event) {
-  const file = event.target.files?.[0]; event.target.value = ''; if (!file) return
+  const file = event.target.files?.[0]; event.target.value = ''; if (!file || importing.value) return
   importError.value = ''; importSuccess.value = ''
   const extension = file.name.split('.').pop()?.toLowerCase()
-  if (!['vtt', 'txt'].includes(extension)) { importError.value = 'Choose a Zoom transcript in .vtt or .txt format.'; return }
+  if (!['vtt', 'txt'].includes(extension)) { importError.value = 'Choose a transcript in .vtt or .txt format.'; return }
   if (file.size > MAX_IMPORT_BYTES) { importError.value = 'That transcript file is too large to import.'; return }
-  const text = await file.text(); await submitTranscriptImport(file.name, text)
+  let text
+  try { text = await file.text() }
+  catch { importError.value = 'Couldn’t read that file. Choose it again or paste the transcript.'; return }
+  await submitTranscriptImport(file.name, text)
 }
 
 onMounted(async () => {

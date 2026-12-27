@@ -43,12 +43,12 @@
       <p v-if="errorMessage && !(navigationErrorId && navigationErrorId === lastAssignment?.id)" class="notice error" role="alert">{{ errorMessage }}</p><p v-else-if="successMessage" class="notice success" role="status">{{ successMessage }}</p>
       <section v-if="lastAssignment" class="assignment-handoff notice success" data-testid="assignment-handoff" tabindex="-1" aria-label="Assignment confirmation">
         <div><p class="type-eyebrow">Just assigned</p><strong role="status">Assigned to {{ lastAssignmentLabel }}.</strong><p>Session · {{ formatDate(lastAssignment.sourceOccurredAt || lastAssignment.receivedAt) }}</p><p class="type-metadata">{{ lastAssignment.sourceTitle }}</p></div>
-        <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open session' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
+        <div class="assignment-outcomes"><button v-if="sessionSummaryDestination(lastAssignment)" class="button-primary" :disabled="inboxBusy" @click="openLinkedSessionFromRow(lastAssignment)">{{ navigationSavingId === lastAssignment.id ? 'Opening workspace…' : 'Open session notes' }}</button><button class="button-secondary" :disabled="inboxBusy" @click="lastAssignment = null">Dismiss</button></div><p v-if="navigationErrorId === lastAssignment.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</p>
       </section>
       <button v-if="lastClearedBatch.length" class="undo-link" :disabled="inboxBusy" @click="undoClearAttention">Undo</button>
       <p v-if="filterMode === 'history'">Assigned encounters and archived imports. Assignment does not generate a summary or approve a Clinical Record.</p>
       <div v-if="loading" class="empty-card compact">Loading transcripts…</div>
-      <div v-else-if="!errorMessage && !transcripts.length" class="empty-card compact"><h2>Inbox up to date</h2><p>New Zoom transcripts will appear here when they need review.</p></div>
+      <div v-else-if="!errorMessage && !transcripts.length" class="empty-card compact"><h2>Inbox up to date</h2><p>Zoom transcripts and imported text will appear here when they need review.</p></div>
       <div v-else-if="visibleTranscripts.length" class="inbox-list">
         <h2 v-if="lastAssignment && filterMode === 'attention'" class="remaining-heading">Other transcripts needing attention</h2>
         <article
@@ -146,7 +146,7 @@
 
             <div v-else-if="isVerifiedMatch(transcript)" class="matched-note">
               <span class="matched-copy"><CheckCircle2 class="workspace-icon" aria-hidden="true" /> Assigned to {{ clientName(transcript.clientId) || 'client' }}</span>
-              <button type="button" class="button-primary action-compact" :disabled="inboxBusy" @click="openLinkedSessionFromRow(transcript)">{{ navigationSavingId === transcript.id ? 'Opening workspace…' : 'Open session' }}</button>
+              <button type="button" class="button-primary action-compact" :disabled="inboxBusy" @click="openLinkedSessionFromRow(transcript)">{{ navigationSavingId === transcript.id ? 'Opening workspace…' : 'Open session notes' }}</button>
               <span v-if="navigationErrorId === transcript.id && lastAssignment?.id !== transcript.id" class="type-metadata text-state-danger" role="alert">{{ errorMessage }}</span>
             </div>
 

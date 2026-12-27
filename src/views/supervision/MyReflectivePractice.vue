@@ -212,7 +212,7 @@
           <div class="flex flex-wrap gap-4 text-action-link text-body-sm">
             <button v-if="r.workspace_content?.quickCaptureState==='captured'" @click="$emit('develop-reflection',r)">Develop reflection</button>
             <button @click="$emit('open-reflection',r)">Review and map</button>
-            <button v-if="r.client_id && r.session_ref" @click="$emit('go-to-session',r)">Open session</button>
+            <button v-if="r.client_id && r.session_ref" @click="$emit('go-to-session',r)">Reflect on linked session</button>
             <button v-else-if="!r.workspace_content?.guidedPractice && !r.client_id" @click="$emit('edit-reflection',r)">Edit</button>
             <button @click="$emit('delete-reflection',r)">Delete</button>
           </div>

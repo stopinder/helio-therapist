@@ -237,7 +237,7 @@
               @click="$emit('go-to-session', reflection)"
               class="text-state-selected hover:underline font-medium text-left"
             >
-              Open session
+              Reflect on linked session
             </button>
           </div>
         </div>

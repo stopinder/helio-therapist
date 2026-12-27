@@ -1,7 +1,7 @@
 <script setup>
 import PublicPageShell from '../components/PublicPageShell.vue'
 const subject = encodeURIComponent('Helios practitioner pilot')
-const body = encodeURIComponent('I would like to take part.\nMy approach (optional) – \nI currently use (optional) – \nPreferred time for feedback – ')
+const body = encodeURIComponent('I would like to take part.\nMy approach (optional) – \nI currently use (optional) – \nPreferred time for feedback – \nI am interested in: workflow review / AI response comparison / both – ')
 </script>
 <template>
   <PublicPageShell title="Try Helios with a fictional case" eyebrow="Independent practitioner pilot"
@@ -13,6 +13,7 @@ const body = encodeURIComponent('I would like to take part.\nMy approach (option
         <li>Review a draft and flag anything that goes beyond the evidence.</li>
         <li>Write a private reflection and choose a question for supervision.</li>
         <li>Tell us what was unclear, what you would change and whether you would use it again.</li>
+        <li>Optionally compare anonymised outputs from the same fictional case, scoring factual grounding, usefulness, restraint and alternative interpretations before seeing which platform generated each response.</li>
       </ol>
     </section>
     <section><h2 class="type-subsection">Taking part is optional</h2>

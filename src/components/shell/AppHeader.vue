@@ -26,11 +26,11 @@
               'text-state-danger font-semibold': appointmentStatus === 'imminent'
             }"
           >
-            <span>{{ nextAppointment.source === 'google' ? 'Next calendar event' : 'Next session' }} ·</span>
+            <span>{{ nextAppointment.source === 'google' ? 'Next calendar event' : 'Next appointment' }} ·</span>
             <time class="tabular-nums" :datetime="nextAppointment.start.toISOString()">{{ nextAppointmentTimeLabel }}</time>
             <span v-if="nextAppointmentCountdownLabel">({{ nextAppointmentCountdownLabel }})</span>
           </div>
-          <span v-else class="text-ink-subtle">No session scheduled</span>
+          <span v-else class="text-ink-subtle">No appointment scheduled</span>
         </div>
       </div>
     </div>

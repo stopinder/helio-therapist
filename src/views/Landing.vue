@@ -150,7 +150,7 @@
             <p class="eyebrow eyebrow-light">Therapist-controlled by design</p>
             <h2>You decide what enters the record.</h2>
           </div>
-          <p><router-link to="/security" style="text-decoration:underline">Read about security and confidentiality →</router-link></p>
+          <div><p><router-link to="/security" style="text-decoration:underline">Read about security and confidentiality →</router-link></p><p><router-link to="/pilot" style="text-decoration:underline">Help evaluate Helios with a fictional case →</router-link></p></div>
         </div>
 
         <div class="trust-list">

@@ -7,7 +7,8 @@ import { authenticatedFetch } from '../lib/api.js';
 
 vi.mock('../lib/clients.js',()=>({listClients:vi.fn()}));
 vi.mock('../lib/api.js',()=>({authenticatedFetch:vi.fn()}));
-vi.mock('vue-router',()=>({useRoute:()=>({query:{}}),useRouter:()=>({push:vi.fn(),back:vi.fn()})}));
+const {routeQuery}=vi.hoisted(()=>({routeQuery:{}}));
+vi.mock('vue-router',()=>({useRoute:()=>({query:routeQuery}),useRouter:()=>({push:vi.fn(),back:vi.fn()})}));
 
 let mounts=0,refreshCalls=0,allowRefresh=true;
 const FakeInbox=defineComponent({
@@ -26,7 +27,7 @@ const button=(wrapper,label)=>wrapper.findAll('button').find(node=>node.text().i
 
 describe('Transcript Inbox keeps active work intact during Zoom checks',()=>{
   beforeEach(()=>{
-    vi.clearAllMocks();mounts=0;refreshCalls=0;allowRefresh=true;
+    vi.clearAllMocks();mounts=0;refreshCalls=0;allowRefresh=true;delete routeQuery.import;
     listClients.mockResolvedValue([]);
     authenticatedFetch.mockResolvedValue({ok:true,json:async()=>({imported:1,refreshed:0})});
   });
@@ -64,5 +65,39 @@ describe('Transcript Inbox keeps active work intact during Zoom checks',()=>{
     expect(mounts).toBe(1);
     expect(wrapper.text()).not.toContain('Finish your current assignment');
     wrapper.unmount();
+  });
+});
+
+describe('Manual capture from a client',()=>{
+  beforeEach(()=>{vi.clearAllMocks();routeQuery.import='paste';listClients.mockResolvedValue([]);allowRefresh=true;});
+  it('opens paste entry without importing or assigning anything',async()=>{
+    const wrapper=mount(Transcripts,{global:{stubs}});await flushPromises();
+    expect(wrapper.get('textarea').exists()).toBe(true);
+    expect(authenticatedFetch).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+  it('retains the transcript after failure and requires explicit retry',async()=>{
+    authenticatedFetch.mockRejectedValueOnce(new Error('offline'));
+    const wrapper=mount(Transcripts,{global:{stubs}});await flushPromises();
+    await wrapper.get('textarea').setValue('Therapist: hello\nClient: hello');
+    await button(wrapper,'Import pasted transcript').trigger('click');await flushPromises();
+    expect(wrapper.get('textarea').element.value).toContain('Client: hello');
+    expect(wrapper.text()).toContain('Couldn’t import the transcript');
+    authenticatedFetch.mockResolvedValueOnce({ok:true,json:async()=>({duplicate:false})});
+    await button(wrapper,'Import pasted transcript').trigger('click');await flushPromises();
+    expect(authenticatedFetch).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('textarea').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Assign the client when you are ready');
+    wrapper.unmount();
+  });
+  it('disables competing capture actions during a pending paste',async()=>{
+    let resolve;authenticatedFetch.mockReturnValueOnce(new Promise(r=>resolve=r));
+    const wrapper=mount(Transcripts,{global:{stubs}});await flushPromises();
+    await wrapper.get('textarea').setValue('Fictional material');
+    await button(wrapper,'Import pasted transcript').trigger('click');
+    expect(button(wrapper,'Close paste').element.disabled).toBe(true);
+    expect(button(wrapper,'Check Zoom Notes').element.disabled).toBe(true);
+    expect(button(wrapper,'Importing…').element.disabled).toBe(true);
+    resolve({ok:true,json:async()=>({duplicate:false})});await flushPromises();wrapper.unmount();
   });
 });

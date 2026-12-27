@@ -18,6 +18,7 @@ test('videoProviderService keeps the same compact fallback for other providers',
 
 test('session workspace explains the difference between Zoom and Helio workspace', async () => {
   const content = await readFile(new URL('../src/components/workspace/SessionWorkspaceHeader.vue', import.meta.url), 'utf8')
-  assert.match(content, /Zoom opens the video call in a separate tab/)
-  assert.match(content, /Keep Clinical Workspace open in Helio for session capture, notes and review/)
+  assert.doesNotMatch(content, /join-meeting/)
+  assert.match(content, /returnTab/)
+  assert.match(content, /Session history/)
 })

@@ -102,7 +102,7 @@ export async function getSession({ clientId, sessionId }) {
   return presentSession(data)
 }
 
-export async function createOrResumeSession(clientId) {
+export async function createOrResumeSession(clientId, { occurredAt = new Date().toISOString() } = {}) {
   const client = requireSupabase()
   const { data: auth, error: authError } = await client.auth.getUser()
   if (authError) throw authError
@@ -115,8 +115,9 @@ export async function createOrResumeSession(clientId) {
   if (existingError) throw existingError
   if (existing) return { session: presentSession(existing), resumed: true }
 
-  const now = new Date().toISOString()
-  const { data, error } = await client.from('sessions').insert({ user_id: auth.user.id, client_id: clientId, occurred_at: now, status: 'in_progress', workflow_status: 'no_further_action', notes: '', notes_status: 'draft' }).select(fields).single()
+  const date = new Date(occurredAt)
+  if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now()) throw new Error('Choose a valid encounter date and time that is not in the future.')
+  const { data, error } = await client.from('sessions').insert({ user_id: auth.user.id, client_id: clientId, occurred_at: date.toISOString(), status: 'in_progress', workflow_status: 'no_further_action', notes: '', notes_status: 'draft' }).select(fields).single()
 
   if (error?.code === '23505') {
     await requireActiveOwnedClient(client, clientId, auth.user.id)

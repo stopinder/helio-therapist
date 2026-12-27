@@ -15,11 +15,11 @@ export const HELP_ARTICLES = [
         'Before next session is the preparation area. Recent sessions is a route back into a particular meeting. Supporting material holds the broader Therapy Focus view, Timeline, Documents, Transcripts, Measures, Resources and Client Details. A timeline entry tells you what happened and when; it is not a fresh interpretation of the history.'
       ] },
       { heading: 'Choose the right action', steps: [
-        'To revisit a past meeting, find it in Recent sessions and choose Open summary. Use that dated entry rather than starting a new session.',
-        'To enter the current session workflow, use Clinical Workspace. Helios may resume an existing session or create one when needed; this is not always a read-only action.',
+        'To revisit a past meeting, open Session history and choose the dated encounter. This does not create another record.',
+        'To document a meeting that has taken place, choose Add session notes, check the date and time, then Create draft notes. Continue session notes opens an existing draft. Neither action joins or records a meeting.',
         'To prepare a document for this client, use Create Document. The composer is separate from the session screen, and opening it does not save a document.',
         'Use Ask Helios in the workspace header when you want therapist-facing clinical thinking across selected session evidence. Ask Helios opens with this client already selected, uses the most recent session as the anchor and starts with Last 3; you can change the evidence window and perspective before asking.',
-        'To prepare reflective material for supervision, use the deliberate supervision-selection workflow. Selecting material is not emailing it to someone.'
+        'To think privately about your work, choose Reflect in the client workspace. Your private journal and feedback are separate from the clinical record. Selecting material for supervision does not email it to anyone.'
       ] },
       { heading: 'When a client is archived', paragraphs: [
         'Archiving changes the active-client state rather than deleting the history. You can consult historical material, but restore the client before starting new work where Helios requires it. An active session can prevent archiving.'
@@ -107,7 +107,7 @@ export const HELP_ARTICLES = [
         'Check the date, Zoom title and any available identity clues.',
         'Choose the client in the row and select Assign. An exact Zoom-title/client-name match may be preselected as a suggestion, but Helios does not silently assign it.',
         'After assignment, Helios creates or retains the transcript-backed encounter and removes that item from Needs attention. Continue with the next row instead of opening and closing a separate assignment screen.',
-        'Use Open Clinical Workspace when you want to work on the matched session.'
+        'Use Open session notes when you want to work on the matched session.'
       ] },
       { heading: 'Preview only when you need more evidence', paragraphs: [
         'The inbox deliberately loads lightweight rows first rather than downloading every full transcript. Preview transcript loads that one source on demand; Open full transcript opens the complete review view.',
@@ -125,11 +125,11 @@ export const HELP_ARTICLES = [
     keywords: ['session summary', 'clinical record', 'notes', 'transcript', 'approve', 'amendment', 'session capture', 'save'],
     sections: [
       { heading: 'Choose by purpose, not by a similar name', paragraphs: [
-        'The session screen has Session Summary and Clinical Record as its main tabs. View transcript opens the available source transcript; Therapist reflection opens your private reflective area. Ask Helios opens a separate therapist-facing thinking space using the session/client context you explicitly select. None of these areas automatically becomes an approved record.',
+        'The session screen has Notes, Transcript and Reflection. Notes lets you write or dictate a record, or generate and review a draft from a linked transcript. Transcript shows the original source; Reflection opens your private reflective area. No approved record is created until you approve it.',
         'The regular session-bound summary concerns that meeting. The client-facing document composer is a separate workflow with document details, an evidence window and its own save/finalise actions. Do not assume that text generated on one screen is already saved or approved on the other.'
       ] },
       { heading: 'How the regular session summary is saved', paragraphs: [
-        'On the Session Summary tab, choose the Summary approach before generating. Clinical, Integrative, CBT, Internal Family Systems (IFS) and Transactional Analysis change the clinical perspective Helios applies; the last approach you choose is remembered for that client. Clinical uses a provisional report-style formulation based on the assessment information supplied. Each approach has its own document headings. Across-session reviews compare patterns, changes, exceptions and unresolved questions across the selected dated encounters; a helpful incident alone does not establish sustained progress. Evidence defaults to This session, while Recent sessions can include the current encounter plus up to two previous transcript-backed sessions. Optional emphasis or instruction is used for that generation only.',
+        'In Notes, choose the clinical approach before generating. Clinical, Integrative, CBT, Internal Family Systems (IFS) and Transactional Analysis change the clinical perspective Helios applies; the last approach you choose is remembered for that client. Clinical uses a provisional report-style formulation based on the assessment information supplied. Each approach has its own document headings. Across-session reviews compare patterns, changes, exceptions and unresolved questions across the selected dated encounters; a helpful incident alone does not establish sustained progress. Evidence defaults to This session, while Recent sessions can include the current encounter plus up to two previous transcript-backed sessions. Optional emphasis or instruction is used for that generation only.',
         'Successful Generate summary creates or updates an editable draft in that client\'s Documents. After generation the chosen approach and evidence scope are shown beside the summary; Change reopens the compact options without leaving Clinical Workspace. Open in Client Documents takes you to the saved document. Edits in this session screen are saved after a short pause; a save error means you should not assume the latest wording was retained.',
         'The separate client document composer remains a different workflow for a polished client-facing document. Generate client summary puts draft text into the composer, and you then choose Save Draft or Finalise PDF. For continuity, this composer prefers reviewed Session Captures but can also use existing transcript-backed session summaries when older sessions have no capture. Always use the saving behaviour of the screen you are actually working in.'
       ] },

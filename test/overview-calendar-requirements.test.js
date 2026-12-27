@@ -16,15 +16,15 @@ test('Overview view requirements', async () => {
   assert.match(overview, /event.clientName/)
   assert.match(overview, /formatStatus\(event.status\)/)
   assert.match(overview, /Open client/)
-  assert.match(overview, /Clinical Workspace/)
+  assert.match(overview, /Add appointment notes/)
   assert.match(overview, /View calendar →/)
 
-  // Session entry must create/resume a real session before routing.
-  assert.match(overview, /createOrResumeSession\(event\.clientId\)/)
-  assert.match(overview, /sessionId: session\.id/)
+  // Appointment notes navigation must not create records before explicit confirmation.
+  assert.match(overview, /noteAt:new Date\(event\.start\)\.toISOString\(\)/)
+  assert.match(overview, /tab:'Session history'/)
   assert.doesNotMatch(overview, /sessions\/\$\{event\.id\}/)
   assert.match(overview, /startingEventId/)
-  assert.match(overview, /Couldn’t open the session workspace\. Please try again\./)
+  assert.match(overview, /Couldn’t open session notes\. Please try again\./)
 
   assert.match(overview, /Continue working/)
   assert.match(overview, /pendingWork/)
@@ -63,15 +63,15 @@ test('Calendar view requirements', async () => {
   assert.match(calendar, /selectedEventId === event\.id/)
   assert.match(calendar, /selectAppointment\(event, \$event\)/)
   assert.match(calendar, /Open Client/)
-  assert.match(calendar, /Clinical Workspace/)
+  assert.match(calendar, /Add appointment notes/)
   assert.match(calendar, /:to="`\/clients\/\${selectedEvent\.clientId}`"/)
 
-  // Session entry must create/resume a real session before routing.
-  assert.match(calendar, /createOrResumeSession\(event\.clientId\)/)
-  assert.match(calendar, /sessionId: session\.id/)
+  // Appointment notes navigation must not create records before explicit confirmation.
+  assert.match(calendar, /noteAt:new Date\(event\.start\)\.toISOString\(\)/)
+  assert.match(calendar, /tab:'Session history'/)
   assert.doesNotMatch(calendar, /sessions\/\$\{selectedEvent\.originalId\}/)
   assert.match(calendar, /startingEventId/)
-  assert.match(calendar, /Couldn’t open the session workspace\. Please try again\./)
+  assert.match(calendar, /Couldn’t open session notes\. Please try again\./)
 
   assert.match(calendar, /window\.addEventListener\(\s*['"]keydown['"],\s*handleGlobalEsc\s*\)/)
   assert.match(calendar, /@click="selectedEventId = null"/)

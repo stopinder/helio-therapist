@@ -12,7 +12,7 @@ test('ClientWorkspace does not render institutional tabs', async () => {
 test('ClientWorkspace opens on the next-session briefing with dedicated section navigation', () => {
   assert.ok(clientWorkspaceSource.includes("activeWorkspaceSection=ref('now')"))
   const tabs = clientWorkspaceSource.match(/const workspaceSections = \[([^\]]+)\]/)[1]
-  assert.deepEqual([...tabs.matchAll(/label:'([^']+)'/g)].map(match => match[1]), ['Overview', 'Sessions', 'Documents'])
+  assert.deepEqual([...tabs.matchAll(/label:'([^']+)'/g)].map(match => match[1]), ['Overview', 'Session history', 'Reflect', 'Documents'])
   assert.match(clientWorkspaceSource, /section === 'therapy' \? 'now' : section/)
   assert.match(clientWorkspaceSource, /current && result.safe === true/)
   assert.doesNotMatch(clientWorkspaceSource, /Recent sessions/)
