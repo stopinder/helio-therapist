@@ -344,7 +344,7 @@
         </p>
 
         <button
-            @click="loadData"
+            @click="refreshEvents"
             class="button-primary "
         >
           Retry
@@ -442,7 +442,7 @@
                 </div>
 
                 <div class="text-ink-secondary">
-                  {{ formatTime(event.start) }} – {{ formatTime(event.end) }}
+                  {{ formatTime(event.start) }}{{ event.endTimeEstimated ? ' · End time unavailable' : ' – ' + formatTime(event.end) }}
                 </div>
 
                 <div
@@ -1275,6 +1275,7 @@ function hasLaterEvents() {
 }
 
 function formatTime(date) {
+  if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return 'Time unavailable'
   return new Intl.DateTimeFormat(
       'en-GB',
       {

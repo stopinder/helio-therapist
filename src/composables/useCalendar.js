@@ -98,7 +98,7 @@ export function useCalendar() {
         if (eventsRes.ok) {
           const eventsData = await eventsRes.json()
           if(signal.aborted)return
-          const newEvents = eventsData.events || []
+          const newEvents = Array.isArray(eventsData.events) ? eventsData.events.filter(e => e && typeof e === 'object') : []
           
           // Merge strategy: replace events in the fetched range, keep others
           const merged = new Map()
@@ -203,13 +203,17 @@ export function useCalendar() {
       const startTime = event.allDay && typeof event.start === 'string' && event.start.length === 10
         ? new Date(event.start + 'T00:00:00')
         : new Date(event.start)
-      const endTime = event.allDay && typeof event.end === 'string' && event.end.length === 10
+      const parsedEnd = event.allDay && typeof event.end === 'string' && event.end.length === 10
         ? new Date(event.end + 'T00:00:00')
         : new Date(event.end)
       
-      if (isNaN(startTime.getTime())) return null
+      if (!event.start || !Number.isFinite(startTime.getTime())) return null
+      // Some calendar providers omit or return an invalid end. Keep the date
+      // visible without allowing a malformed event to crash the entire view.
+      const endTimeEstimated = !event.end || !Number.isFinite(parsedEnd.getTime()) || parsedEnd <= startTime
+      const endTime = endTimeEstimated ? new Date(startTime.getTime() + (event.allDay ? 24 * 60 : 50) * 60000) : parsedEnd
 
-      const title = (event.summary || '').trim()
+      const title = String(event.summary || '').trim()
       const matchedClientId=byName.get(title.toLowerCase()) ?? null
       if(matchedClientId && nativeSlots.has(matchedClientId+'@'+startTime.getTime()))return null
 
@@ -222,6 +226,7 @@ export function useCalendar() {
         start: startTime,
         end: endTime,
         allDay: !!event.allDay,
+        endTimeEstimated,
         status: 'external',
         type: 'External',
         isEligibleForStart: false,
