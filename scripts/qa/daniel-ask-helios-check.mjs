@@ -1,5 +1,5 @@
 // Explicit preview-only check. Fixed fictional sample, no client/account reads or allowance writes.
-if (process.env.VERCEL_ENV !== 'preview' || !['codex/ask-helios-terra','codex/competitive-readiness'].includes(process.env.VERCEL_GIT_COMMIT_REF)) process.exit(0);
+if (process.env.VERCEL_ENV !== 'preview' || !['codex/ask-helios-terra','codex/competitive-readiness','codex/competitive-capture-hardening'].includes(process.env.VERCEL_GIT_COMMIT_REF)) process.exit(0);
 const { spawnSync } = await import('node:child_process');
 const tests = spawnSync(process.execPath, ['--test', 'test/ai-execution.test.js', 'test/free-ai-budget.test.js', 'test/ask-helios-budget-allowance.test.js', 'test/ask-helios-clinical.test.js', 'test/ask-helios-prompt-quality.test.js', 'test/ask-helios-research-queries.test.js'], {stdio:'inherit'});
 if (tests.status !== 0) throw new Error('Ask Helios regression tests failed');

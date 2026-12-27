@@ -254,7 +254,7 @@ export function useCalendar() {
   const upcomingEvents = computed(() => {
     const now = new Date()
     return normalizedEvents.value
-      .filter(event => event.start > now)
+      .filter(event => !event.allDay && event.start > now)
       .sort((a, b) => a.start - b.start)
   })
 

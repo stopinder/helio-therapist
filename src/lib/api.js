@@ -1,6 +1,7 @@
 import { supabase } from './supabase.js'
 
 export async function authenticatedFetch(url, options = {}, retryCount = 0) {
+  const { preserveLocalWork = false, ...fetchOptions } = options
   const { data, error } = await supabase.auth.getSession()
   if (error) throw error
 
@@ -12,12 +13,13 @@ export async function authenticatedFetch(url, options = {}, retryCount = 0) {
   const headers = new Headers(options.headers || {})
   headers.set('Authorization', `Bearer ${accessToken}`)
 
-  const response = await fetch(url, { ...options, headers })
+  const response = await fetch(url, { ...fetchOptions, headers })
 
   // Supabase REST API also returns 401 for expired tokens
   if (response.status === 401 && retryCount < 1) {
     const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession()
     if (refreshError || !refreshData.session) {
+      if (preserveLocalWork) throw new Error('Authentication expired. Your audio and completed segments remain in this tab; save a local copy before leaving.')
       await supabase.auth.signOut()
       window.dispatchEvent(new CustomEvent('helios-session-expired', { 
         detail: { message: 'Your session has expired. Please sign in again.' } 

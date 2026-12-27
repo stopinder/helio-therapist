@@ -5,7 +5,7 @@ import * as mm from 'music-metadata';
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_AUDIO_SECONDS = 120;
-const SUPPORTED_AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4']);
+const SUPPORTED_AUDIO_TYPES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/wav']);
 
 /**
  * Server-validated audio duration using music-metadata.
@@ -116,7 +116,7 @@ export default async function handler(req, res) {
       throw error;
     }
 
-    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 90000, maxRetries: 0 });
     const file = await toFile(audio, `dictation.${mimeType.split('/')[1]}`, { type: mimeType });
     const result = await client.audio.transcriptions.create({ model, file });
     return res.status(200).json({

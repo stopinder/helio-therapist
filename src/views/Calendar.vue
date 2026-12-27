@@ -94,7 +94,7 @@
                   @keydown.enter.stop="selectAppointment(event, $event)"
                   @keydown.space.prevent.stop="selectAppointment(event, $event)"
                   role="button"
-                  :aria-label="`Appointment with ${event.clientName}`"
+                  :aria-label="event.source === 'google' ? `Calendar event: ${event.clientName}` : `Appointment with ${event.clientName}`"
                   tabindex="0"
                   class="group p-inline-sm rounded-control cursor-pointer transition-colors border focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
                   :class="
@@ -115,7 +115,7 @@
                     </div>
 
                     <div class="text-caption text-ink-muted truncate">
-                      {{ formatTime(event.start) }} · {{ event.type }}
+                      {{ event.allDay ? 'All day' : formatTime(event.start) }} · {{ event.source === 'google' ? 'Calendar event' : event.type }}
                     </div>
                   </div>
                 </div>
@@ -144,7 +144,7 @@
                   @keydown.enter.stop="selectAppointment(event, $event)"
                   @keydown.space.prevent.stop="selectAppointment(event, $event)"
                   role="button"
-                  :aria-label="`Appointment with ${event.clientName}`"
+                  :aria-label="event.source === 'google' ? `Calendar event: ${event.clientName}` : `Appointment with ${event.clientName}`"
                   tabindex="0"
                   class="group p-inline-sm rounded-control cursor-pointer transition-colors border focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
                   :class="
@@ -427,7 +427,7 @@
                   @keydown.enter.stop="selectAppointment(event, $event)"
                   @keydown.space.prevent.stop="selectAppointment(event, $event)"
                   role="button"
-                  :aria-label="`Appointment with ${event.clientName}`"
+                  :aria-label="event.source === 'google' ? `Calendar event: ${event.clientName}` : `Appointment with ${event.clientName}`"
                   tabindex="0"
                   class="absolute rounded-control border text-caption leading-tight p-2 transition-all overflow-hidden select-none group focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
                   :style="getEventStyle(event, overlappingStyles[event.id], hourHeight, 0)"
@@ -442,7 +442,7 @@
                 </div>
 
                 <div class="text-ink-secondary">
-                  {{ formatTime(event.start) }}{{ event.endTimeEstimated ? ' · End time unavailable' : ' – ' + formatTime(event.end) }}
+                  {{ event.allDay ? 'All day' : formatTime(event.start) + (event.endTimeEstimated ? ' · End time unavailable' : ' – ' + formatTime(event.end)) }}
                 </div>
 
                 <div
@@ -534,7 +534,7 @@
                       @keydown.enter.stop="selectAppointment(event, $event)"
                       @keydown.space.prevent.stop="selectAppointment(event, $event)"
                       role="button"
-                      :aria-label="`Appointment with ${event.clientName}`"
+                      :aria-label="event.source === 'google' ? `Calendar event: ${event.clientName}` : `Appointment with ${event.clientName}`"
                       tabindex="0"
                       class="absolute rounded-control border text-caption leading-tight p-1 transition-all overflow-hidden select-none group focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
                       :style="getEventStyle(event, overlappingStyles[event.id], hourHeight, 0)"
@@ -606,7 +606,7 @@
                     @keydown.enter.stop="selectAppointment(event, $event)"
                     @keydown.space.prevent.stop="selectAppointment(event, $event)"
                     role="button"
-                    :aria-label="`Appointment with ${event.clientName}`"
+                    :aria-label="event.source === 'google' ? `Calendar event: ${event.clientName}` : `Appointment with ${event.clientName}`"
                     tabindex="0"
                     class="px-1.5 py-0.5 rounded-pill text-caption font-medium truncate border focus-visible:ring-2 focus-visible:ring-action-primary outline-none"
                     :class="[
@@ -618,7 +618,7 @@
                       : ''
                   ]"
                 >
-                  {{ formatTime(event.start) }} {{ event.clientName }}
+                  {{ event.allDay ? 'All day' : formatTime(event.start) }} {{ event.clientName }}
                 </div>
 
                 <div

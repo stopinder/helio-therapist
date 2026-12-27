@@ -15,7 +15,7 @@ import PublicPageShell from '../components/PublicPageShell.vue'
         <div><dt class="font-semibold">Independent certification · not evidenced here</dt><dd>Helios does not claim independent SOC 2 or ISO 27001 certification, an external penetration test, or a verified recovery time on this page.</dd></div>
         <div><dt class="font-semibold">Processing arrangements · confirm before use</dt><dd>Request the current data processing agreement, subprocessor list, hosting region, retention and deletion arrangements and available security evidence from <a class="text-action-link underline" href="mailto:hello@helio.works?subject=Helios%20security%20and%20processing%20enquiry">hello@helio.works</a>. Do not include client information in your enquiry.</dd></div>
       </dl>
-      <p class="mt-3">These descriptions are not a substitute for your own practice’s confidentiality and data protection assessment.</p>
+      <p class="mt-3">Before undertaking an assurance review, request evidence of access isolation tests, encryption and key management, backup restoration tests, retention and deletion tests, incident response arrangements and independent penetration testing. No independent audit results are presented here. These descriptions are not a substitute for your own practice’s confidentiality and data protection assessment.</p>
     </section>
     <section>
       <h2 class="type-subsection">Where your information goes</h2>
@@ -33,6 +33,7 @@ import PublicPageShell from '../components/PublicPageShell.vue'
     <section>
       <h2 class="type-subsection">AI and dictation</h2>
       <p class="mt-2">When you use AI, relevant material can be sent to OpenAI through the Helios server. Dictation involves sending audio for transcription. API content is excluded from model training by default. Processing may involve retention. Remove unnecessary identifiers before starting.</p>
+      <p class="mt-2">When using session audio (if available), the microphone recording or selected file stays in the current browser tab until you choose transcription. Individual audio segments are then sent through the authenticated Helios endpoint to OpenAI. A transcript remains a draft until you explicitly import it; raw audio is not added to the client record by this workflow. The tab is not a secure long-term audio store. Any local downloads are your responsibility.</p>
       <RouterLink class="text-action-link underline" to="/ai-data">Read about AI processing and usage data</RouterLink>
     </section>
     <section>

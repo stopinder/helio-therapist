@@ -1,4 +1,5 @@
 <script setup>
+import { buildPaymentReminder } from '../lib/paymentReminder.js'
 import {money} from '../lib/paymentMoney.js'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
@@ -159,6 +160,9 @@ const totals = computed(() => {
     }
   return result
 })
+const reminderDraft=ref(''), reminderStatus=ref('')
+function prepareReminder(r){reminderDraft.value=buildPaymentReminder(r, !!link(r))||'';reminderStatus.value=''}
+async function copyPaymentReminder(){try{await navigator.clipboard.writeText(reminderDraft.value);reminderStatus.value='Draft copied. Review and choose the correct recipient before sending.'}catch{reminderStatus.value='Copy unavailable. Select and copy the text manually.'}}
 function edit(r) {
   const possible = report.value.clients.filter(
     (c) => r.email && c.email?.toLowerCase() === r.email.toLowerCase(),
@@ -339,6 +343,7 @@ function download() {
         </button>
         <button class="button-secondary" type="button" @click="editing = null">Cancel</button>
       </form>
+      <section v-if="reminderDraft" class="rounded-panel border border-border-muted p-4 space-y-3"><h2 class="text-body font-semibold">Payment reminder draft</h2><p class="text-body-sm">Check the current balance and recipient before sending. Helios does not send this message or issue an invoice.</p><textarea v-model="reminderDraft" aria-label="Payment reminder draft" class="control-field min-h-32 ph-no-capture"></textarea><div class="flex flex-wrap gap-2"><button type="button" class="button-primary" @click="copyPaymentReminder">Copy draft</button><button type="button" class="button-secondary" @click="reminderDraft=''">Close</button></div><p role="status">{{ reminderStatus }}</p></section>
       <div
         class="overflow-x-auto rounded-panel bg-surface-elevated"
       >
@@ -383,6 +388,7 @@ function download() {
                 <button class="button-secondary" v-if="r.customer && !sample && !direct" @click="edit(r)">
                   {{ link(r) ? 'Edit link' : 'Link client' }}
                 </button>
+                <button v-if="!sample && !direct && buildPaymentReminder(r, !!link(r))" class="button-secondary ml-2" type="button" @click="prepareReminder(r)">Draft reminder</button>
               </td>
             </tr>
           </tbody>
