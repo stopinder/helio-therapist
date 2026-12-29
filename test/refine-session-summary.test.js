@@ -45,6 +45,6 @@ test('exercise is always a proposed future option and cannot be presented as com
 });
 test('source evidence and approved editorial instruction share a validated provenance map',()=>{
  assert.match(api,/const approvedGuidance = refinementRequest\.trim\(\)/);
- assert.match(api,/buildClinicalIntelligenceEvidenceMap\(\{captures:selectedCaptures,careItems:careItems\|\|\[\],therapistGuidance:approvedGuidance\}\)/);
+ assert.match(api,/buildClinicalIntelligenceEvidenceMap\(\{captures:selectedCaptures,careItems:clientCopy\?\[\]:careItems\|\|\[\],therapistGuidance:approvedGuidance\}\)/);
  assert.match(api,/therapistGuidance:approvedGuidance,refinementRequest,previousDraft,summaryOptions/);
 });

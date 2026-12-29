@@ -117,14 +117,23 @@ export async function searchResearchDetailed(query, options = {}) {
 }
 // Compatibility for other existing research callers. Main orchestration uses the
 // detailed result so partial outages cannot masquerade as an evidence gap.
-export async function searchResearch(query) {
-  const { records, providers } = await searchResearchDetailed(query);
+export async function searchResearch(query, options = {}) {
+  const { records, providers } = await searchResearchDetailed(query, options);
   if (providers.every(p => p.status === 'failed')) throw Object.assign(new Error('All research providers failed'), { status: 502 });
-  const unique = new Map();
+  const unique = [];
   for (const r of records) {
-    const key = r.pmid || r.doi?.toLowerCase() || r.pmcid || r.title.toLowerCase();
-    const old = unique.get(key);
-    if (!old || (r.abstract || '').length > (old.abstract || '').length) unique.set(key, r);
+    const ids = record => [record.pmid && 'pmid:' + record.pmid, record.doi && 'doi:' + record.doi.toLowerCase(), record.pmcid && 'pmcid:' + record.pmcid.toUpperCase()].filter(Boolean);
+    const keys = ids(r);
+    const index = unique.findIndex(old => {
+      const other = ids(old);
+      return keys.some(key => other.includes(key)) || (!keys.length && !other.length && r.title.toLowerCase() === old.title.toLowerCase());
+    });
+    if (index < 0) unique.push(r);
+    else {
+      const old = unique[index];
+      const best = (r.abstract || '').length > (old.abstract || '').length ? r : old;
+      unique[index] = { ...best, pmid: best.pmid || old.pmid || r.pmid, doi: best.doi || old.doi || r.doi, pmcid: best.pmcid || old.pmcid || r.pmcid };
+    }
   }
-  return [...unique.values()].slice(0, 10);
+  return unique.slice(0, 10);
 }

@@ -30,9 +30,9 @@ test('AI reflection API remains owned-reflection scoped while allowing reviewed 
   assert.match(reflectApi, /buildReflectionInput\(\{ \.\.\.reflection, body: reflectionBody, theme: reflectionTheme \}, clientContext\)/)
 })
 
-test('dictation remains transient server-side and returns text only', () => {
+test('dictation remains transient server-side and returns text with allowance metadata', () => {
   assert.match(transcribeApi, /audio\.transcriptions\.create/)
-  assert.match(transcribeApi, /return res\.status\(200\)\.json\(\{ success: true, text:/)
+  assert.match(transcribeApi, /return res\.status\(200\)\.json\(\{\s*success: true,\s*text:/)
   assert.doesNotMatch(transcribeApi, /supabase\s*\.\s*from\(/)
   assert.doesNotMatch(transcribeApi, /\.from\(['"](?:private_reflections|sessions|clients)['"]\)/)
   assert.doesNotMatch(transcribeApi, /storage\./)

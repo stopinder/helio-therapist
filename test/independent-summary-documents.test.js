@@ -30,6 +30,7 @@ test('replacement displays one reading surface and saved comparison is optional'
   assert.match(workspace,/v-if="!pendingSummary" ref="summaryDisplayedDocument"/);
   assert.match(workspace,/data-testid="compare-saved-version"/);
   assert.doesNotMatch(workspace,/data-testid="summary-more-actions"/);
-  assert.match(workspace,/>Regenerate<\/button>/);
-  assert.match(workspace,/>Open in Client Documents<\/RouterLink>/);
+  assert.match(workspace,/summaryDocument\?\.content\?\.body \? 'Regenerate summary'/);
+  assert.match(workspace,/summaryDocument\?\.status !== 'completed' && \(showSummaryOptions/);
+  assert.match(workspace,/query:\{document:summaryDocument\.id\}\}[^>]*>Documents<\/RouterLink>/);
 });

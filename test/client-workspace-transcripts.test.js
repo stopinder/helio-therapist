@@ -21,7 +21,7 @@ test('client transcript panel only renders transcripts assigned to the current c
 })
 
 test('Transcript Inbox only requires client assignment', () => {
-  assert.match(transcriptInboxSource, /Assign & open Clinical Workspace/)
+  assert.match(transcriptInboxSource, /Assign & open/)
   assert.match(transcriptInboxSource, /clearAttention:true/)
   assert.match(transcriptInboxSource, /isConfirmedAssignment\(data\.transcript,current\.id,clientId\)/)
   assert.doesNotMatch(transcriptInboxSource, /<h2>Session<\/h2>/)

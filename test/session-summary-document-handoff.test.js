@@ -7,8 +7,8 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 test('session summary links to its exact client document and finalised summaries are read-only', async () => {
   const source = await read('../src/views/SessionWorkspace.vue');
 
-  assert.match(source, /Open in Client Documents/);
-  assert.match(source, /query: \{ document: summaryDocument\.id \}/);
+  assert.match(source, />Documents<\/RouterLink>/);
+  assert.match(source, /query:\s*\{\s*document:\s*summaryDocument\.id\s*\}/);
   assert.match(source, /summaryDocument\.status !== 'completed'/);
   assert.match(source, /summaryDocument\.value\?\.status === 'completed'/);
 });

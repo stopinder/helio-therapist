@@ -1,4 +1,5 @@
 import assert from 'node:assert';
+import { researchFixture } from './fixtures/research-provider-fixture.js';
 import { searchResearch } from '../api/_lib/research-retrieval.js';
 import { buildResearchAssistantPrompt, parseResearchResponse, validateAndFormatReferences } from '../api/_lib/ai-research.js';
 
@@ -6,9 +7,10 @@ async function testRetrievalQuality() {
   console.log('Testing research retrieval quality...');
 
   // Test 1: Deduplication
-  const results = await searchResearch('CBT for depression');
+  const results = await searchResearch('CBT for depression', researchFixture());
   console.log(`Found ${results.length} results for 'CBT for depression'`);
   
+  assert.equal(results.length, 1, 'Cross-provider DOI matches must deduplicate');
   const seenIds = new Set();
   results.forEach(r => {
     assert.ok(!seenIds.has(r.id), `Duplicate ID found: ${r.id}`);
@@ -38,15 +40,9 @@ async function testRetrievalQuality() {
 
 async function testFaultTolerance() {
   console.log('Testing retrieval fault tolerance...');
-  // This is a sanity check that searchResearch doesn't throw when one provider is potentially blocked or fails
-  // We can't easily mock fetch globally here without impact, but we can verify it returns an array even on failures
-  try {
-    const results = await searchResearch('!!! invalid query !!!');
-    assert.ok(Array.isArray(results), 'Should return an array even for invalid queries');
-    console.log('✓ Handled invalid/empty search gracefully');
-  } catch (e) {
-    assert.fail('searchResearch should not throw');
-  }
+  assert.equal((await searchResearch('depression', researchFixture({ failPubMed: true }))).length, 1);
+  assert.deepEqual(await searchResearch('empty query', researchFixture({ empty: true })), []);
+  await assert.rejects(searchResearch('depression', researchFixture({ failPubMed: true, failEurope: true })), {status:502});
 }
 
 async function testCitationIntegrity() {

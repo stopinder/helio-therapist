@@ -23,16 +23,17 @@ test('reserveDictationUsage uses public gateway', async () => {
   const supabase = mockSupabase({
     reserve_dictation_usage: (params, options) => {
       assert.strictEqual(options, undefined);
-      return { data: null, error: null };
+      return { data: { plan: 'free', periodStart: '2026-11-01', secondsUsed: 30, secondsLimit: 3600, secondsRemaining: 3570 }, error: null };
     }
   });
 
-  await reserveDictationUsage({
+  const allowance = await reserveDictationUsage({
     userId: 'user-1',
     durationSeconds: 30,
     supabase
   });
 
+  assert.equal(allowance.secondsRemaining, 3570);
   assert.equal(supabase.calls.length, 1);
   assert.equal(supabase.calls[0].fn, 'reserve_dictation_usage');
 });

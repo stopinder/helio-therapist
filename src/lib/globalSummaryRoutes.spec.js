@@ -56,7 +56,7 @@ describe('confirmed note-only encounter summaries',()=>{
     expect(res.payload.data.sources[0]).toMatchObject({hasTranscript:false,hasZoomSummary:true});
     expect(res.payload.data.reviewCautions[0]).toContain('therapist-confirmed imported Zoom note');
     expect(runTextAI.mock.calls[1][0].messages[0].content).toContain('keep unsupported sections empty');
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('reports a summary generation failure after repeat ambiguity without restarting identity review',async()=>{
@@ -67,7 +67,7 @@ describe('confirmed note-only encounter summaries',()=>{
     expect(res.payload.error).toMatchObject({code:'AI_RESPONSE_UNVERIFIED'});
     expect(res.payload.error.message).toContain('Your source review is saved');
     expect(runTextAI).toHaveBeenCalledTimes(2);
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('still requires confirmation before retrying an ambiguous note-only source',async()=>{
@@ -77,7 +77,7 @@ describe('confirmed note-only encounter summaries',()=>{
     expect(res.statusCode).toBe(200);
     expect(res.payload.data.outcome).toBe('needs_review');
     expect(runTextAI).toHaveBeenCalledTimes(1);
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 });
 
@@ -96,7 +96,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     const packets=runTextAI.mock.calls.map(([request])=>JSON.parse(request.messages[1].content));
     expect(packets[0].sourceBlocks[0]).toMatchObject({transcript:text,zoom_note:rows.zoom_transcripts[0].zoom_generated_summary});
     for(const packet of packets.slice(1))expect(packet.sourceBlocks[0]).toMatchObject({transcript:text,zoom_note:''});
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
     expect(rows.zoom_transcripts[0].source_review.state).toBe('confirmed');
   });
 
@@ -108,7 +108,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     expect(res.payload.data.outcome).toBe('ready');
     expect(runTextAI).toHaveBeenCalledTimes(3);
     for(const [request] of runTextAI.mock.calls.slice(1))expect(JSON.parse(request.messages[1].content).sourceBlocks[0]).toMatchObject({transcript:text,zoom_note:''});
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('reports the attached transcript and failed stage without clearing saved review or draft',async()=>{
@@ -121,7 +121,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     expect(res.payload.error.message).not.toContain('Add the original transcript');
     expect(res.payload.error.diagnosticCode).toBe('SS_RETRY_REVIEW_UNVERIFIED');
     expect(rows).toEqual(before);
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('rejects a generation request for an older displayed source version before calling the model',async()=>{
@@ -129,7 +129,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     expect(res.statusCode).toBe(409);
     expect(res.payload.error.code).toBe('SOURCE_CHANGED');
     expect(runTextAI).not.toHaveBeenCalled();
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('uses the pinned displayed source and returns its matching version in the draft manifest',async()=>{
@@ -153,7 +153,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     const res=await invoke(directHandler,{clientId,sessionId,transcriptId});
     expect(res.payload.error.diagnosticCode).toBe('SS_RETRY_UNAVAILABLE');
     expect(JSON.stringify(res.payload)).not.toContain('Synthetic private provider detail');
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('does not accept a malformed retry or repair as a ready draft',async()=>{
@@ -163,7 +163,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     expect(res.payload.error.diagnosticCode).toBe('SS_RETRY_INVALID');
     expect(res.payload.data).toBeUndefined();
     expect(runTextAI).toHaveBeenCalledTimes(3);
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('rejects truncated retry output even if the partial response happens to parse',async()=>{
@@ -172,7 +172,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     const res=await invoke(directHandler,{clientId,sessionId,transcriptId});
     expect(res.payload.error.diagnosticCode).toBe('SS_RETRY_TRUNCATED');
     expect(runTextAI).toHaveBeenCalledTimes(2);
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('sends confirmed exact passages as review context and retains a draft when editorial review repeats them',async()=>{
@@ -186,7 +186,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     expect(res.payload.data.outcome).toBe('ready');
     expect(res.payload.data.qualityReview.sourceReviewDecision).toBe('retained_confirmed_transcript_draft');
     expect(JSON.parse(runTextAI.mock.calls[0][0].messages[1].content).sourceBlocks[0].confirmedPrimaryPassages).toEqual([{sourceId,sourceType:'transcript',quote:text,startLine:3,endLine:3}]);
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('never retains an original with a blocking unrequested addition after an unverified editorial concern',async()=>{
@@ -197,7 +197,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     const res=await invoke(directHandler,{clientId,sessionId,transcriptId});
     expect(res.statusCode).toBe(422);
     expect(res.payload.error.code).toBe('SUMMARY_ADDITION_NOT_VERIFIED');
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('does not apply the editorial fallback to a draft that still used a secondary note',async()=>{
@@ -205,7 +205,7 @@ describe('confirmed transcript-backed encounter failures',()=>{
     const res=await invoke(directHandler,{clientId,sessionId,transcriptId});
     expect(res.statusCode).toBe(502);
     expect(res.payload.error.diagnosticCode).toBe('SS_EDITORIAL_REVIEW_UNVERIFIED');
-    expect(db.rpc).not.toHaveBeenCalled();
+    expect(db.rpc.mock.calls.every(([name, args])=>name==='resolve_transcript_roles' && args.p_owner===userId && args.p_ids.every(id=>id===transcriptId))).toBe(true);
   });
 
   it('logs fixed codes and flags rather than clinical content or source identifiers',async()=>{
@@ -226,7 +226,7 @@ for(const [route,handler,extra] of [['encounter',directHandler,{sessionId,transc
     const res=await invoke(handler,{clientId,...extra,lens,summaryOptions:{audience:'shared'}});
     expect(res.statusCode).toBe(200);expect(res.payload.data.outcome).toBe('ready');expect(runTextAI).toHaveBeenCalledTimes(1);
     expect(runTextAI.mock.calls[0][0].messages[0].content).toContain(SUMMARY_POLICY_VERSION);
-    expect(runTextAI.mock.calls[0][0].messages[0].content).toContain('Address both/all consistently');
+    expect(runTextAI.mock.calls[0][0].messages[0].content).toContain('Attribute differences fairly');
     expect(res.payload.data.resourceSelection).toBeNull();expect(res.payload.data.draft.body).toBe(renderClientSessionSummary(output().sections,lens,route === 'encounter' ? 'session_summary' : 'across_session_review'));
     expect(res.payload.data.qualityReview.kind).toBe('mechanical_editorial_checks');
   });

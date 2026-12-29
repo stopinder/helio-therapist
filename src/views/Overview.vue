@@ -34,6 +34,7 @@
                     </div>
                     <div v-else-if="zoomImportResult?.success" class="flex flex-col gap-1">
                       <span>{{ zoomImportResult.count }} note{{ zoomImportResult.count === 1 ? '' : 's' }} imported.</span>
+                      <span v-if="zoomImportResult.refreshed">{{ zoomImportResult.refreshed }} existing Zoom note{{ zoomImportResult.refreshed === 1 ? ' refreshed.' : 's refreshed.' }}</span>
                       <div v-if="zoomImportResult.count === 1" class="flex">
                         <router-link v-if="zoomImportResult.imports[0].matched" :to="{ name: 'SessionWorkspace', params: { clientId: zoomImportResult.imports[0].clientId, sessionId: zoomImportResult.imports[0].sessionId } }" class="text-action-link hover:underline">Open session →</router-link>
                         <router-link v-else :to="`/transcripts?transcript=${zoomImportResult.imports[0].transcriptId}`" class="text-action-link hover:underline">View transcript →</router-link>
@@ -191,6 +192,7 @@ async function checkZoomNotes() {
       zoomImportResult.value = { 
         success: true, 
         count: data.imported || 0,
+        refreshed: data.refreshed || 0,
         imports: data.imports || []
       }
       void loadData()
