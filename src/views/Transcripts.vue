@@ -27,7 +27,7 @@
             <button type="button" class="inbox-control" @click="goBack">← Back</button>
           </div>
           <div class="inbox-import-actions">
-            <button type="button" class="button-secondary" :disabled="checkingZoom || importing" @click="checkZoomNotes">{{ checkingZoom ? 'Checking Zoom…' : 'Check Zoom Notes' }}</button>
+            <button type="button" class="button-primary" :disabled="checkingZoom || importing" :aria-busy="checkingZoom" @click="checkZoomNotes">{{ checkingZoom ? 'Importing Zoom notes…' : 'Import Zoom notes' }}</button>
             <button v-if="!showSessionAudio" type="button" class="button-secondary" :disabled="importing || !!pastedTranscript.trim()" @click="showPasteImport=false;showSessionAudio=true">Session audio</button>
             <button type="button" class="button-secondary" :disabled="importing || showSessionAudio" :aria-expanded="showPasteImport" @click="togglePasteImport">{{ showPasteImport ? 'Close paste' : 'Paste transcript' }}</button>
             <input ref="fileInput" class="sr-only" type="file" accept=".vtt,.txt,text/vtt,text/plain" @change="importTranscriptFile" />
