@@ -45,9 +45,10 @@ test('legacy raw text notes are not silently used as structured evidence',()=>{
 });
 test('Clinical Record UI has explicit source acceptance and review gates',()=>{
   const ui=fs.readFileSync(new URL('../src/components/workspace/ClinicalSummaryTab.vue',import.meta.url),'utf8');
-  assert.match(ui,/Prepare from existing material/);
-  assert.match(ui,/Ask Helios: presenting concerns/);
-  assert.match(ui,/View supporting passages/);
+  assert.match(ui,/Add from reviewed session capture/);
+  assert.match(ui,/reviewedCapture && status === 'draft'/);
+  assert.match(ui,/@click="useCaptureField\(key\)"/);
+  assert.match(ui,/v-model="evidenceReviewed"/);
   assert.match(ui,/aiSuggestionProvenance/);
   assert.match(ui,/hasAcceptedSuggestions && !evidenceReviewed/);
   assert.match(ui,/@input="onClinicalFieldEdited\(key\)"/);
