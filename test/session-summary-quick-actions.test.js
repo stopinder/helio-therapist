@@ -39,7 +39,7 @@ test('saved generation settings are reused and advanced controls remain collapse
   assert.match(session, /summaryLens\.value = normalizeSummaryLens\(previousGeneration\?\.lens \|\| clientData\.preferred_summary_lens/);
   assert.match(session, /excludeEarlierZoomNotes:excludeEarlierZoomNotes\.value/);
   assert.match(session, /previousGeneration\?\.excludeEarlierZoomNotes === true/);
-  assert.match(session, /showSummaryOptions\.value = summaryUnsafe\.value \|\| !summaryDocument\.value\?\.content\?\.body/);
+  assert.match(session, /showSummaryOptions\.value = summaryUnsafe\.value \|\| !!sourceReview\.value/);
   assert.match(session, /showSummaryOptions\.value=false;showSummaryGuidance\.value=false;showRefinement\.value=false/);
 });
 

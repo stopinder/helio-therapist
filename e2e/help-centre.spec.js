@@ -16,6 +16,7 @@ async function mockWorkspace(page, signedIn = true) {
     const json = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
     if (url.hostname === 'help-test.supabase.co') {
       if (url.pathname === '/auth/v1/user') return json(user)
+      if (url.pathname === '/rest/v1/rpc/therapist_onboarding' && request.postDataJSON()?.p_action === 'status') return json({samples:[],completed:true})
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
         writes.push(url.pathname)
         return route.fulfill({ status: 409, contentType: 'application/json', body: '{"message":"Unexpected write blocked by help test"}' })
@@ -70,7 +71,7 @@ test('grouped Help, deep links and unknown article are usable', async ({ page })
   await expect(page).toHaveURL(/help\/private-reflection$/)
 
   await page.getByRole('button', { name: 'Back to Help', exact: true }).click()
-  await page.getByRole('button', { name: /Create a client summary across one session/ }).click()
+  await page.getByRole('button', { name: /Create a longitudinal clinical record or a client summary/ }).click()
   await expect(page.getByRole('heading', { name: /How the window is chosen/i })).toBeVisible()
   await expect(page).toHaveURL(/\/help\/client-summary$/)
   await page.reload()
@@ -114,7 +115,7 @@ test('Reflection draft survives contextual Help on a narrow screen', async ({ pa
   await page.setViewportSize({ width: 390, height: 844 })
   const writes = await mockWorkspace(page)
   await page.goto('/clients/' + clientId + '/sessions/' + sessionId)
-  await page.getByRole('button', { name: /Therapist reflection/ }).click()
+  await page.getByRole('button', { name: 'Reflection', exact: true }).click()
   await page.locator('#stoodOut').fill('Fictional unsaved reflection')
   const trigger = page.getByRole('button', { name: 'How Therapist Reflection works', exact: true })
   await trigger.click()
@@ -146,7 +147,7 @@ test('grouped Help fits desktop and mobile without duplicate retrieval controls'
 test('Help closes independently above a dirty document composer', async ({ page }) => {
   const writes = await mockWorkspace(page)
   await page.goto('/clients/' + clientId)
-  await page.getByRole('button', { name: /Documents, measures, resources & details/ }).click()
+  await page.getByRole('button', { name: 'Documents', exact: true }).click()
   await page.getByRole('button', { name: 'Create session summary', exact: true }).click()
   const composer = page.getByTestId('client-document-composer')
   await composer.getByPlaceholder('Document title').fill('Fictional unsaved document title')

@@ -118,7 +118,7 @@ test('Shared client summary lenses include IFS and Transactional Analysis with m
 
   assert.deepEqual(
     CLIENT_SESSION_SUMMARY_LENSES,
-    ['general', 'integrative', 'gentle_cbt', 'internal_family_systems', 'transactional_analysis']
+    ['clinical', 'integrative', 'gentle_cbt', 'internal_family_systems', 'transactional_analysis']
   );
   assert.match(clientSessionSummaryLensRule('internal_family_systems'), /Internal Family Systems \(IFS\) lens/);
   assert.match(clientSessionSummaryLensRule('internal_family_systems'), /protective intentions/);

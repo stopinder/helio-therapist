@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { researchFixture } from './fixtures/research-provider-fixture.js';
 import assert from 'node:assert';
 import { searchResearch } from '../api/_lib/research-retrieval.js';
 import { buildResearchAssistantPrompt, validateAndFormatReferences } from '../api/_lib/ai-research.js';
@@ -6,9 +7,10 @@ import { buildResearchAssistantPrompt, validateAndFormatReferences } from '../ap
 test('Ask Helios Integrity: Research Retrieval', async (t) => {
   await t.test('searchResearch returns normalized results from PubMed/Europe PMC', async () => {
     // Note: In CI we might want to mock these, but for this integrity test we check normalization
-    const results = await searchResearch('cbt for depression');
+    const results = await searchResearch('cbt for depression', researchFixture());
     assert(Array.isArray(results), 'Should return an array');
-    if (results.length > 0) {
+    assert.equal(results.length, 1);
+    {
       const first = results[0];
       assert(first.id, 'Result should have an ID');
       assert(first.title, 'Result should have a title');
@@ -19,7 +21,7 @@ test('Ask Helios Integrity: Research Retrieval', async (t) => {
 
   await t.test('searchResearch deduplicates results', async () => {
     // Mocking might be needed for perfect dedupe test, but we verify the logic
-    const results = await searchResearch('depression');
+    const results = await searchResearch('depression', researchFixture());
     const ids = results.map(r => r.id);
     const uniqueIds = new Set(ids);
     assert.strictEqual(ids.length, uniqueIds.size, 'IDs should be unique');

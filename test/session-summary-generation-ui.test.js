@@ -25,30 +25,25 @@ test('SessionWorkspace presents inline summary customization before first genera
   assert.match(source, /Current encounter and up to two earlier sessions/)
   assert.match(source, /Add emphasis or instruction/)
   assert.match(source, /Generate summary/i)
-  assert.match(source, /v-if="transcript"/i)
+  assert.match(source, /v-if="transcript && !isGenerating && summaryDocument\?\.status !== 'completed'/i)
 })
 
 test('SessionWorkspace offers Regenerate only for non-finalised summary content', () => {
-  const button = source.match(/<button\b[^>]*>\s*Regenerate\s*<\/button>/i)?.[0]
-  assert.ok(button, 'Regenerate button must exist')
-  const condition = button.match(/v-if="([^"]+)"/)?.[1]
-  assert.ok(condition, 'Regenerate must have a visibility condition')
-  const isVisible = new Function('summaryDocument', `return Boolean(${condition})`)
+  // The simplified controls deliberately share a generate/regenerate action.
+  assert.match(source, /v-if="transcript && !isGenerating && summaryDocument\?\.status !== 'completed'/);
+  assert.match(source, /summaryDocument\?\.content\?\.body \? 'Regenerate summary'/);
+  assert.match(source, /@click="generateSummary" :disabled="sourceReviewNeedsTranscript \|\| isGenerating \|\| transcriptLoading \|\| !!transcriptError \|\| !transcript"/);
 
-  assert.equal(isVisible({ content: { body: 'Existing summary' }, status: 'draft' }), true)
-  assert.equal(isVisible({ content: { body: 'Finalised summary' }, status: 'completed' }), false)
-  assert.equal(isVisible({ content: { body: '' }, status: 'draft' }), false)
-  assert.equal(isVisible(null), false)
-
-  const guard = source.match(/async function generateSummary\(payload = null\)\s*\{\s*if\s*\(([^\n]+)\)\s*return;/)?.[1]
+  const guard = source.match(/async function generateSummary\(payload = null\)\s*\{\s*oversized\.value=false;\s*if\s*\(([^\n]+)\)return;/)?.[1]
   assert.ok(guard, 'Generation must retain its early-return guard')
-  const blocksGeneration = new Function('session', 'isGenerating', 'summaryDocument', 'transcript', 'transcriptLoading', 'transcriptError', 'reviewSaveBusy', `return Boolean(${guard})`)
-  const check = (document, source = { id: 'source-1' }, loading = false, error = '') => blocksGeneration({value:{id:'session-1'}},{value:false},{value:document},{value:source},{value:loading},{value:error},{value:false})
+  const blocksGeneration = new Function('sourceReviewNeedsTranscript', 'session', 'isGenerating', 'summaryDocument', 'transcript', 'transcriptLoading', 'transcriptError', 'reviewSaveBusy', `return Boolean(${guard})`)
+  const check = (document, source = { id: 'source-1' }, loading = false, error = '', needsReview = false) => blocksGeneration({value:needsReview},{value:{id:'session-1'}},{value:false},{value:document},{value:source},{value:loading},{value:error},{value:false})
   assert.equal(check({status:'completed'}), true)
   assert.equal(check({status:'draft'}), false)
   assert.equal(check({status:'draft'}, null), true)
   assert.equal(check({status:'draft'}, {id:'source-1'}, true), true)
   assert.equal(check({status:'draft'}, {id:'source-1'}, false, 'Wrong encounter'), true)
+  assert.equal(check({status:'draft'}, {id:'source-1'}, false, '', true), true)
 })
 
 test('SessionWorkspace sends the chosen approach, evidence scope and therapist guidance to AI', () => {

@@ -57,8 +57,8 @@ test('lens-specific comparison tasks differ in formulation rather than underlyin
 test('both production routes select scope-specific prompts and rendering', () => {
   for (const path of ['api/ai/session-summary.js', 'api/ai/client-session-summary.js']) {
     const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-    assert.match(source, /window === 'current' \? clientSessionSummarySystemPrompt\(lens,summaryOptions\) : clientAcrossSessionReviewSystemPrompt\(lens,summaryOptions\)/);
-    assert.match(source, /renderClientSessionSummary\(structured.sections, lens, window === 'current' \? 'session_summary' : 'across_session_review'\)/);
+    assert.match(source, /(?:clientCopy \|\| )?window === 'current' \? clientSessionSummarySystemPrompt\(lens,summaryOptions\) : clientAcrossSessionReviewSystemPrompt\(lens,summaryOptions\)/);
+    assert.match(source, /renderClientSessionSummary\(structured.sections, lens, (?:clientCopy \|\| )?window === 'current' \? 'session_summary' : 'across_session_review'\)/);
   }
 });
 
