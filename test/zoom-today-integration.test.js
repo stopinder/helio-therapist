@@ -7,11 +7,13 @@ test('Overview Today workflow integration for Zoom notes', async () => {
 
   // Requirement: Exposes a discoverable Zoom notes action
   assert.match(overview, /Zoom notes/)
-  assert.match(overview, /Check for new notes/)
+  assert.match(overview, /Import Zoom notes/)
+  assert.match(overview, /variant="primary"[^>]+@click="checkZoomNotes"/)
 
   // Put the everyday Zoom check above the schedule, with a direct Inbox route.
   assert.ok(overview.indexOf('aria-label="Zoom imports"') > 0)
-  assert.ok(overview.indexOf('aria-label="Zoom imports"') < overview.indexOf('title="Today’s schedule"'))
+  assert.ok(overview.indexOf('title="Appointments"') > 0)
+  assert.ok(overview.indexOf('aria-label="Zoom imports"') < overview.indexOf('title="Appointments"'))
   assert.match(overview, /<router-link to="\/transcripts"[^>]+>Transcript Inbox<\/router-link>/)
 
   // Requirement: Invoking it uses the existing reconcile-my-notes endpoint
