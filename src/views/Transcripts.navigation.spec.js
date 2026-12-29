@@ -41,7 +41,7 @@ describe('Transcript Inbox keeps active work intact during Zoom checks',()=>{
   it('after an explicit Zoom check, refreshes the existing Inbox instance rather than remounting it',async()=>{
     const wrapper=mount(Transcripts,{global:{stubs}});
     await flushPromises();
-    await button(wrapper,'Check Zoom Notes').trigger('click');
+    await button(wrapper,'Import Zoom notes').trigger('click');
     await flushPromises();
     expect(authenticatedFetch).toHaveBeenCalledTimes(1);
     expect(refreshCalls).toBe(1);
@@ -53,7 +53,7 @@ describe('Transcript Inbox keeps active work intact during Zoom checks',()=>{
     allowRefresh=false;
     const wrapper=mount(Transcripts,{global:{stubs}});
     await flushPromises();
-    await button(wrapper,'Check Zoom Notes').trigger('click');
+    await button(wrapper,'Import Zoom notes').trigger('click');
     await flushPromises();
     expect(refreshCalls).toBe(1);
     expect(mounts).toBe(1);
@@ -96,7 +96,7 @@ describe('Manual capture from a client',()=>{
     await wrapper.get('textarea').setValue('Fictional material');
     await button(wrapper,'Import pasted transcript').trigger('click');
     expect(button(wrapper,'Close paste').element.disabled).toBe(true);
-    expect(button(wrapper,'Check Zoom Notes').element.disabled).toBe(true);
+    expect(button(wrapper,'Import Zoom notes').element.disabled).toBe(true);
     expect(button(wrapper,'Importing…').element.disabled).toBe(true);
     resolve({ok:true,json:async()=>({duplicate:false})});await flushPromises();wrapper.unmount();
   });
