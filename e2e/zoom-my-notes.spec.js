@@ -176,4 +176,36 @@ test.describe('Zoom My Notes transcript inbox', () => {
     await page.getByRole('button', { name: 'Raw source' }).click();
     await expect(page.getByText('[00:00:01.000] Therapist: Welcome to the session.')).toBeVisible();
   });
+
+  test('imports Zoom notes from Today and Transcript Inbox with the same prominent action', async ({ page }) => {
+    await page.route('**/api/zoom/transcripts*', route => route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ transcripts: [] })
+    }));
+    let imports = 0;
+    await page.route('**/api/zoom/reconcile-my-notes', async route => {
+      expect(route.request().method()).toBe('POST');
+      imports++;
+      await route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ imported: 0, refreshed: 0, imports: [] })
+      });
+    });
+    await page.goto('/overview');
+    await performLogin(page);
+    await expect(page.getByTestId('workspace-shell')).toBeVisible({ timeout: 15000 });
+    await page.goto('/overview');
+    const today = page.getByRole('region', { name: 'Zoom imports' });
+    const importButton = today.getByRole('button', { name: 'Import Zoom notes', exact: true });
+    await expect(importButton).toBeVisible();
+    await importButton.click();
+    await expect(today.getByText('0 notes imported.')).toBeVisible();
+    expect(imports).toBe(1);
+
+    await page.goto('/transcripts');
+    const inboxButton = page.getByRole('button', { name: 'Import Zoom notes', exact: true });
+    await expect(inboxButton).toBeVisible();
+    await inboxButton.click();
+    await expect(page.getByText('Zoom Notes checked. No missing transcripts found.')).toBeVisible();
+    expect(imports).toBe(2);
+  });
 });
