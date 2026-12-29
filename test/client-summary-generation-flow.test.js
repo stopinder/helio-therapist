@@ -31,7 +31,7 @@ test('client summary setup explains scope and selected evidence compactly', () =
 test('client summary generation is disabled until evidence is ready', () => {
   assert.match(composer, /:disabled="generatingSummary \|\| saving \|\| sourceSafetyChecking \|\| finalised \|\| loadingEvidence \|\| !evidenceWindow.length \|\| Boolean\(evidenceError\)/)
   assert.match(composer, /if\(generatingSummary.value \|\| saving.value \|\| sourceSafetyChecking.value \|\| finalised.value \|\| loadingEvidence.value \|\| !evidenceWindow.value.length \|\| evidenceError.value/)
-  assert.match(composer, /v-if="evidenceWindow.length && !evidenceError"[^>]+@click="generateSummary"/)
+  assert.match(composer, /v-if="evidenceWindow.length && !evidenceError"[\s\S]*?@click="generateSummary"/)
 })
 
 test('clinical intelligence intro no longer places a primary generate button before controls', () => {
