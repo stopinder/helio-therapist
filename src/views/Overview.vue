@@ -14,28 +14,6 @@
     <router-link v-if="sampleIds.length" class="inline-flex text-action-link underline" to="/clients?practice=sample">Return to sample practice</router-link>
 
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-      <section class="lg:col-span-2 space-y-4">
-        <SectionHeader title="Appointments"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
-        <p v-if="googleError && !scheduleError" role="alert" class="type-ui text-ink-secondary">
-          Google Calendar may be incomplete.
-          <router-link v-if="googleError === 'RECONNECT_REQUIRED'" to="/settings" class="underline">Reconnect in Settings</router-link>
-          <button v-else class="underline" @click="loadData()">Retry sync</button>
-        </p>
-        <SurfaceCard v-if="scheduleError" role="alert">{{ scheduleError }} <AppButton @click="loadData()">Retry schedule</AppButton></SurfaceCard>
-        <SurfaceCard v-else-if="loading || (googleLoading && !todayEvents.length)" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
-        <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
-        <div v-else class="space-y-2.5">
-          <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap items-center justify-between gap-4 group">
-            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ event.allDay ? 'All day' : formatTime(event.start) }}</div><div v-if="!event.allDay && event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.source === 'google' ? 'Calendar event' : event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
-            <div class="flex flex-wrap items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Add appointment notes' }}</AppButton></div>
-            <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open session notes. Please try again.</p>
-          </SurfaceCard>
-        </div>
-    <TodayPayments />
-      </section>
-
-      <aside class="space-y-6">
     <section aria-label="Zoom imports" class="space-y-2">
       <SurfaceCard tone="base" compact class="bg-accent/5">
               <div class="flex flex-wrap items-center justify-between gap-3">
@@ -68,13 +46,36 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                   <router-link to="/transcripts" class="type-ui font-medium text-action-link hover:underline">Transcript Inbox</router-link>
-                  <AppButton variant="secondary" :disabled="isCheckingZoom" :aria-busy="isCheckingZoom" @click="checkZoomNotes">
-                    {{ isCheckingZoom ? 'Checking…' : 'Check for new notes' }}
+                  <AppButton variant="primary" :disabled="isCheckingZoom" :aria-busy="isCheckingZoom" @click="checkZoomNotes">
+                    {{ isCheckingZoom ? 'Importing Zoom notes…' : 'Import Zoom notes' }}
                   </AppButton>
                 </div>
               </div>
             </SurfaceCard>
     </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <section class="lg:col-span-2 space-y-4">
+        <SectionHeader title="Appointments"><template #action><router-link to="/calendar" class="type-ui text-action-link hover:text-action-link-hover underline-offset-4 hover:underline">View calendar →</router-link></template></SectionHeader>
+        <p v-if="googleError && !scheduleError" role="alert" class="type-ui text-ink-secondary">
+          Google Calendar may be incomplete.
+          <router-link v-if="googleError === 'RECONNECT_REQUIRED'" to="/settings" class="underline">Reconnect in Settings</router-link>
+          <button v-else class="underline" @click="loadData()">Retry sync</button>
+        </p>
+        <SurfaceCard v-if="scheduleError" role="alert">{{ scheduleError }} <AppButton @click="loadData()">Retry schedule</AppButton></SurfaceCard>
+        <SurfaceCard v-else-if="loading || (googleLoading && !todayEvents.length)" compact class="text-center"><p class="type-body text-ink-muted animate-pulse">Loading schedule...</p></SurfaceCard>
+        <SurfaceCard v-else-if="todayEvents.length === 0 && !googleError" class="text-center"><p class="type-body text-ink-muted">{{ isNewWorkspace ? 'Your schedule will appear here once you add clients and appointments.' : 'No appointments scheduled for today.' }}</p></SurfaceCard>
+        <div v-else class="space-y-2.5">
+          <SurfaceCard v-for="event in todayEvents" :key="event.id" compact class="flex flex-wrap items-center justify-between gap-4 group">
+            <div class="flex items-center gap-4 min-w-0"><div class="w-[4.25rem] shrink-0 pr-4 border-r border-border-muted"><div class="type-body-medium text-ink">{{ event.allDay ? 'All day' : formatTime(event.start) }}</div><div v-if="!event.allDay && event.end > event.start" class="type-metadata text-ink-muted mt-1">{{ event.allDay ? "All day" : Math.round((event.end - event.start) / 60000) + " min" }}</div></div><div class="min-w-0"><div class="type-body-medium text-ink truncate">{{ event.clientName }}</div><div class="type-ui text-ink-secondary mt-0.5">{{ event.source === 'google' ? 'Calendar event' : event.type }}</div><StatusIndicator class="mt-0.5">{{ formatStatus(event.status) }}</StatusIndicator></div></div>
+            <div class="flex flex-wrap items-center gap-2 ml-auto"><AppButton v-if="event.clientId" :to="`/clients/${event.clientId}`">Open client</AppButton><AppButton v-if="event.isEligibleForStart" variant="primary" :disabled="startingEventId === event.id" :aria-busy="startingEventId === event.id" @click="startSession(event)">{{ startingEventId === event.id ? 'Opening…' : 'Add appointment notes' }}</AppButton></div>
+            <p v-if="sessionOpenErrorId === event.id" role="alert" class="w-full type-metadata text-state-danger">Couldn’t open session notes. Please try again.</p>
+          </SurfaceCard>
+        </div>
+    <TodayPayments />
+      </section>
+
+      <aside class="space-y-6">
         <section v-if="pendingWork.length || unmatchedCount > 0" class="space-y-3">
           <p class="type-eyebrow text-ink-muted">Needs your attention</p>
           <div class="space-y-2.5">
